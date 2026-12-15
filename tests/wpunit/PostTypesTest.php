@@ -21,8 +21,12 @@ class PostTypesTest extends WPCMTestCase {
 
 	public function test_roster_post_type_registered_in_club_mode() {
 		update_option( 'wpcm_mode', 'club' );
-		// Force re-registration.
-		do_action( 'init' );
+		// Re-run WPCM's own registration rather than the whole init action:
+		// re-firing init re-registers core icons, which WordPress 7.1+ reports
+		// as doing_it_wrong and fails every later test in this class.
+		// register_post_types() returns early while wpcm_player exists.
+		unregister_post_type( 'wpcm_player' );
+		WPCM_Post_Types::register_post_types();
 		$this->assertTrue( post_type_exists( 'wpcm_roster' ) );
 		delete_option( 'wpcm_mode' );
 	}
