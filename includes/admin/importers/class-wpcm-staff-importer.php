@@ -67,7 +67,9 @@ if ( class_exists( 'WP_Importer' ) ) {
 					$meta[ $key ] = wpcm_array_value( $row, $index );
 				endforeach;
 
-				$name = wpcm_array_value( $meta, 'wpcm_name' );
+				$first_name = sanitize_text_field( wpcm_array_value( $meta, 'wpcm_first_name' ) );
+				$last_name  = sanitize_text_field( wpcm_array_value( $meta, 'wpcm_last_name' ) );
+				$name       = trim( $first_name . ' ' . $last_name );
 
 				if ( ! $name ) :
 					++$this->skipped;
@@ -85,15 +87,11 @@ if ( class_exists( 'WP_Importer' ) ) {
 				// Flag as import
 				update_post_meta( $id, '_wpcm_import', 1 );
 
-				$parts = explode( ' ', $name );
-				$lname = array_pop( $parts );
-				$fname = implode( ' ', $parts );
-
 				// Update first name
-				update_post_meta( $id, '_wpcm_firstname', $fname );
+				update_post_meta( $id, '_wpcm_firstname', $first_name );
 
 				// Update last name
-				update_post_meta( $id, '_wpcm_lastname', $lname );
+				update_post_meta( $id, '_wpcm_lastname', $last_name );
 
 				// Update positions
 				$jobs = explode( '|', wpcm_array_value( $meta, 'wpcm_jobs' ) );
