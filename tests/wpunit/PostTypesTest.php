@@ -25,9 +25,16 @@ class PostTypesTest extends WPCMTestCase {
 		// re-firing init re-registers core icons, which WordPress 7.1+ reports
 		// as doing_it_wrong and fails every later test in this class.
 		// register_post_types() returns early while wpcm_player exists.
+		// Unregistering also drops its taxonomy links, which later tests rely
+		// on, so restore them afterwards.
+		$player_taxonomies = get_object_taxonomies( 'wpcm_player' );
 		unregister_post_type( 'wpcm_player' );
 		WPCM_Post_Types::register_post_types();
+		foreach ( $player_taxonomies as $taxonomy ) {
+			register_taxonomy_for_object_type( $taxonomy, 'wpcm_player' );
+		}
 		$this->assertTrue( post_type_exists( 'wpcm_roster' ) );
+		$this->assertEqualsCanonicalizing( $player_taxonomies, get_object_taxonomies( 'wpcm_player' ) );
 		delete_option( 'wpcm_mode' );
 	}
 
