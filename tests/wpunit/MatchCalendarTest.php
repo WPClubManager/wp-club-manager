@@ -169,12 +169,22 @@ class MatchCalendarTest extends WPCMTestCase {
 	// iCal feed
 	// -------------------------------------------------------------------
 
+	/**
+	 * A played-match date inside the feed's window (6 months past to 12 months
+	 * ahead). A fixed date ages out of the window and the feed comes back empty.
+	 *
+	 * @return string Y-m-d H:i:s
+	 */
+	private function recent_match_date() {
+		return wp_date( 'Y-m-d', strtotime( '-1 month' ) ) . ' 15:00:00';
+	}
+
 	public function test_ical_feed_class_exists() {
 		$this->assertTrue( class_exists( 'WPCM_ICal_Feed' ), 'WPCM_ICal_Feed class should exist' );
 	}
 
 	public function test_ical_generate_returns_valid_vcalendar() {
-		$this->create_match( '2026-02-14 15:00:00', true );
+		$this->create_match( $this->recent_match_date(), true );
 
 		$feed   = new WPCM_ICal_Feed();
 		$output = $feed->generate();
@@ -186,7 +196,7 @@ class MatchCalendarTest extends WPCMTestCase {
 	}
 
 	public function test_ical_contains_vevent_for_match() {
-		$this->create_match( '2026-02-14 15:00:00', true );
+		$this->create_match( $this->recent_match_date(), true );
 
 		$feed   = new WPCM_ICal_Feed();
 		$output = $feed->generate();
@@ -198,7 +208,7 @@ class MatchCalendarTest extends WPCMTestCase {
 	}
 
 	public function test_ical_vevent_contains_match_title() {
-		$this->create_match( '2026-02-14 15:00:00', true );
+		$this->create_match( $this->recent_match_date(), true );
 
 		$feed   = new WPCM_ICal_Feed();
 		$output = $feed->generate();
@@ -207,7 +217,7 @@ class MatchCalendarTest extends WPCMTestCase {
 	}
 
 	public function test_ical_filters_by_competition() {
-		$this->create_match( '2026-02-14 15:00:00', true );
+		$this->create_match( $this->recent_match_date(), true );
 
 		$feed   = new WPCM_ICal_Feed();
 		$output = $feed->generate( array( 'comp' => $this->comp_term_id ) );
@@ -218,7 +228,7 @@ class MatchCalendarTest extends WPCMTestCase {
 	}
 
 	public function test_ical_filters_by_season() {
-		$this->create_match( '2026-02-14 15:00:00', true );
+		$this->create_match( $this->recent_match_date(), true );
 
 		$feed   = new WPCM_ICal_Feed();
 		$output = $feed->generate( array( 'season' => $this->season_term_id ) );
@@ -226,7 +236,7 @@ class MatchCalendarTest extends WPCMTestCase {
 	}
 
 	public function test_ical_dtstart_format_is_correct() {
-		$this->create_match( '2026-02-14 15:00:00', true );
+		$this->create_match( $this->recent_match_date(), true );
 
 		$feed   = new WPCM_ICal_Feed();
 		$output = $feed->generate();
@@ -236,7 +246,7 @@ class MatchCalendarTest extends WPCMTestCase {
 	}
 
 	public function test_ical_has_uid_per_event() {
-		$this->create_match( '2026-02-14 15:00:00', true );
+		$this->create_match( $this->recent_match_date(), true );
 
 		$feed   = new WPCM_ICal_Feed();
 		$output = $feed->generate();
