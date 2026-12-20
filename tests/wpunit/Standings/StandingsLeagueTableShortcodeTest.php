@@ -8,6 +8,9 @@ require_once __DIR__ . '/StandingsTestCase.php';
 
 class StandingsLeagueTableShortcodeTest extends StandingsTestCase {
 
+	/** @var array Fixtures shared by every test in the class. */
+	private static $fixture = array();
+
 	/** @var int[] Clubs keyed by name. */
 	private $clubs = array();
 
@@ -16,25 +19,48 @@ class StandingsLeagueTableShortcodeTest extends StandingsTestCase {
 
 	/**
 	 * Six clubs, final points: Alpha 9, Bravo 6, Charlie 4, Delta 3, Echo 1, Foxtrot 0.
+	 * Created once per class (each test's changes are rolled back), then
+	 * removed by the parent's _delete_all_data().
 	 */
+	public static function wpSetUpBeforeClass() {
+		$comp   = static::fixture_term( 'Shortcode League', 'wpcm_comp' );
+		$season = static::fixture_term( 'Shortcode Season', 'wpcm_season' );
+		$clubs  = array();
+		foreach ( array( 'Alpha', 'Bravo', 'Charlie', 'Delta', 'Echo', 'Foxtrot' ) as $name ) {
+			$clubs[ $name ] = static::fixture_club( $name, $comp, $season );
+		}
+		$results = array(
+			array( 'Alpha', 'Foxtrot', '3', '0' ),
+			array( 'Alpha', 'Echo', '2', '0' ),
+			array( 'Alpha', 'Delta', '1', '0' ),
+			array( 'Bravo', 'Foxtrot', '2', '0' ),
+			array( 'Bravo', 'Echo', '1', '0' ),
+			array( 'Charlie', 'Foxtrot', '1', '0' ),
+			array( 'Charlie', 'Echo', '1', '1' ),
+			array( 'Delta', 'Foxtrot', '4', '0' ),
+		);
+		foreach ( $results as $result ) {
+			static::fixture_match( $clubs[ $result[0] ], $clubs[ $result[1] ], $result[2], $result[3], array(
+				'comp'   => $comp,
+				'season' => $season,
+			) );
+		}
+		self::$fixture = array(
+			'comp'   => $comp,
+			'season' => $season,
+			'clubs'  => $clubs,
+			'table'  => static::fixture_table( array_values( $clubs ), $comp, $season ),
+		);
+	}
+
 	public function _setUp() {
 		parent::_setUp();
 		update_option( 'wpcm_standings_columns_display', 'p,w,d,l,f,a,gd,pts' );
 
-		foreach ( array( 'Alpha', 'Bravo', 'Charlie', 'Delta', 'Echo', 'Foxtrot' ) as $name ) {
-			$this->clubs[ $name ] = $this->make_club( $name );
-		}
-		$c = $this->clubs;
-		$this->make_match( $c['Alpha'], $c['Foxtrot'], '3', '0' );
-		$this->make_match( $c['Alpha'], $c['Echo'], '2', '0' );
-		$this->make_match( $c['Alpha'], $c['Delta'], '1', '0' );
-		$this->make_match( $c['Bravo'], $c['Foxtrot'], '2', '0' );
-		$this->make_match( $c['Bravo'], $c['Echo'], '1', '0' );
-		$this->make_match( $c['Charlie'], $c['Foxtrot'], '1', '0' );
-		$this->make_match( $c['Charlie'], $c['Echo'], '1', '1' );
-		$this->make_match( $c['Delta'], $c['Foxtrot'], '4', '0' );
-
-		$this->table = $this->make_table( array_values( $this->clubs ) );
+		$this->comp_id   = self::$fixture['comp'];
+		$this->season_id = self::$fixture['season'];
+		$this->clubs     = self::$fixture['clubs'];
+		$this->table     = self::$fixture['table'];
 	}
 
 	public function test_renders_all_clubs_in_points_order_with_positions() {
@@ -426,6 +452,33 @@ class StandingsLeagueTableShortcodeTest extends StandingsTestCase {
 
 		$this->assertStringContainsString( 'wpcm-standings-shortcode', $html );
 		$this->assertStringContainsString( 'Alpha', $html );
+	}
+
+	public function test_single_table_template_renders_title_and_table() {
+		$this->go_to( get_permalink( $this->table ) );
+		$GLOBALS['post'] = get_post( $this->table );
+		setup_postdata( $GLOBALS['post'] );
+
+		ob_start();
+		wpclubmanager_get_template_part( 'content', 'single-table' );
+		$html = ob_get_clean();
+
+		$this->assertStringContainsString( '<h1 class="entry-title">Test Table</h1>', $html );
+		$this->assertStringContainsString( 'wpcm-table-details', $html );
+		$this->assertSame( 'Alpha', $this->parse_rows( $html )[0]['name'] );
+		wp_reset_postdata();
+	}
+
+	public function test_table_without_clubs_meta_but_with_terms_renders_no_rows() {
+		// Matches the admin screen, which lists no clubs until the table is saved.
+		$table = wp_insert_post( array(
+			'post_type'   => 'wpcm_table',
+			'post_title'  => 'Terms only',
+			'post_status' => 'publish',
+		) );
+		wp_set_object_terms( $table, $this->comp_id, 'wpcm_comp' );
+
+		$this->assertSame( array(), $this->parse_rows( $this->render_league_table( array( 'id' => $table ) ) ) );
 	}
 
 	/**

@@ -8,6 +8,9 @@ require_once __DIR__ . '/StandingsTestCase.php';
 
 class StandingsLegacyShortcodeTest extends StandingsTestCase {
 
+	/** @var array Fixtures shared by every test in the class. */
+	private static $fixture = array();
+
 	/** @var int[] */
 	private $clubs = array();
 
@@ -16,16 +19,17 @@ class StandingsLegacyShortcodeTest extends StandingsTestCase {
 	 * (8 games each; Club One won 8, Club Eight won 1, Club Nine none) to keep
 	 * the fixture fast; the auto stats path is covered by its own tests.
 	 */
-	public function _setUp() {
-		parent::_setUp();
-
-		$names = array( 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine' );
+	public static function wpSetUpBeforeClass() {
+		$comp   = static::fixture_term( 'Legacy League', 'wpcm_comp' );
+		$season = static::fixture_term( 'Legacy Season', 'wpcm_season' );
+		$clubs  = array();
+		$names  = array( 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine' );
 		foreach ( $names as $index => $name ) {
-			$this->clubs[ $name ] = $this->make_club( 'Club ' . $name );
-			$wins                 = 8 - $index;
-			update_post_meta( $this->clubs[ $name ], 'wpcm_stats', array(
-				$this->comp_id => array(
-					$this->season_id => array(
+			$clubs[ $name ] = static::fixture_club( 'Club ' . $name, $comp, $season );
+			$wins           = 8 - $index;
+			update_post_meta( $clubs[ $name ], 'wpcm_stats', array(
+				$comp => array(
+					$season => array(
 						'p'   => 8,
 						'w'   => $wins,
 						'l'   => 8 - $wins,
@@ -37,6 +41,14 @@ class StandingsLegacyShortcodeTest extends StandingsTestCase {
 				),
 			) );
 		}
+		self::$fixture = compact( 'comp', 'season', 'clubs' );
+	}
+
+	public function _setUp() {
+		parent::_setUp();
+		$this->comp_id   = self::$fixture['comp'];
+		$this->season_id = self::$fixture['season'];
+		$this->clubs     = self::$fixture['clubs'];
 	}
 
 	/**

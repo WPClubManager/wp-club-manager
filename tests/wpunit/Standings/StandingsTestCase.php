@@ -59,6 +59,17 @@ abstract class StandingsTestCase extends WPCMTestCase {
 	 * @return int
 	 */
 	protected function make_term( $name, $taxonomy ) {
+		return static::fixture_term( $name, $taxonomy );
+	}
+
+	/**
+	 * Static version of make_term(), usable in wpSetUpBeforeClass().
+	 *
+	 * @param string $name     Term name.
+	 * @param string $taxonomy Taxonomy.
+	 * @return int
+	 */
+	protected static function fixture_term( $name, $taxonomy ) {
 		$term = wp_insert_term( $name . ' ' . wp_generate_password( 6, false ), $taxonomy );
 		// The admin sets tax_position on new terms; term dropdowns order (and filter) by it.
 		update_term_meta( $term['term_id'], 'tax_position', 1 );
@@ -73,14 +84,27 @@ abstract class StandingsTestCase extends WPCMTestCase {
 	 * @return int
 	 */
 	protected function make_club( $title, $args = array() ) {
+		return static::fixture_club( $title, $this->comp_id, $this->season_id, $args );
+	}
+
+	/**
+	 * Static version of make_club().
+	 *
+	 * @param string $title  Club name.
+	 * @param int    $comp   Competition term ID.
+	 * @param int    $season Season term ID.
+	 * @param array  $args   Extra post args.
+	 * @return int
+	 */
+	protected static function fixture_club( $title, $comp, $season, $args = array() ) {
 		$id = wp_insert_post( array_merge( array(
 			'post_type'   => 'wpcm_club',
 			'post_title'  => $title,
 			'post_name'   => sanitize_title( $title ),
 			'post_status' => 'publish',
 		), $args ) );
-		wp_set_object_terms( $id, $this->comp_id, 'wpcm_comp' );
-		wp_set_object_terms( $id, $this->season_id, 'wpcm_season' );
+		wp_set_object_terms( $id, $comp, 'wpcm_comp' );
+		wp_set_object_terms( $id, $season, 'wpcm_season' );
 		return $id;
 	}
 
@@ -98,9 +122,26 @@ abstract class StandingsTestCase extends WPCMTestCase {
 	 * @return int
 	 */
 	protected function make_match( $home, $away, $home_goals, $away_goals, $opts = array() ) {
+		return static::fixture_match( $home, $away, $home_goals, $away_goals, array_merge( array(
+			'comp'   => $this->comp_id,
+			'season' => $this->season_id,
+		), $opts ) );
+	}
+
+	/**
+	 * Static version of make_match(); pass comp and season in $opts.
+	 *
+	 * @param int   $home       Home club ID.
+	 * @param int   $away       Away club ID.
+	 * @param mixed $home_goals Home score.
+	 * @param mixed $away_goals Away score.
+	 * @param array $opts       See make_match().
+	 * @return int
+	 */
+	protected static function fixture_match( $home, $away, $home_goals, $away_goals, $opts = array() ) {
 		$opts = array_merge( array(
-			'comp'     => $this->comp_id,
-			'season'   => $this->season_id,
+			'comp'     => null,
+			'season'   => null,
 			'team'     => null,
 			'played'   => '1',
 			'friendly' => '',
@@ -163,6 +204,20 @@ abstract class StandingsTestCase extends WPCMTestCase {
 	 * @return int
 	 */
 	protected function make_table( $clubs, $manual = array(), $args = array() ) {
+		return static::fixture_table( $clubs, $this->comp_id, $this->season_id, $manual, $args );
+	}
+
+	/**
+	 * Static version of make_table().
+	 *
+	 * @param array $clubs  Club IDs.
+	 * @param int   $comp   Competition term ID.
+	 * @param int   $season Season term ID.
+	 * @param array $manual Manual stats keyed by club ID.
+	 * @param array $args   Extra post args.
+	 * @return int
+	 */
+	protected static function fixture_table( $clubs, $comp, $season, $manual = array(), $args = array() ) {
 		$id = wp_insert_post( array_merge( array(
 			'post_type'   => 'wpcm_table',
 			'post_title'  => 'Test Table',
@@ -170,8 +225,8 @@ abstract class StandingsTestCase extends WPCMTestCase {
 		), $args ) );
 		update_post_meta( $id, '_wpcm_table_clubs', maybe_serialize( $clubs ) );
 		update_post_meta( $id, '_wpcm_table_stats', maybe_serialize( $manual ) );
-		wp_set_object_terms( $id, $this->comp_id, 'wpcm_comp' );
-		wp_set_object_terms( $id, $this->season_id, 'wpcm_season' );
+		wp_set_object_terms( $id, $comp, 'wpcm_comp' );
+		wp_set_object_terms( $id, $season, 'wpcm_season' );
 		return $id;
 	}
 
