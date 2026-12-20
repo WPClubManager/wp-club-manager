@@ -96,3 +96,80 @@ export async function setSettings( page: Page, tab: string, values: Record<strin
 	await saveSettings( page );
 	return previous;
 }
+
+export type Field = { name: string; kind: 'text' | 'number' | 'checkbox' | 'radio' | 'select' | 'multiselect' | 'textarea' | 'color'; options: string[] };
+
+/** Every editable field on the current settings tab. */
+export async function settingsFields( page: Page ): Promise<Field[]> {
+	const raw = await page.locator( 'form#mainform' ).evaluate( ( form ) => {
+		const out: Array<{ name: string; kind: string; options: string[] }> = [];
+		const seen = new Set<string>();
+		for ( const el of Array.from( form.querySelectorAll( 'input[name], select[name], textarea[name]' ) ) as any[] ) {
+			const name: string = el.name;
+			if ( seen.has( name ) || el.disabled ) {
+				continue;
+			}
+			const tag = el.tagName.toLowerCase();
+			const type = ( el.getAttribute( 'type' ) || 'text' ).toLowerCase();
+			if ( tag === 'input' && [ 'hidden', 'submit', 'button', 'file', 'password' ].includes( type ) ) {
+				continue;
+			}
+			seen.add( name );
+			if ( tag === 'select' ) {
+				out.push( { name, kind: el.multiple ? 'multiselect' : 'select', options: Array.from( el.options ).map( ( o: any ) => o.value ) } );
+			} else if ( tag === 'textarea' ) {
+				out.push( { name, kind: 'textarea', options: [] } );
+			} else if ( type === 'radio' ) {
+				const options = Array.from( form.querySelectorAll( `input[type=radio]` ) as any[] ).filter( ( r ) => r.name === name ).map( ( r ) => r.value );
+				out.push( { name, kind: 'radio', options } );
+			} else if ( type === 'checkbox' ) {
+				out.push( { name, kind: 'checkbox', options: [] } );
+			} else if ( type === 'number' ) {
+				out.push( { name, kind: 'number', options: [] } );
+			} else if ( el.classList.contains( 'colorpick' ) ) {
+				out.push( { name, kind: 'color', options: [] } );
+			} else {
+				out.push( { name, kind: 'text', options: [] } );
+			}
+		}
+		return out;
+	} );
+	return raw as Field[];
+}
+
+
+export type SettingsSnapshot = Record<string, Record<string, SettingValue>>;
+
+/** Read every field of every settings tab (for tests that change many settings). */
+export async function snapshotSettings( page: Page ): Promise<SettingsSnapshot> {
+	const snap: SettingsSnapshot = {};
+	for ( const tab of SETTINGS_TABS ) {
+		await gotoSettings( page, tab );
+		snap[ tab ] = {};
+		for ( const f of await settingsFields( page ) ) {
+			snap[ tab ][ f.name ] = await readSetting( page, f.name );
+		}
+	}
+	return snap;
+}
+
+/** Write back a snapshot, saving only tabs where something differs. */
+export async function restoreSettings( page: Page, snap: SettingsSnapshot ) {
+	const norm = ( v: SettingValue ) => JSON.stringify( Array.isArray( v ) ? [ ...v ].sort() : v );
+	for ( const tab of SETTINGS_TABS ) {
+		await gotoSettings( page, tab );
+		let dirty = false;
+		for ( const [ name, value ] of Object.entries( snap[ tab ] ) ) {
+			if ( ! ( await page.locator( `form#mainform [name="${ name }"]` ).count() ) ) {
+				continue;
+			}
+			if ( norm( await readSetting( page, name ) ) !== norm( value ) ) {
+				await writeSetting( page, name, value );
+				dirty = true;
+			}
+		}
+		if ( dirty ) {
+			await saveSettings( page );
+		}
+	}
+}

@@ -7,49 +7,13 @@
  */
 
 import { test, expect } from './helpers/fixtures';
-import { gotoSettings, readSetting, saveSettings, setSettings, SETTINGS_TABS, SettingValue, writeSetting } from './helpers/settings';
+import { Field, gotoSettings, readSetting, saveSettings, setSettings, settingsFields, SETTINGS_TABS, SettingValue, writeSetting } from './helpers/settings';
 import { Page } from '@playwright/test';
 
 const SKIP = new Set( [ 'wpcm_mode', 'wpcm_sport', 'wpcm_default_club' ] );
 
-type Field = { name: string; kind: 'text' | 'number' | 'checkbox' | 'radio' | 'select' | 'multiselect' | 'textarea' | 'color'; options: string[] };
-
-/** Every editable field on the current settings tab. */
 async function fieldsOnTab( page: Page ): Promise<Field[]> {
-	const raw = await page.locator( 'form#mainform' ).evaluate( ( form ) => {
-		const out: Array<{ name: string; kind: string; options: string[] }> = [];
-		const seen = new Set<string>();
-		for ( const el of Array.from( form.querySelectorAll( 'input[name], select[name], textarea[name]' ) ) as any[] ) {
-			const name: string = el.name;
-			if ( seen.has( name ) || el.disabled ) {
-				continue;
-			}
-			const tag = el.tagName.toLowerCase();
-			const type = ( el.getAttribute( 'type' ) || 'text' ).toLowerCase();
-			if ( tag === 'input' && [ 'hidden', 'submit', 'button', 'file', 'password' ].includes( type ) ) {
-				continue;
-			}
-			seen.add( name );
-			if ( tag === 'select' ) {
-				out.push( { name, kind: el.multiple ? 'multiselect' : 'select', options: Array.from( el.options ).map( ( o: any ) => o.value ) } );
-			} else if ( tag === 'textarea' ) {
-				out.push( { name, kind: 'textarea', options: [] } );
-			} else if ( type === 'radio' ) {
-				const options = Array.from( form.querySelectorAll( `input[type=radio]` ) as any[] ).filter( ( r ) => r.name === name ).map( ( r ) => r.value );
-				out.push( { name, kind: 'radio', options } );
-			} else if ( type === 'checkbox' ) {
-				out.push( { name, kind: 'checkbox', options: [] } );
-			} else if ( type === 'number' ) {
-				out.push( { name, kind: 'number', options: [] } );
-			} else if ( el.classList.contains( 'colorpick' ) ) {
-				out.push( { name, kind: 'color', options: [] } );
-			} else {
-				out.push( { name, kind: 'text', options: [] } );
-			}
-		}
-		return out;
-	} );
-	return ( raw as Field[] ).filter( ( f ) => ! SKIP.has( f.name ) );
+	return ( await settingsFields( page ) ).filter( ( f ) => ! SKIP.has( f.name ) );
 }
 
 /** A valid value for the field that differs from the current one. */

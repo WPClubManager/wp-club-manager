@@ -77,7 +77,7 @@ function sameOrigin( url: string ): boolean {
 export class ErrorGuard {
 	php: string[] = [];
 	js: string[] = [];
-	/** Extra console patterns a test expects (and therefore ignores). */
+	/** Extra PHP or JS error patterns a test expects (and therefore ignores). */
 	ignore: RegExp[] = [];
 	private pending: Promise<void>[] = [];
 
@@ -104,6 +104,9 @@ export class ErrorGuard {
 			r.text().then(
 				( body ) => {
 					for ( const e of findPhpErrors( body ) ) {
+						if ( this.ignore.some( ( re ) => re.test( e ) ) ) {
+							continue;
+						}
 						this.php.push( `${ e }  [${ r.request().method() } ${ r.url() }]` );
 					}
 				},
