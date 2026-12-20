@@ -70,7 +70,7 @@ if ( ! class_exists( 'WPCM_License' ) ) :
 			$this->item_name      = $_item_name;
 			$this->item_shortname = 'wpcm_' . preg_replace( '/[^a-zA-Z0-9_\s]/', '', str_replace( ' ', '_', strtolower( $this->item_name ) ) );
 			$this->version        = $_version;
-			$this->license        = trim( $this->item_shortname . '_license_key', '' );
+			$this->license        = trim( (string) get_option( $this->item_shortname . '_license_key', '' ) );
 			$this->author         = $_author;
 			$this->api_url        = is_null( $_api_url ) ? $this->api_url : $_api_url;
 
@@ -80,8 +80,8 @@ if ( ! class_exists( 'WPCM_License' ) ) :
 			 * handler will automatically pick these up and use those in lieu of the
 			 * user having to reactive their license.
 			 */
-			if ( ! empty( $_optname ) && isset( $_optname ) && empty( $this->license ) ) {
-				$this->license = trim( $_optname );
+			if ( ! empty( $_optname ) && empty( $this->license ) ) {
+				$this->license = trim( (string) get_option( $_optname, '' ) );
 			}
 
 			// Setup hooks
@@ -179,6 +179,10 @@ if ( ! class_exists( 'WPCM_License' ) ) :
 				return;
 			}
 
+			if ( ! current_user_can( 'manage_wpclubmanager' ) ) { // phpcs:ignore WordPress.WP.Capabilities.Unknown
+				return;
+			}
+
 			foreach ( $_POST as $key => $value ) { // phpcs:ignore
 				if ( false !== strpos( $key, 'license_key_deactivate' ) ) {
 					// Don't activate a key when deactivating a different key
@@ -186,8 +190,7 @@ if ( ! class_exists( 'WPCM_License' ) ) :
 				}
 			}
 
-			$nonce = filter_input( INPUT_REQUEST, $this->item_shortname . '_license_key-nonce', FILTER_UNSAFE_RAW );
-			if ( ! wp_verify_nonce( sanitize_text_field( $nonce ), $this->item_shortname . '_license_key-nonce' ) ) {
+			if ( ! wp_verify_nonce( $this->get_posted_nonce(), $this->item_shortname . '_license_key-nonce' ) ) {
 
 				wp_die( esc_html__( 'Nonce verification failed', 'wp-club-manager' ), esc_html__( 'Error', 'wp-club-manager' ), array( 'response' => 403 ) );
 
@@ -197,7 +200,7 @@ if ( ! class_exists( 'WPCM_License' ) ) :
 				return;
 			}
 
-			$license = filter_input( INPUT_POST, $this->item_shortname . '_license_key', FILTER_UNSAFE_RAW );
+			$license = trim( sanitize_text_field( wp_unslash( $_POST[ $this->item_shortname . '_license_key' ] ) ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotValidated
 
 			if ( empty( $license ) ) {
 				return;
@@ -214,9 +217,8 @@ if ( ! class_exists( 'WPCM_License' ) ) :
 			$response = wp_remote_post(
 				$this->api_url,
 				array(
-					'timeout'   => 15,
-					'sslverify' => false,
-					'body'      => $api_params,
+					'timeout' => 15,
+					'body'    => $api_params,
 				)
 			);
 
@@ -231,7 +233,14 @@ if ( ! class_exists( 'WPCM_License' ) ) :
 			// Decode license data
 			$license_data = json_decode( wp_remote_retrieve_body( $response ) );
 
-			update_option( $this->item_shortname . '_license_active', $license_data->license );
+			// A non-JSON reply (maintenance page, proxy error) must not be stored as a license status.
+			if ( ! is_object( $license_data ) || ! isset( $license_data->license ) ) {
+				return;
+			}
+
+			$this->license = $license;
+
+			update_option( $this->item_shortname . '_license_active', sanitize_key( $license_data->license ) );
 
 			if ( ! (bool) $license_data->success ) {
 				set_transient( 'wpclubmanager_license_error', $license_data, 1000 );
@@ -253,8 +262,11 @@ if ( ! class_exists( 'WPCM_License' ) ) :
 				return;
 			}
 
-			$nonce = filter_input( INPUT_REQUEST, $this->item_shortname . '_license_key-nonce', FILTER_UNSAFE_RAW );
-			if ( ! wp_verify_nonce( sanitize_text_field( $nonce ), $this->item_shortname . '_license_key-nonce' ) ) {
+			if ( ! current_user_can( 'manage_wpclubmanager' ) ) { // phpcs:ignore WordPress.WP.Capabilities.Unknown
+				return;
+			}
+
+			if ( ! wp_verify_nonce( $this->get_posted_nonce(), $this->item_shortname . '_license_key-nonce' ) ) {
 
 				wp_die( esc_html__( 'Nonce verification failed', 'wp-club-manager' ), esc_html__( 'Error', 'wp-club-manager' ), array( 'response' => 403 ) );
 
@@ -274,9 +286,8 @@ if ( ! class_exists( 'WPCM_License' ) ) :
 				$response = wp_remote_post(
 					$this->api_url,
 					array(
-						'timeout'   => 15,
-						'sslverify' => false,
-						'body'      => $api_params,
+						'timeout' => 15,
+						'body'    => $api_params,
 					)
 				);
 
@@ -290,12 +301,23 @@ if ( ! class_exists( 'WPCM_License' ) ) :
 
 				delete_option( $this->item_shortname . '_license_active' );
 
-				if ( ! (bool) $license_data->success ) {
+				if ( ! is_object( $license_data ) || empty( $license_data->success ) ) {
 					set_transient( 'wpclubmanager_license_error', $license_data, 1000 );
 				} else {
 					delete_transient( 'wpclubmanager_license_error' );
 				}
 			}
+		}
+
+		/**
+		 * Read the license nonce from the request.
+		 *
+		 * @return string
+		 */
+		private function get_posted_nonce() {
+			$key = $this->item_shortname . '_license_key-nonce';
+			// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			return isset( $_REQUEST[ $key ] ) && is_string( $_REQUEST[ $key ] ) ? sanitize_text_field( wp_unslash( $_REQUEST[ $key ] ) ) : '';
 		}
 
 		/**
