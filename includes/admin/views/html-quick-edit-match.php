@@ -25,6 +25,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 					<span class="input-text-wrap">
 						<select class="team" name="wpcm_team" id="post_team">
 							<?php
+							echo '<option value="">' . esc_html__( '— No Change —', 'wp-club-manager' ) . '</option>';
 							foreach ( $teams as $key => $value ) {
 								echo '<option value="' . esc_attr( $value->slug ) . '">' . esc_html( $value->name ) . '</option>';
 							}
@@ -40,6 +41,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 				<span class="input-text-wrap">
 					<select class="team" name="wpcm_comp" id="post_comp">
 						<?php
+						echo '<option value="">' . esc_html__( '— No Change —', 'wp-club-manager' ) . '</option>';
 						foreach ( $comps as $key => $value ) {
 							echo '<option value="' . esc_attr( $value->slug ) . '">' . esc_html( $value->name ) . '</option>';
 						}
@@ -59,6 +61,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 				<span class="input-text-wrap">
 					<select class="team" name="wpcm_season" id="post_season">
 						<?php
+						echo '<option value="">' . esc_html__( '— No Change —', 'wp-club-manager' ) . '</option>';
 						foreach ( $seasons as $key => $value ) {
 							echo '<option value="' . esc_attr( $value->slug ) . '">' . esc_html( $value->name ) . '</option>';
 						}
@@ -73,6 +76,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 				<span class="input-text-wrap">
 					<select class="venue" name="wpcm_venue" id="post_venue">
 						<?php
+						echo '<option value="">' . esc_html__( '— No Change —', 'wp-club-manager' ) . '</option>';
 						foreach ( $venues as $key => $value ) {
 							echo '<option value="' . esc_attr( $value->slug ) . '">' . esc_html( $value->name ) . '</option>';
 						}
