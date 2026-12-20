@@ -56,7 +56,7 @@ function wpcm_get_section_stats( $section = 'batting' ) {
 
 	$sport = get_option( 'wpcm_sport' );
 	$data  = wpcm_get_sport_presets();
-	$stats = $data[ $sport ]['stats_labels'];
+	$stats = isset( $data[ $sport ]['stats_labels'] ) ? $data[ $sport ]['stats_labels'] : array();
 
 	$output = array();
 	foreach ( $stats as $key => $value ) {
