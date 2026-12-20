@@ -45,11 +45,17 @@ trait AdminTestHelpersTrait {
 	private $admin_saved_globals = array();
 
 	protected function admin_set_up() {
+		$object_types = array();
+		foreach ( $GLOBALS['wp_taxonomies'] as $name => $taxonomy ) {
+			$object_types[ $name ] = $taxonomy->object_type;
+		}
 		$this->admin_saved_globals = array(
-			'post'    => $_POST,
-			'get'     => $_GET,
-			'request' => $_REQUEST,
+			'post'         => $_POST,
+			'get'          => $_GET,
+			'request'      => $_REQUEST,
+			'object_types' => $object_types,
 		);
+		$this->reset_settings_notices();
 		$_POST    = array();
 		$_GET     = array();
 		$_REQUEST = array();
@@ -60,6 +66,29 @@ trait AdminTestHelpersTrait {
 		$_GET     = $this->admin_saved_globals['get'];
 		$_REQUEST = $this->admin_saved_globals['request'];
 		wp_set_current_user( 0 );
+		$this->reset_settings_notices();
+
+		// wpcm_flush_rewrite_rules() unregisters and re-registers the post types, which drops the
+		// season/position/jobs/comp links to players, staff and matches (see findings). Put them back.
+		foreach ( $this->admin_saved_globals['object_types'] as $name => $object_type ) {
+			if ( isset( $GLOBALS['wp_taxonomies'][ $name ] ) ) {
+				$GLOBALS['wp_taxonomies'][ $name ]->object_type = $object_type;
+			}
+		}
+	}
+
+	/**
+	 * Clear WPCM_Admin_Settings' static error and message lists.
+	 */
+	protected function reset_settings_notices() {
+		if ( ! class_exists( 'WPCM_Admin_Settings' ) ) {
+			return;
+		}
+		foreach ( array( 'errors', 'messages' ) as $name ) {
+			$prop = new ReflectionProperty( 'WPCM_Admin_Settings', $name );
+			$prop->setAccessible( true );
+			$prop->setValue( null, array() );
+		}
 	}
 
 	/**
