@@ -78,15 +78,28 @@ class RosterSelectionTest extends WPCMTestCase {
 		$this->assertStringNotContainsString( 'Bravocoach', $output );
 	}
 
-	public function test_birthdays_widget_for_empty_roster_returns_nothing() {
+	/**
+	 * The widget compares month and day only, so its date window must not wrap
+	 * past 31 Dec. A window of today only never wraps; the selected-staff case
+	 * proves the birthday is inside it, so the empty case can't pass vacuously.
+	 */
+	public function test_birthdays_widget_lists_only_roster_members() {
+		$dob = ( (int) gmdate( 'Y' ) - 30 ) . gmdate( '-m-d' );
+		update_post_meta( $this->staff_ids[0], 'wpcm_dob', $dob );
 		update_post_meta( $this->roster_id, '_wpcm_roster_players', maybe_serialize( array() ) );
-		update_post_meta( $this->roster_id, '_wpcm_roster_staff', maybe_serialize( array() ) );
-		update_post_meta( $this->staff_ids[0], 'wpcm_dob', gmdate( 'Y-m-d', strtotime( '-30 years' ) ) );
 
 		$this->assertTrue( class_exists( 'WPCM_Birthdays_Widget' ) );
 
-		$widget = new WPCM_Birthdays_Widget();
+		$widget   = new WPCM_Birthdays_Widget();
+		$instance = array(
+			'id'   => $this->roster_id,
+			'date' => '+0 days',
+		);
 
-		$this->assertEmpty( $widget->get_birthdays( array(), array( 'id' => $this->roster_id ) ) );
+		update_post_meta( $this->roster_id, '_wpcm_roster_staff', maybe_serialize( array( $this->staff_ids[0] ) ) );
+		$this->assertArrayHasKey( $this->staff_ids[0], (array) $widget->get_birthdays( array(), $instance ) );
+
+		update_post_meta( $this->roster_id, '_wpcm_roster_staff', maybe_serialize( array() ) );
+		$this->assertEmpty( $widget->get_birthdays( array(), $instance ) );
 	}
 }
