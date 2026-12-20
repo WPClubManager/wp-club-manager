@@ -60,7 +60,7 @@ class WPCM_Meta_Box_Match_Video {
 			return;
 		}
 
-		$video = filter_input( INPUT_POST, '_wpcm_video', FILTER_UNSAFE_RAW );
+		$video = wpcm_match_post_input( '_wpcm_video', FILTER_UNSAFE_RAW );
 		if ( isset( $video ) ) {
 			update_post_meta( $post_id, '_wpcm_video', sanitize_url( $video ) );
 		}

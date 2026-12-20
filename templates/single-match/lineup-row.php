@@ -30,7 +30,7 @@ global $post; ?>
 			?>
 			<a href="<?php echo esc_url( get_permalink( $key ) ); ?>"><?php echo wp_kses_post( get_player_title( $key, get_option( 'wpcm_name_format' ) ) ); ?></a>
 			<?php
-			echo ( get_post_meta( $post->ID, '_wpcm_match_captain', true ) === $key ? ' (c) ' : '' );
+			echo ( (int) get_post_meta( $post->ID, '_wpcm_match_captain', true ) === (int) $key ? ' (c) ' : '' );
 			if ( isset( $value['mvp'] ) ) {
 				?>
 				<span class="mvp" title="<?php esc_html_e( 'Player of Match', 'wp-club-manager' ); ?>">&#9733;</span>

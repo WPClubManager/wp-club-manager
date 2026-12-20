@@ -72,6 +72,7 @@ class WPCM_Meta_Box_Match_Players {
 		$teams   = get_the_terms( $post->ID, 'wpcm_team' );
 		$seasons = get_the_terms( $post->ID, 'wpcm_season' );
 		$team    = false;
+		$season  = false;
 		if ( is_array( $teams ) ) {
 
 			$match_teams = array();
@@ -195,12 +196,10 @@ class WPCM_Meta_Box_Match_Players {
 	 * @return void
 	 */
 	public static function wpcm_player_subs_minutes( $players = array(), $id = null, $disabled = false ) {
-		global $player;
-
-		$players = array(
+		$players = array_merge( array(
 			'lineup' => array(),
 			'subs'   => array(),
-		);
+		), (array) $players );
 		?>
 
 		<td>
@@ -338,6 +337,13 @@ class WPCM_Meta_Box_Match_Players {
 			), $selected_players );
 
 			$wpcm_player_stats_labels = wpcm_get_preset_labels();
+
+			if ( 'lineup' === $type ) {
+				// Lets save() tell "every player unticked" apart from "box not on screen".
+				?>
+				<input type="hidden" name="wpcm_players_submitted" value="1" />
+				<?php
+			}
 			?>
 			<table class="wpcm-match-players-table">
 				<thead>
@@ -598,9 +604,18 @@ class WPCM_Meta_Box_Match_Players {
 			return;
 		}
 
-		$players_data = filter_input( INPUT_POST, 'wpcm_players', FILTER_DEFAULT, FILTER_REQUIRE_ARRAY );
+		$players_data = wpcm_match_post_input( 'wpcm_players', FILTER_DEFAULT, FILTER_REQUIRE_ARRAY );
+		$submitted    = wpcm_match_post_input( 'wpcm_players_submitted', FILTER_UNSAFE_RAW );
+		if ( ! $players_data && $submitted ) {
+			// The players table was on screen but nothing was ticked: clear the selection.
+			$players_data = array(
+				'lineup'        => array(),
+				'subs'          => array(),
+				'subs_not_used' => array(),
+			);
+		}
 		if ( $players_data ) {
-			$players = (array) $players_data;
+			$players = map_deep( (array) $players_data, 'sanitize_text_field' );
 			if ( is_array( $players ) ) {
 				if ( array_key_exists( 'lineup', $players ) && is_array( $players['lineup'] ) ) {
 					$players['lineup'] = array_filter( $players['lineup'], 'wpcm_array_filter_checked' );
@@ -613,12 +628,15 @@ class WPCM_Meta_Box_Match_Players {
 				}
 			}
 			update_post_meta( $post_id, 'wpcm_players', maybe_serialize( $players ) );
-			update_post_meta( $post_id, '_wpcm_match_subs_not_used', $players['subs_not_used'] );
+			update_post_meta( $post_id, '_wpcm_match_subs_not_used', isset( $players['subs_not_used'] ) && is_array( $players['subs_not_used'] ) ? $players['subs_not_used'] : array() );
 		}
 
-		$match_captain = filter_input( INPUT_POST, 'wpcm_match_captain', FILTER_VALIDATE_INT );
+		$match_captain = wpcm_match_post_input( 'wpcm_match_captain', FILTER_VALIDATE_INT );
 		if ( $match_captain ) {
 			update_post_meta( $post_id, '_wpcm_match_captain', $match_captain );
+		} elseif ( $submitted ) {
+			// The captain radio is disabled when the captain is unticked, so it is not submitted.
+			delete_post_meta( $post_id, '_wpcm_match_captain' );
 		}
 
 		do_action( 'delete_plugin_transients' );

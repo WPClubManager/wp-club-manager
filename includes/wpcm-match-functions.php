@@ -39,6 +39,14 @@ function match_title( $title, $id = null ) {
 		}
 
 		$away_club = get_post( $away_id );
+		if ( ! $home_club || ! $away_club ) {
+			// A club has been deleted: keep whichever name is still available.
+			if ( $home_club ) {
+				return $home_club->post_title;
+			}
+			return $away_club ? $away_club->post_title : $title;
+		}
+
 		if ( '%home% vs %away%' === $title_format ) {
 			$side1 = $home_club->post_title;
 			$side2 = $away_club->post_title;
@@ -70,6 +78,33 @@ function match_wp_title( $title ) {
 }
 add_filter( 'wp_title', 'match_wp_title', 10, 2 );
 
+if ( ! function_exists( 'wpcm_match_post_input' ) ) {
+	/**
+	 * Read and filter a submitted match form field.
+	 *
+	 * Behaves like filter_input( INPUT_POST, ... ) but reads from $_POST, so the
+	 * match meta box save handlers can be exercised by tests and by code that
+	 * builds the request programmatically. Callers must verify the nonce first.
+	 *
+	 * @since 2.4.1
+	 *
+	 * @param string    $key     Field name.
+	 * @param int       $filter  Filter ID, as for filter_var().
+	 * @param array|int $options Filter flags or options, as for filter_var().
+	 *
+	 * @return mixed Null when the field is missing, false when the filter fails, the filtered value otherwise.
+	 */
+	function wpcm_match_post_input( $key, $filter = FILTER_DEFAULT, $options = 0 ) {
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing
+		if ( ! isset( $_POST[ $key ] ) ) {
+			return null;
+		}
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		return filter_var( wp_unslash( $_POST[ $key ] ), $filter, $options );
+	}
+}
+
 /**
  * Save ajax menu_order sortable
  *
@@ -77,30 +112,32 @@ add_filter( 'wp_title', 'match_wp_title', 10, 2 );
  * @since 1.1.9
  */
 function wpcm_match_players_item_order() {
-	$nonce = filter_input( INPUT_POST, 'wpcm_nonce', FILTER_UNSAFE_RAW );
+	$nonce = wpcm_match_post_input( 'wpcm_nonce', FILTER_UNSAFE_RAW );
 	if ( ! isset( $nonce ) || ! wp_verify_nonce( sanitize_text_field( $nonce ), 'wpclubmanager_save_data' ) ) {
-		die( 'Permissions check failed' );
+		wp_die( 'Permissions check failed' );
 	}
 
 	if ( ! current_user_can( 'edit_wpcm_matchs' ) ) { // phpcs:ignore WordPress.WP.Capabilities.Unknown
-		die( 'Permissions check failed' );
+		wp_die( 'Permissions check failed' );
 	}
 
 	global $wpdb;
 
-	$ids = filter_input( INPUT_POST, 'order', FILTER_UNSAFE_RAW );
-	$ids = sanitize_text_field( $ids );
+	$ids = wpcm_match_post_input( 'order', FILTER_UNSAFE_RAW );
+	$ids = sanitize_text_field( (string) $ids );
 
 	$order   = array_map( 'intval', explode( ',', $ids ) );
 	$counter = 0;
 	foreach ( $order as $item_id ) {
-		if ( ! is_int( $item_id ) ) {
+		// Only players are sorted from the match screen; leave every other post alone.
+		if ( $item_id <= 0 || 'wpcm_player' !== get_post_type( $item_id ) ) {
 			continue;
 		}
-		$wpdb->update( $wpdb->posts, array( 'menu_order' => $counter ), array( 'ID' => $item_id ) );
+		$wpdb->update( $wpdb->posts, array( 'menu_order' => $counter ), array( 'ID' => $item_id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		clean_post_cache( $item_id );
 		++$counter;
 	}
-	die( 1 );
+	wp_die( 1 );
 }
 add_action( 'wp_ajax_item_sort', 'wpcm_match_players_item_order' );
 
@@ -138,19 +175,25 @@ function wpcm_get_match_outcome( $post ) {
 	}
 
 	if ( get_option( 'wpcm_sport' ) !== 'cricket' ) {
+		$home_goals = get_post_meta( $post, 'wpcm_home_goals', true );
+		$away_goals = get_post_meta( $post, 'wpcm_away_goals', true );
 		if ( get_post_meta( $post, 'wpcm_shootout', true ) ) {
-			$home_goals = get_post_meta( $post, '_wpcm_home_shootout_goals', true );
-			$away_goals = get_post_meta( $post, '_wpcm_away_shootout_goals', true );
-		} else {
-			$home_goals = get_post_meta( $post, 'wpcm_home_goals', true );
-			$away_goals = get_post_meta( $post, 'wpcm_away_goals', true );
+			// Only soccer records a separate shootout score. Hockey and handball
+			// include the shootout in the final score, so fall back to it.
+			$home_shootout = get_post_meta( $post, '_wpcm_home_shootout_goals', true );
+			$away_shootout = get_post_meta( $post, '_wpcm_away_shootout_goals', true );
+			if ( '' !== $home_shootout && '' !== $away_shootout ) {
+				$home_goals = $home_shootout;
+				$away_goals = $away_shootout;
+			}
 		}
 	} else {
-		$runs       = maybe_unserialize( get_post_meta( $post, '_wpcm_match_runs', true ) );
-		$extras     = maybe_unserialize( get_post_meta( $post, '_wpcm_match_extras', true ) );
-		$home_goals = $runs['home'] + $extras['home'];
-		$away_goals = $runs['away'] + $extras['away'];
+		$runs       = (array) maybe_unserialize( get_post_meta( $post, '_wpcm_match_runs', true ) );
+		$extras     = (array) maybe_unserialize( get_post_meta( $post, '_wpcm_match_extras', true ) );
+		$home_goals = (float) wpcm_array_value( $runs, 'home', 0 ) + (float) wpcm_array_value( $extras, 'home', 0 );
+		$away_goals = (float) wpcm_array_value( $runs, 'away', 0 ) + (float) wpcm_array_value( $extras, 'away', 0 );
 	}
+	$outcome = 'postponed';
 	if ( $postponed ) {
 		if ( '' !== $walkover ) {
 			if ( $club === $home_club ) {
@@ -248,11 +291,18 @@ if ( ! function_exists( 'wpcm_get_match_result' ) ) {
 			$away_gaa_points = get_post_meta( $post, 'wpcm_away_gaa_points', true );
 		}
 		if ( 'cricket' === $sport ) {
-			$runs            = maybe_unserialize( get_post_meta( $post, '_wpcm_match_runs', true ) );
-			$extras          = maybe_unserialize( get_post_meta( $post, '_wpcm_match_extras', true ) );
-			$wickets         = maybe_unserialize( get_post_meta( $post, '_wpcm_match_wickets', true ) );
+			$defaults        = array(
+				'home' => 0,
+				'away' => 0,
+			);
+			$runs            = array_merge( $defaults, (array) maybe_unserialize( get_post_meta( $post, '_wpcm_match_runs', true ) ) );
+			$extras          = array_merge( $defaults, (array) maybe_unserialize( get_post_meta( $post, '_wpcm_match_extras', true ) ) );
+			$wickets         = array_merge( $defaults, (array) maybe_unserialize( get_post_meta( $post, '_wpcm_match_wickets', true ) ) );
 			$cricket_outcome = get_post_meta( $post, '_wpcm_cricket_outcome', true );
+			$outcome1        = '';
+			$outcome2        = '';
 			if ( is_array( $cricket_outcome ) ) {
+				$cricket_outcome = array_pad( $cricket_outcome, 3, '' );
 				if ( 'won_by' === $cricket_outcome[0] ) {
 					$outcome1 = __( 'Won by', 'wp-club-manager' );
 				} elseif ( 'lost_by' === $cricket_outcome[0] ) {
@@ -267,7 +317,7 @@ if ( ! function_exists( 'wpcm_get_match_result' ) ) {
 				} elseif ( 'innings' === $cricket_outcome[2] ) {
 					$outcome2 = __( 'innings', 'wp-club-manager' );
 				}
-				$outcome = $outcome1 . ' ' . $cricket_outcome[1] . ' ' . $outcome2;
+				$outcome = trim( $outcome1 . ' ' . $cricket_outcome[1] . ' ' . $outcome2 );
 			} else {
 				$outcome = '';
 			}
@@ -299,10 +349,10 @@ if ( ! function_exists( 'wpcm_get_match_result' ) ) {
 
 			} elseif ( 'cricket' === $sport ) {
 
-				$home_score   = $runs['home'] + $extras['home'];
-				$away_score   = $runs['away'] + $extras['away'];
-				$home_wickets = ( '10' === $wickets['home'] ? '' : '/' . $wickets['home'] );
-				$away_wickets = ( '10' === $wickets['away'] ? '' : '/' . $wickets['away'] );
+				$home_score   = (int) $runs['home'] + (int) $extras['home'];
+				$away_score   = (int) $runs['away'] + (int) $extras['away'];
+				$home_wickets = ( '10' === (string) $wickets['home'] ? '' : '/' . $wickets['home'] );
+				$away_wickets = ( '10' === (string) $wickets['away'] ? '' : '/' . $wickets['away'] );
 
 				$result = $outcome;
 				$side1  = ( $played ? $home_score . $home_wickets : '-' );
@@ -323,10 +373,10 @@ if ( ! function_exists( 'wpcm_get_match_result' ) ) {
 
 		} elseif ( 'cricket' === $sport ) {
 
-			$home_score   = $runs['home'] + $extras['home'];
-			$away_score   = $runs['away'] + $extras['away'];
-			$home_wickets = ( '10' === $wickets['home'] ? '' : '/' . $wickets['home'] );
-			$away_wickets = ( '10' === $wickets['away'] ? '' : '/' . $wickets['away'] );
+			$home_score   = (int) $runs['home'] + (int) $extras['home'];
+			$away_score   = (int) $runs['away'] + (int) $extras['away'];
+			$home_wickets = ( '10' === (string) $wickets['home'] ? '' : '/' . $wickets['home'] );
+			$away_wickets = ( '10' === (string) $wickets['away'] ? '' : '/' . $wickets['away'] );
 
 			$result = $outcome;
 			$side1  = ( $played ? $away_score . $away_wickets : '-' );
@@ -359,17 +409,16 @@ function wpcm_get_match_comp( $post ) {
 	$label        = '';
 
 	if ( is_array( $competitions ) ) {
-		foreach ( $competitions as $competition ) :
-			$comp             = $competition->name;
-			$competition      = reset( $competitions );
-			$t_id             = $competition->term_id;
-			$competition_meta = get_option( "taxonomy_term_$t_id" );
-			if ( is_array( $competition_meta ) && ! empty( $competition_meta['wpcm_comp_label'] ) ) {
-				$label = $competition_meta['wpcm_comp_label'];
-			} else {
-				$label = $comp;
-			}
-		endforeach;
+		// Use the first competition for both the name and the label.
+		$competition      = reset( $competitions );
+		$comp             = $competition->name;
+		$t_id             = $competition->term_id;
+		$competition_meta = get_option( "taxonomy_term_$t_id" );
+		if ( is_array( $competition_meta ) && ! empty( $competition_meta['wpcm_comp_label'] ) ) {
+			$label = $competition_meta['wpcm_comp_label'];
+		} else {
+			$label = $comp;
+		}
 	}
 
 	return array( $comp, $label, $status );
@@ -476,15 +525,20 @@ function wpcm_get_match_opponents( $post, $abbr = false ) {
 		return $opponent;
 	}
 
+	// The option may hold an integer (setup wizard) or a string (settings page).
+	$club    = (int) $club;
+	$is_home = $club && (int) $home_club === $club;
+	$is_away = $club && (int) $away_club === $club;
+
 	if ( false === $abbr ) {
-		if ( $club === $home_club ) {
+		if ( $is_home ) {
 			$opponent = get_the_title( $away_club, true );
-		} elseif ( $club === $away_club ) {
+		} elseif ( $is_away ) {
 			$opponent = get_the_title( $home_club, true );
 		}
-	} elseif ( $club === $home_club ) {
+	} elseif ( $is_home ) {
 			$opponent = get_club_abbreviation( $away_club );
-	} elseif ( $club === $away_club ) {
+	} elseif ( $is_away ) {
 		$opponent = get_club_abbreviation( $home_club );
 	}
 
@@ -560,27 +614,29 @@ function wpcm_get_match_venue( $post ) {
 	$neutral   = get_post_meta( $post, 'wpcm_neutral', true );
 	$home_club = get_post_meta( $post, 'wpcm_home_club', true );
 
+	$venue_info = array(
+		'name'        => null,
+		'id'          => null,
+		'description' => null,
+		'address'     => null,
+		'capacity'    => null,
+	);
+
 	if ( is_array( $venues ) ) {
 		$venue                     = reset( $venues );
 		$venue_info['name']        = $venue->name;
 		$venue_info['id']          = $venue->term_id;
 		$venue_info['description'] = $venue->description;
 		$venue_meta                = get_option( 'taxonomy_term_' . $venue_info['id'] . '' );
-		if ( $venue_meta ) {
-			$venue_info['address']  = $venue_meta['wpcm_address'];
-			$venue_info['capacity'] = $venue_meta['wpcm_capacity'];
+		if ( is_array( $venue_meta ) ) {
+			$venue_info['address']  = isset( $venue_meta['wpcm_address'] ) ? $venue_meta['wpcm_address'] : null;
+			$venue_info['capacity'] = isset( $venue_meta['wpcm_capacity'] ) ? $venue_meta['wpcm_capacity'] : null;
 		}
-	} else {
-		$venue_info['name']        = null;
-		$venue_info['id']          = null;
-		$venue_info['description'] = null;
-		$venue_info['address']     = null;
-		$venue_info['capacity']    = null;
 	}
 
 	if ( $neutral ) {
 		$venue_info['status'] = _x( 'N', 'Neutral ground', 'wp-club-manager' );
-	} elseif ( $club === $home_club ) {
+	} elseif ( $club && (int) $club === (int) $home_club ) {
 			$venue_info['status'] = _x( 'H', 'Home ground', 'wp-club-manager' );
 	} else {
 		$venue_info['status'] = _x( 'A', 'Away ground', 'wp-club-manager' );

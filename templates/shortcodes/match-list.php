@@ -62,7 +62,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 						<?php echo esc_html( $side2 ); ?>
 					</span>
 				<?php endif; ?>
-				<?php if ( 1 === $show_comp ) { ?>
+				<?php if ( $show_comp ) { ?>
 					<span class="wpcm-matches-list-col wpcm-matches-list-info">
 						<?php echo esc_html( $comp[1] ); ?>
 					</span>

@@ -131,7 +131,8 @@ class WPCM_Shortcode_Match_Calendar {
 			// Group matches by day of month.
 			$matches_by_day = array();
 			foreach ( $matches as $match ) {
-				$day = (int) wp_date( 'j', strtotime( $match->post_date ) );
+				// post_date is already in site time: converting it again shifts the day.
+				$day = (int) mysql2date( 'j', $match->post_date );
 				if ( ! isset( $matches_by_day[ $day ] ) ) {
 					$matches_by_day[ $day ] = array();
 				}
