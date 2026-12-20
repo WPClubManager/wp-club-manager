@@ -228,6 +228,16 @@ class StandingsSortTest extends StandingsTestCase {
 		$this->assertSame( array( 'c', 'b', 'd', 'a' ), $this->sorted( $rows, 'wpcm_club_standings_pct_sort' ) );
 	}
 
+	public function test_legacy_pct_sort_for_sport_without_pct_column_has_no_warnings() {
+		// [wpcm_standings orderby="pct"] on a soccer site.
+		$rows = array(
+			$this->row( 'b', array( 'w' => 1, 'f' => 1 ) ),
+			$this->row( 'a', array( 'w' => 2, 'f' => 1 ) ),
+		);
+
+		$this->assertSame( array( 'a', 'b' ), $this->sorted( $rows, 'wpcm_club_standings_pct_sort' ) );
+	}
+
 	public function test_legacy_sort_by_column() {
 		$rows = array(
 			$this->row( 'a', array( 'f' => 2 ) ),

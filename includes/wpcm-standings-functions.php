@@ -69,38 +69,18 @@ if ( ! function_exists( 'wpcm_club_standings_pct_sort' ) ) {
 	 */
 	function wpcm_club_standings_pct_sort( $a, $b ) {
 
-		if ( $a->wpcm_stats['pct'] > $b->wpcm_stats['pct'] ) {
-
-			return -1;
-
-		} elseif ( $a->wpcm_stats['pct'] < $b->wpcm_stats['pct'] ) {
-
-			return 1;
-
-		} elseif ( $a->wpcm_stats['w'] > $b->wpcm_stats['w'] ) {
-
+		// Missing columns (e.g. orderby="pct" on a soccer site) count as zero.
+		foreach ( array( 'pct', 'w', 'f' ) as $col ) {
+			$a_value = wpcm_stat_number( wpcm_array_value( $a->wpcm_stats, $col, 0 ) );
+			$b_value = wpcm_stat_number( wpcm_array_value( $b->wpcm_stats, $col, 0 ) );
+			if ( $a_value > $b_value ) {
 				return -1;
-
-		} elseif ( $a->wpcm_stats['w'] < $b->wpcm_stats['w'] ) {
-
-			return 1;
-
-		} elseif ( $a->wpcm_stats['f'] > $b->wpcm_stats['f'] ) {
-
-				return -1;
-
-		} elseif ( $a->wpcm_stats['f'] < $b->wpcm_stats['f'] ) {
-
-			return 1;
-
-		} elseif ( strcmp( $a->post_title, $b->post_title ) < 0 ) {
-
-				return -1;
-
-		} else {
-
-			return 1;
+			} elseif ( $a_value < $b_value ) {
+				return 1;
+			}
 		}
+
+		return strcmp( $a->post_title, $b->post_title ) < 0 ? -1 : 1;
 	}
 }
 
