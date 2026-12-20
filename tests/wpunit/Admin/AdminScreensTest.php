@@ -1,0 +1,460 @@
+<?php
+/**
+ * Smaller admin screens: permalinks, footer/body class, assets, notices, meta boxes,
+ * meta box field helpers and the plugin dashboard.
+ */
+
+require_once __DIR__ . '/AdminTestHelpers.php';
+
+class AdminScreensTest extends WPCMTestCase {
+
+	use AdminTestHelpersTrait;
+
+	public function _setUp() {
+		parent::_setUp();
+		$this->admin_set_up();
+		$this->load_admin_functions();
+	}
+
+	public function _tearDown() {
+		set_current_screen( 'front' );
+		$GLOBALS['post'] = null;
+		$this->admin_tear_down();
+		parent::_tearDown();
+	}
+
+	private function fresh( $class_name, $file ) {
+		require_once WPCM()->plugin_path() . '/includes/admin/' . $file;
+		$this->remove_instance_hooks( $class_name );
+
+		return new $class_name();
+	}
+
+	// ---------------------------------------------------------------------
+	// Permalink settings
+	// ---------------------------------------------------------------------
+
+	public function test_permalink_slug_sanitising() {
+		require_once WPCM()->plugin_path() . '/includes/admin/class-wpcm-admin-permalink-settings.php';
+
+		$this->assertSame( 'my-players', WPCM_Admin_Permalink_Settings::sanitize_slug( 'My Players' ) );
+		$this->assertSame( 'club/players', WPCM_Admin_Permalink_Settings::sanitize_slug( '/club/Players/' ) );
+		$this->assertSame( 'teams', WPCM_Admin_Permalink_Settings::sanitize_slug( '<b>Teams</b>' ) );
+		$this->assertSame( '', WPCM_Admin_Permalink_Settings::sanitize_slug( '//' ) );
+	}
+
+	public function test_permalink_save_stores_clean_slugs() {
+		$settings = $this->fresh( 'WPCM_Admin_Permalink_Settings', 'class-wpcm-admin-permalink-settings.php' );
+		set_current_screen( 'options-permalink' );
+		$this->login_as( 'administrator' );
+		update_option( 'wpclubmanager_staff_slug', 'old' );
+		$this->set_post(
+			array(
+				'_wpnonce'                  => wp_create_nonce( 'update-permalink' ),
+				'wpclubmanager_club_slug'   => 'Our Clubs',
+				'wpclubmanager_player_slug' => 'squad/players',
+				'wpclubmanager_staff_slug'  => '',
+			)
+		);
+
+		$settings->settings_save();
+
+		// sanitize_text_field() kept spaces and capitals, which made broken URLs.
+		$this->assertSame( 'our-clubs', get_option( 'wpclubmanager_club_slug' ) );
+		$this->assertSame( 'squad/players', get_option( 'wpclubmanager_player_slug' ) );
+		$this->assertFalse( get_option( 'wpclubmanager_staff_slug' ), 'An empty field removes the custom slug.' );
+	}
+
+	public function test_permalink_save_needs_manage_options() {
+		$settings = $this->fresh( 'WPCM_Admin_Permalink_Settings', 'class-wpcm-admin-permalink-settings.php' );
+		set_current_screen( 'options-permalink' );
+		$this->login_as( 'editor' );
+		$this->setExpectedIncorrectUsage( 'settings_save' );
+		$this->set_post(
+			array(
+				'_wpnonce'                => wp_create_nonce( 'update-permalink' ),
+				'wpclubmanager_club_slug' => 'hacked',
+			)
+		);
+
+		$settings->settings_save();
+
+		$this->assertFalse( get_option( 'wpclubmanager_club_slug' ) );
+	}
+
+	public function test_permalink_fields_render_each_slug_once() {
+		$settings = $this->fresh( 'WPCM_Admin_Permalink_Settings', 'class-wpcm-admin-permalink-settings.php' );
+		update_option( 'wpclubmanager_match_slug', 'fixtures"x' );
+
+		ob_start();
+		$settings->settings();
+		foreach ( $settings->slugs as $slug ) {
+			unset( $slug );
+			$settings->slug_input();
+		}
+		$settings->slug_input(); // One call too many prints nothing.
+		$html = ob_get_clean();
+
+		// The intro used esc_html() on HTML, showing literal <p><strong> tags.
+		$this->assertStringContainsString( '<strong>not using', $html );
+		foreach ( array( 'club', 'player', 'staff', 'match', 'table' ) as $key ) {
+			$this->assertSame( 1, substr_count( $html, 'name="wpclubmanager_' . $key . '_slug"' ) );
+		}
+		$this->assertStringContainsString( 'value="fixtures&quot;x"', $html );
+		$this->assertCount( 5, $settings->slugs, 'Rendering no longer empties the slug list.' );
+	}
+
+	// ---------------------------------------------------------------------
+	// WPCM_Admin footer text and body class
+	// ---------------------------------------------------------------------
+
+	public function test_footer_text_kept_for_users_without_access() {
+		$admin = $this->fresh( 'WPCM_Admin', 'class-wpcm-admin.php' );
+		$this->login_as( 'subscriber' );
+
+		// It returned null, which blanked the WordPress footer for every non-manager.
+		$this->assertSame( 'Thanks', $admin->wpclubmanager_admin_rate_us( 'Thanks' ) );
+	}
+
+	public function test_footer_text_on_plugin_screens() {
+		$admin = $this->fresh( 'WPCM_Admin', 'class-wpcm-admin.php' );
+		$this->login_as( 'administrator' );
+		set_current_screen( 'edit-wpcm_player' );
+		delete_option( 'wpclubmanager_admin_footer_text_rated' );
+
+		$this->assertStringContainsString( 'wpcm-rating-link', $admin->wpclubmanager_admin_rate_us( 'Thanks' ) );
+
+		update_option( 'wpclubmanager_admin_footer_text_rated', 1 );
+		$this->assertStringContainsString( 'Thank you for managing', $admin->wpclubmanager_admin_rate_us( 'Thanks' ) );
+
+		set_current_screen( 'edit-post' );
+		$this->assertSame( 'Thanks', $admin->wpclubmanager_admin_rate_us( 'Thanks' ) );
+	}
+
+	public function test_body_class_is_sanitised() {
+		$admin = $this->fresh( 'WPCM_Admin', 'class-wpcm-admin.php' );
+		update_option( 'wpcm_sport', 'soccer" onload="x' );
+
+		$this->assertSame( 'a socceronloadx', $admin->wpclubmanager_admin_body_class( 'a' ) );
+	}
+
+	public function test_queued_js_printed_once() {
+		$admin = $this->fresh( 'WPCM_Admin', 'class-wpcm-admin.php' );
+		$admin->wpclubmanager_enqueue_js( 'var adminTest = 1;' );
+
+		ob_start();
+		$admin->wpclubmanager_print_js();
+		$html = ob_get_clean();
+
+		$this->assertStringContainsString( 'var adminTest = 1;', $html );
+	}
+
+	// ---------------------------------------------------------------------
+	// Screen ids and assets
+	// ---------------------------------------------------------------------
+
+	public function test_screen_ids_include_plugin_pages() {
+		$ids = wpcm_get_screen_ids();
+
+		$this->assertContains( 'edit-wpcm_match', $ids );
+		$this->assertContains( 'club-manager_page_wpcm-settings', $ids );
+		// Characterisation (proposed): the top level page id is toplevel_page_wpcm-dashboard,
+		// but the list holds toplevel_page_club-manager, so admin.css and the footer text never
+		// apply on the plugin dashboard.
+		$this->assertNotContains( 'toplevel_page_wpcm-dashboard', $ids );
+	}
+
+	public function test_sortable_scripts_load_on_jobs_screen() {
+		$assets = $this->fresh( 'WPCM_Admin_Assets', 'class-wpcm-admin-assets.php' );
+		set_current_screen( 'edit-wpcm_jobs' );
+		wp_dequeue_script( 'jquery-ui-sortable' );
+
+		$assets->admin_scripts( 'edit-tags.php' );
+
+		// The screen id was written as edit-wpcm_job, so job ordering had no drag and drop.
+		$this->assertTrue( wp_script_is( 'jquery-ui-sortable', 'enqueued' ) );
+	}
+
+	public function test_admin_styles_without_screen() {
+		$assets = $this->fresh( 'WPCM_Admin_Assets', 'class-wpcm-admin-assets.php' );
+		$GLOBALS['current_screen'] = null;
+
+		// $screen->id on null used to raise a warning.
+		$assets->admin_styles();
+
+		$this->assertTrue( wp_style_is( 'wpclubmanager_admin_menu_styles', 'enqueued' ) );
+	}
+
+	public function test_admin_styles_on_plugin_screen() {
+		$assets = $this->fresh( 'WPCM_Admin_Assets', 'class-wpcm-admin-assets.php' );
+		set_current_screen( 'edit-wpcm_club' );
+
+		$assets->admin_styles();
+
+		$this->assertTrue( wp_style_is( 'wpclubmanager_admin_styles', 'enqueued' ) );
+	}
+
+	// ---------------------------------------------------------------------
+	// Notices
+	// ---------------------------------------------------------------------
+
+	public function test_fresh_install_does_not_get_2_0_upgrade_notice() {
+		$notices = $this->fresh( 'WPCM_Admin_Notices', 'class-wpcm-admin-notices.php' );
+		update_option( 'wpclubmanager_admin_notices', array() );
+		delete_option( 'wpcm_version_upgraded_from' );
+
+		$notices->reset_admin_notices();
+
+		$this->assertFalse( WPCM_Admin_Notices::has_notice( 'version_update' ) );
+	}
+
+	public function test_upgrade_from_1x_gets_2_0_notice() {
+		$notices = $this->fresh( 'WPCM_Admin_Notices', 'class-wpcm-admin-notices.php' );
+		update_option( 'wpclubmanager_admin_notices', array() );
+		update_option( 'wpcm_version_upgraded_from', '1.5.5' );
+
+		$notices->reset_admin_notices();
+
+		$this->assertTrue( WPCM_Admin_Notices::has_notice( 'version_update' ) );
+		$this->assertTrue( WPCM_Admin_Notices::has_notice( 'template_files' ) );
+	}
+
+	public function test_notice_helpers_tolerate_bad_option() {
+		require_once WPCM()->plugin_path() . '/includes/admin/class-wpcm-admin-notices.php';
+		update_option( 'wpclubmanager_admin_notices', '' );
+
+		WPCM_Admin_Notices::add_notice( 'install' );
+		$this->assertTrue( WPCM_Admin_Notices::has_notice( 'install' ) );
+
+		WPCM_Admin_Notices::remove_notice( 'install' );
+		$this->assertFalse( WPCM_Admin_Notices::has_notice( 'install' ) );
+	}
+
+	public function test_only_managers_dismiss_notices_by_url() {
+		$notices = $this->fresh( 'WPCM_Admin_Notices', 'class-wpcm-admin-notices.php' );
+		update_option( 'wpclubmanager_admin_notices', array( 'install', 'theme_support' ) );
+		set_current_screen( 'dashboard' );
+		$this->set_get( array( 'hide_install_notice' => '1' ) );
+
+		$this->login_as( 'subscriber' );
+		$notices->add_notices();
+		$this->assertTrue( WPCM_Admin_Notices::has_notice( 'install' ), 'A subscriber cannot dismiss a notice for everyone.' );
+
+		$this->login_as( 'administrator' );
+		$notices->add_notices();
+		$this->assertFalse( WPCM_Admin_Notices::has_notice( 'install' ) );
+	}
+
+	public function test_hide_notice_link_needs_nonce_and_capability() {
+		$notices = $this->fresh( 'WPCM_Admin_Notices', 'class-wpcm-admin-notices.php' );
+		$this->catch_wp_die();
+		update_option( 'wpclubmanager_admin_notices', array( 'theme_support' ) );
+
+		$this->login_as( 'subscriber' );
+		$this->set_get(
+			array(
+				'wpcm-hide-notice'   => 'theme_support',
+				'_wpcm_notice_nonce' => wp_create_nonce( 'wpclubmanager_hide_notices_nonce' ),
+			)
+		);
+		list( , $caught ) = $this->run_capturing( array( $notices, 'hide_notices' ) );
+		$this->assertInstanceOf( AdminDieException::class, $caught );
+		$this->assertTrue( WPCM_Admin_Notices::has_notice( 'theme_support' ) );
+
+		$this->login_as( 'administrator' );
+		$this->set_get(
+			array(
+				'wpcm-hide-notice'   => 'theme_support',
+				'_wpcm_notice_nonce' => wp_create_nonce( 'wpclubmanager_hide_notices_nonce' ),
+			)
+		);
+		$notices->hide_notices();
+		$this->assertFalse( WPCM_Admin_Notices::has_notice( 'theme_support' ) );
+	}
+
+	public function test_notice_views_render_markup_not_escaped_tags() {
+		$notices = $this->fresh( 'WPCM_Admin_Notices', 'class-wpcm-admin-notices.php' );
+		update_option( 'wpclubmanager_version', '1.0.0' );
+
+		ob_start();
+		$notices->update_notice();
+		$notices->template_file_check_notice();
+		include WPCM()->plugin_path() . '/includes/admin/views/html-notice-club-check.php';
+		$html = ob_get_clean();
+
+		// esc_html_e() on translated strings containing HTML printed "&lt;strong&gt;".
+		$this->assertStringNotContainsString( '&lt;strong&gt;', $html );
+		$this->assertStringNotContainsString( '&lt;a href', $html );
+		$this->assertStringContainsString( '<strong>WP Club Manager Data Update Required</strong>', $html );
+	}
+
+	// ---------------------------------------------------------------------
+	// Meta boxes
+	// ---------------------------------------------------------------------
+
+	public function test_add_meta_boxes_without_post_is_quiet() {
+		$boxes           = $this->fresh( 'WPCM_Admin_Meta_Boxes', 'class-wpcm-admin-meta-boxes.php' );
+		$GLOBALS['post'] = null;
+
+		// add_meta_boxes also runs on the comment screen, where there is no post.
+		$boxes->add_meta_boxes();
+
+		$this->assertTrue( true );
+	}
+
+	public function test_add_meta_boxes_for_club() {
+		global $wp_meta_boxes;
+		require_once ABSPATH . 'wp-admin/includes/template.php';
+		$boxes           = $this->fresh( 'WPCM_Admin_Meta_Boxes', 'class-wpcm-admin-meta-boxes.php' );
+		$GLOBALS['post'] = get_post( self::factory()->post->create( array( 'post_type' => 'wpcm_club' ) ) );
+
+		$boxes->add_meta_boxes();
+
+		$this->assertArrayHasKey( 'wpclubmanager-club-details', $wp_meta_boxes['wpcm_club']['normal']['high'] );
+	}
+
+	public function test_save_errors_only_written_when_present() {
+		$boxes = $this->fresh( 'WPCM_Admin_Meta_Boxes', 'class-wpcm-admin-meta-boxes.php' );
+		update_option( 'wpclubmanager_meta_box_errors', array( 'Waiting to be shown' ) );
+
+		// A request with no errors (heartbeat, AJAX) used to wipe errors before they were shown.
+		$boxes->save_errors();
+		$this->assertSame( array( 'Waiting to be shown' ), get_option( 'wpclubmanager_meta_box_errors' ) );
+
+		ob_start();
+		$boxes->output_errors();
+		$html = ob_get_clean();
+		$this->assertStringContainsString( 'Waiting to be shown', $html );
+		$this->assertFalse( get_option( 'wpclubmanager_meta_box_errors' ) );
+	}
+
+	public function test_save_meta_boxes_requires_nonce_and_capability() {
+		$boxes = $this->fresh( 'WPCM_Admin_Meta_Boxes', 'class-wpcm-admin-meta-boxes.php' );
+		$club  = self::factory()->post->create( array( 'post_type' => 'wpcm_club' ) );
+		remove_all_actions( 'wpclubmanager_process_wpcm_club_meta' );
+		$runs = 0;
+		add_action(
+			'wpclubmanager_process_wpcm_club_meta',
+			function () use ( &$runs ) {
+				++$runs;
+			}
+		);
+
+		$this->login_as( 'administrator' );
+		$this->set_post( array( 'post_ID' => (string) $club ) );
+		$boxes->save_meta_boxes( $club, get_post( $club ) );
+		$this->assertSame( 0, $runs, 'No nonce, no save.' );
+
+		$this->set_post(
+			array(
+				'post_ID'                  => (string) $club,
+				'wpclubmanager_meta_nonce' => wp_create_nonce( 'wpclubmanager_save_data' ),
+			)
+		);
+		$boxes->save_meta_boxes( $club, get_post( $club ) );
+		$this->assertSame( 1, $runs );
+
+		$this->login_as( 'subscriber' );
+		$this->set_post(
+			array(
+				'post_ID'                  => (string) $club,
+				'wpclubmanager_meta_nonce' => wp_create_nonce( 'wpclubmanager_save_data' ),
+			)
+		);
+		$boxes->save_meta_boxes( $club, get_post( $club ) );
+		$this->assertSame( 1, $runs, 'No edit rights, no save.' );
+	}
+
+	// ---------------------------------------------------------------------
+	// Meta box field helpers
+	// ---------------------------------------------------------------------
+
+	public function test_text_input_maxlength_attribute() {
+		$GLOBALS['post'] = get_post( self::factory()->post->create( array( 'post_type' => 'wpcm_club' ) ) );
+
+		ob_start();
+		wpclubmanager_wp_text_input(
+			array(
+				'id'        => '_wpcm_club_abbr',
+				'label'     => 'Abbr',
+				'maxlength' => 4,
+				'value'     => 'ABCD',
+			)
+		);
+		$html = ob_get_clean();
+
+		// It was escaped into maxlength=&quot;4&quot;, so the browser ignored it.
+		$this->assertStringContainsString( ' maxlength="4"', $html );
+		$this->assertStringNotContainsString( '&quot;4&quot;', $html );
+	}
+
+	// ---------------------------------------------------------------------
+	// Plugin dashboard
+	// ---------------------------------------------------------------------
+
+	public function test_dashboard_recent_results_only_show_default_club_matches() {
+		require_once WPCM()->plugin_path() . '/includes/admin/class-wpcm-admin-dashboard.php';
+		$this->login_as( 'administrator' );
+		update_option( 'wpcm_mode', 'club' );
+
+		$season = self::factory()->term->create(
+			array(
+				'taxonomy' => 'wpcm_season',
+				'name'     => 'Admin Dash Season',
+			)
+		);
+		update_term_meta( $season, 'tax_position', 1 );
+		$team = self::factory()->term->create(
+			array(
+				'taxonomy' => 'wpcm_team',
+				'name'     => 'Admin Dash Team',
+			)
+		);
+		update_term_meta( $team, 'tax_position', 1 );
+
+		$ours   = self::factory()->post->create(
+			array(
+				'post_type'  => 'wpcm_club',
+				'post_title' => 'Admin Ours',
+			)
+		);
+		$other1 = self::factory()->post->create(
+			array(
+				'post_type'  => 'wpcm_club',
+				'post_title' => 'Admin Other One',
+			)
+		);
+		$other2 = self::factory()->post->create(
+			array(
+				'post_type'  => 'wpcm_club',
+				'post_title' => 'Admin Other Two',
+			)
+		);
+		update_option( 'wpcm_default_club', (string) $ours );
+
+		$make_match = function ( $home, $away, $title ) use ( $season, $team ) {
+			$id = self::factory()->post->create(
+				array(
+					'post_type'   => 'wpcm_match',
+					'post_status' => 'publish',
+					'post_title'  => $title,
+				)
+			);
+			update_post_meta( $id, 'wpcm_home_club', (string) $home );
+			update_post_meta( $id, 'wpcm_away_club', (string) $away );
+			update_post_meta( $id, 'wpcm_played', '1' );
+			wp_set_object_terms( $id, array( $season ), 'wpcm_season' );
+			wp_set_object_terms( $id, array( $team ), 'wpcm_team' );
+			return $id;
+		};
+		$mine    = $make_match( $ours, $other1, 'Admin Ours Match' );
+		$foreign = $make_match( $other1, $other2, 'Admin Foreign Match' );
+
+		ob_start();
+		WPCM_Admin_Dashboard::output();
+		$html = ob_get_clean();
+
+		$this->assertStringContainsString( 'post=' . $mine . '&', $html );
+		$this->assertStringNotContainsString( 'post=' . $foreign . '&', $html, 'Matches between two other clubs are not "our" results.' );
+	}
+}
