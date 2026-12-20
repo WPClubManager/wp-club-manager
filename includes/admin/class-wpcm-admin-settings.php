@@ -33,6 +33,36 @@ if ( ! class_exists( 'WPCM_Admin_Settings' ) ) :
 		private static $messages = array();
 
 		/**
+		 * Read a raw, unslashed request variable.
+		 *
+		 * Mirrors filter_input( INPUT_POST|INPUT_GET, $key, FILTER_UNSAFE_RAW ) but reads the
+		 * superglobals, so values set by WordPress, other plugins and tests are seen. Returns
+		 * null when the key is missing and false when the value is not of the expected shape
+		 * (array or scalar), like filter_input() does. Callers must check nonces and capabilities.
+		 *
+		 * @param string $key           Request key.
+		 * @param bool   $require_array Whether the value must be an array.
+		 * @param string $method        'post' or 'get'.
+		 *
+		 * @return mixed
+		 */
+		public static function get_request_var( $key, $require_array = false, $method = 'post' ) {
+			$source = ( 'get' === $method ) ? $_GET : $_POST; // phpcs:ignore WordPress.Security.NonceVerification
+
+			if ( ! isset( $source[ $key ] ) ) {
+				return null;
+			}
+
+			$value = wp_unslash( $source[ $key ] );
+
+			if ( $require_array ) {
+				return is_array( $value ) ? $value : false;
+			}
+
+			return is_array( $value ) ? false : $value;
+		}
+
+		/**
 		 * Include the settings page classes
 		 */
 		public static function get_settings_pages() {
@@ -64,9 +94,13 @@ if ( ! class_exists( 'WPCM_Admin_Settings' ) ) :
 		public static function save() {
 			global $current_section, $current_tab;
 
-			$nonce = filter_input( INPUT_POST, '_wpnonce', FILTER_UNSAFE_RAW );
+			$nonce = self::get_request_var( '_wpnonce' );
 			if ( empty( $nonce ) || ! wp_verify_nonce( sanitize_text_field( $nonce ), 'wpclubmanager-settings' ) ) {
-				die( esc_html__( 'Action failed. Please refresh the page and retry.', 'wp-club-manager' ) );
+				wp_die( esc_html__( 'Action failed. Please refresh the page and retry.', 'wp-club-manager' ) );
+			}
+
+			if ( ! current_user_can( 'manage_wpclubmanager' ) ) { // phpcs:ignore WordPress.WP.Capabilities.Unknown
+				wp_die( esc_html__( 'You do not have permission to change these settings.', 'wp-club-manager' ) );
 			}
 
 			// Trigger actions
@@ -137,7 +171,7 @@ if ( ! class_exists( 'WPCM_Admin_Settings' ) ) :
 			self::get_settings_pages();
 
 			// Get current tab
-			$tab         = filter_input( INPUT_GET, 'tab', FILTER_UNSAFE_RAW );
+			$tab         = self::get_request_var( 'tab', false, 'get' );
 			$current_tab = empty( $tab ) ? 'general' : sanitize_title( $tab );
 
 			// Save settings if data has been posted
@@ -146,14 +180,14 @@ if ( ! class_exists( 'WPCM_Admin_Settings' ) ) :
 			}
 
 			// Add any posted messages
-			$error = filter_input( INPUT_GET, 'wpcm_message', FILTER_UNSAFE_RAW );
+			$error = self::get_request_var( 'wpcm_error', false, 'get' );
 			if ( $error ) {
-				self::add_error( wp_kses_post( stripslashes( $error ) ) );
+				self::add_error( wp_kses_post( $error ) );
 			}
 
-			$message = filter_input( INPUT_GET, 'wpcm_message', FILTER_UNSAFE_RAW );
+			$message = self::get_request_var( 'wpcm_message', false, 'get' );
 			if ( $message ) {
-				self::add_message( wp_kses_post( stripslashes( $message ) ) );
+				self::add_message( wp_kses_post( $message ) );
 			}
 
 			self::show_messages();
@@ -319,7 +353,7 @@ if ( ! class_exists( 'WPCM_Admin_Settings' ) ) :
 								style="<?php echo esc_attr( $value['css'] ); ?>"
 								value="<?php echo esc_attr( $option_value ); ?>"
 								class="<?php echo esc_attr( $value['class'] ); ?>"
-									<?php echo esc_attr( implode( ' ', $custom_attributes ) ); ?>
+									<?php echo implode( ' ', $custom_attributes ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Each attribute is escaped when built. ?>
 								/> <?php echo wp_kses_post( $description ); ?>
 						</td>
 					</tr>
@@ -344,7 +378,7 @@ if ( ! class_exists( 'WPCM_Admin_Settings' ) ) :
 								id="<?php echo esc_attr( $value['id'] ); ?>"
 								style="<?php echo esc_attr( $value['css'] ); ?>"
 								class="<?php echo esc_attr( $value['class'] ); ?>"
-								<?php echo esc_attr( implode( ' ', $custom_attributes ) ); ?>
+								<?php echo implode( ' ', $custom_attributes ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Each attribute is escaped when built. ?>
 								><?php echo esc_textarea( $option_value ); ?></textarea>
 						</td>
 					</tr>
@@ -367,7 +401,7 @@ if ( ! class_exists( 'WPCM_Admin_Settings' ) ) :
 								id="<?php echo esc_attr( $value['id'] ); ?>"
 								style="<?php echo esc_attr( $value['css'] ); ?>"
 								class="<?php echo esc_attr( $value['class'] ); ?>"
-								<?php echo esc_attr( implode( ' ', $custom_attributes ) ); ?>
+								<?php echo implode( ' ', $custom_attributes ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Each attribute is escaped when built. ?>
 								<?php
 								if ( 'multiselect' === $value['type'] ) {
 									echo 'multiple="multiple"';}
@@ -380,7 +414,7 @@ if ( ! class_exists( 'WPCM_Admin_Settings' ) ) :
 																	<?php
 
 																	if ( is_array( $option_value ) ) {
-																		selected( in_array( $key, $option_value, true ), true );
+																		selected( in_array( (string) $key, array_map( 'strval', $option_value ), true ), true );
 																	} else {
 																		selected( $option_value, $key );
 																	}
@@ -419,7 +453,7 @@ if ( ! class_exists( 'WPCM_Admin_Settings' ) ) :
 												type="radio"
 												style="<?php echo esc_attr( $value['css'] ); ?>"
 												class="<?php echo esc_attr( $value['class'] ); ?>"
-										<?php echo esc_attr( implode( ' ', $custom_attributes ) ); ?>
+										<?php echo implode( ' ', $custom_attributes ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Each attribute is escaped when built. ?>
 										<?php checked( $key, $option_value ); ?>
 												/> <?php echo esc_html( $val ); ?></label>
 										</li>
@@ -481,7 +515,7 @@ if ( ! class_exists( 'WPCM_Admin_Settings' ) ) :
 								type="checkbox"
 								value="1"
 							<?php checked( $option_value, 'yes' ); ?>
-							<?php echo esc_attr( implode( ' ', $custom_attributes ) ); ?>
+							<?php echo implode( ' ', $custom_attributes ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Each attribute is escaped when built. ?>
 							/> <?php echo wp_kses_post( $description ); ?>
 						</label>
 							<?php
@@ -619,15 +653,10 @@ if ( ! class_exists( 'WPCM_Admin_Settings' ) ) :
 					case 'standings_columns':
 						$option_value = self::get_option( $value['id'], $value['default'] );
 						if ( ! $option_value ) {
-							$sport = get_option( 'wpcm_sport' );
-							$data  = wpcm_get_sport_presets();
-							$cols  = $data[ $sport ]['standings_columns'];
-							foreach ( $cols as $col => $val ) {
-								$columns[] = $col;
-							}
-							$option_value = implode( $columns, ',' );
+							$columns      = array_map( 'strval', array_keys( wpcm_get_preset_labels( 'standings' ) ) );
+							$option_value = implode( ',', $columns );
 						} else {
-							$columns = explode( $option_value, ',' );
+							$columns = explode( ',', $option_value );
 						}
 						$stats       = wpcm_get_preset_labels( 'standings' );
 						$stats_names = wpcm_get_preset_labels( 'standings', 'name' );
@@ -699,7 +728,7 @@ if ( ! class_exists( 'WPCM_Admin_Settings' ) ) :
 												type="radio"
 												style="<?php echo esc_attr( $value['css'] ); ?>"
 												class="<?php echo esc_attr( $value['class'] ); ?>"
-											<?php echo esc_attr( implode( ' ', $custom_attributes ) ); ?>
+											<?php echo implode( ' ', $custom_attributes ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Each attribute is escaped when built. ?>
 											<?php checked( $key, $option_value ); ?>
 												/> <?php echo esc_html( $val ); ?></label>
 										</li>
@@ -715,6 +744,7 @@ if ( ! class_exists( 'WPCM_Admin_Settings' ) ) :
 
 					case 'osm_text':
 						$option_value = self::get_option( $value['id'], $value['default'] );
+						$type         = 'text';
 						?>
 
 					<tr class="osm hidden">
@@ -730,7 +760,7 @@ if ( ! class_exists( 'WPCM_Admin_Settings' ) ) :
 								style="<?php echo esc_attr( $value['css'] ); ?>"
 								value="<?php echo esc_attr( $option_value ); ?>"
 								class="<?php echo esc_attr( $value['class'] ); ?>"
-								<?php echo esc_attr( implode( ' ', $custom_attributes ) ); ?>
+								<?php echo implode( ' ', $custom_attributes ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Each attribute is escaped when built. ?>
 								/> <?php echo wp_kses_post( $description ); ?>
 						</td>
 					</tr>
@@ -760,7 +790,7 @@ if ( ! class_exists( 'WPCM_Admin_Settings' ) ) :
 												type="radio"
 												style="<?php echo esc_attr( $value['css'] ); ?>"
 												class="<?php echo esc_attr( $value['class'] ); ?>"
-											<?php echo esc_attr( implode( ' ', $custom_attributes ) ); ?>
+											<?php echo implode( ' ', $custom_attributes ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Each attribute is escaped when built. ?>
 											<?php checked( $key, $option_value ); ?>
 												/> <?php echo esc_html( $val ); ?></label>
 										</li>
@@ -776,6 +806,7 @@ if ( ! class_exists( 'WPCM_Admin_Settings' ) ) :
 
 					case 'gmap_text':
 						$option_value = self::get_option( $value['id'], $value['default'] );
+						$type         = 'text';
 						?>
 
 					<tr class="gmap hidden">
@@ -791,7 +822,7 @@ if ( ! class_exists( 'WPCM_Admin_Settings' ) ) :
 								style="<?php echo esc_attr( $value['css'] ); ?>"
 								value="<?php echo esc_attr( $option_value ); ?>"
 								class="<?php echo esc_attr( $value['class'] ); ?>"
-								<?php echo esc_attr( implode( ' ', $custom_attributes ) ); ?>
+								<?php echo implode( ' ', $custom_attributes ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Each attribute is escaped when built. ?>
 								/> <?php echo wp_kses_post( $description ); ?>
 						</td>
 					</tr>
@@ -801,6 +832,7 @@ if ( ! class_exists( 'WPCM_Admin_Settings' ) ) :
 
 					case 'map_zoom':
 						$option_value = self::get_option( $value['id'], $value['default'] );
+						$type         = 'number';
 						?>
 
 					<tr class="zoom hidden">
@@ -816,7 +848,7 @@ if ( ! class_exists( 'WPCM_Admin_Settings' ) ) :
 								style="<?php echo esc_attr( $value['css'] ); ?>"
 								value="<?php echo esc_attr( $option_value ); ?>"
 								class="<?php echo esc_attr( $value['class'] ); ?>"
-								<?php echo esc_attr( implode( ' ', $custom_attributes ) ); ?>
+								<?php echo implode( ' ', $custom_attributes ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Each attribute is escaped when built. ?>
 								/> <?php echo wp_kses_post( $description ); ?>
 						</td>
 					</tr>
@@ -842,7 +874,7 @@ if ( ! class_exists( 'WPCM_Admin_Settings' ) ) :
 		 * @return bool
 		 */
 		public static function save_fields( $options ) {
-			$nonce = filter_input( INPUT_POST, '_wpnonce', FILTER_UNSAFE_RAW );
+			$nonce = self::get_request_var( '_wpnonce' );
 
 			if ( empty( $nonce ) ) {
 				return false;
@@ -867,7 +899,7 @@ if ( ! class_exists( 'WPCM_Admin_Settings' ) ) :
 
 					// Standard types
 					case 'checkbox':
-						$checkbox = filter_input( INPUT_POST, $value['id'], FILTER_UNSAFE_RAW );
+						$checkbox = self::get_request_var( $value['id'] );
 						if ( $checkbox ) {
 							$option_value = 'yes';
 						} else {
@@ -877,7 +909,7 @@ if ( ! class_exists( 'WPCM_Admin_Settings' ) ) :
 						break;
 
 					case 'textarea':
-						$textarea = filter_input( INPUT_POST, $value['id'], FILTER_UNSAFE_RAW );
+						$textarea = self::get_request_var( $value['id'] );
 						if ( $textarea ) {
 							$option_value = wp_kses_post( trim( stripslashes( $textarea ) ) );
 						} else {
@@ -902,30 +934,41 @@ if ( ! class_exists( 'WPCM_Admin_Settings' ) ) :
 					case 'gmap_radio':
 					case 'gmap_text':
 					case 'map_zoom':
-						$zoom = filter_input( INPUT_POST, $value['id'], FILTER_UNSAFE_RAW );
-						if ( $zoom ) {
-							$option_value = wpcm_clean( stripslashes( sanitize_text_field( $zoom ) ) );
+						$raw = self::get_request_var( $value['id'] );
+						// '0' is a valid value (zero points, zoom level 0), only treat missing/empty as blank.
+						if ( null !== $raw && false !== $raw && '' !== $raw ) {
+							$option_value = wpcm_clean( stripslashes( sanitize_text_field( $raw ) ) );
 						} else {
 							$option_value = '';
+						}
+
+						// Only accept a value that is one of the choices offered.
+						if ( in_array( $type, array( 'select', 'radio', 'osm_radio', 'gmap_radio' ), true ) && ! empty( $value['options'] ) && is_array( $value['options'] ) && ! array_key_exists( $option_value, $value['options'] ) ) {
+							$option_value = isset( $value['default'] ) ? $value['default'] : '';
 						}
 
 						break;
 
 					// Special types
 					case 'multiselect':
+						$selected     = self::get_request_var( $value['id'], true );
+						$option_value = is_array( $selected ) ? array_values( array_map( 'wpcm_clean', array_filter( $selected, 'is_scalar' ) ) ) : array();
+
+						break;
+
 					case 'standings_columns':
-						$standings_columns = filter_input( INPUT_POST, $value['id'], FILTER_UNSAFE_RAW );
-						$option_value      = wpcm_clean( stripslashes( sanitize_text_field( $standings_columns ) ) );
+						$standings_columns = self::get_request_var( $value['id'] );
+						$option_value      = wpcm_clean( stripslashes( sanitize_text_field( (string) $standings_columns ) ) );
 
 						break;
 
 					case 'image_width':
-						$size = filter_input( INPUT_POST, $value['id'], FILTER_DEFAULT, FILTER_REQUIRE_ARRAY );
+						$size = self::get_request_var( $value['id'], true );
 
-						if ( $size['width'] ) {
+						if ( is_array( $size ) && ! empty( $size['width'] ) ) {
 
 							$update_options[ $value['id'] ]['width']  = wpcm_clean( stripslashes( $size['width'] ) );
-							$update_options[ $value['id'] ]['height'] = wpcm_clean( stripslashes( $size['height'] ) );
+							$update_options[ $value['id'] ]['height'] = wpcm_clean( stripslashes( isset( $size['height'] ) ? $size['height'] : '' ) );
 
 							if ( isset( $size['crop'] ) ) {
 								$update_options[ $value['id'] ]['crop'] = 1;
@@ -1024,7 +1067,7 @@ if ( ! class_exists( 'WPCM_Admin_Settings' ) ) :
 				endforeach;
 
 			// Get array of taxonomies to insert
-			$stats_labels = wpcm_array_value( $sport, 'stats_labels' );
+			$stats_labels = wpcm_array_value( $sport, 'stats_labels', array() );
 
 			foreach ( $stats_labels as $key => $value ) :
 				update_option( 'wpcm_show_stats_' . $key, 'yes' );

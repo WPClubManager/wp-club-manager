@@ -61,6 +61,64 @@ class WPCM_Admin_Taxonomies {
 	}
 
 	/**
+	 * Give a newly created term position 1 and push every other term in the taxonomy down one.
+	 *
+	 * @param int    $term_id  New term.
+	 * @param string $taxonomy Taxonomy.
+	 *
+	 * @return void
+	 */
+	public static function move_new_term_to_top( $term_id, $taxonomy ) {
+		$terms = get_terms( array(
+			'taxonomy'   => $taxonomy,
+			'hide_empty' => false,
+			'exclude'    => $term_id,
+		) );
+
+		if ( is_array( $terms ) ) {
+			foreach ( $terms as $term ) {
+				$pos = (int) get_term_meta( $term->term_id, 'tax_position', true );
+				update_term_meta( $term->term_id, 'tax_position', $pos + 1 );
+			}
+		}
+		update_term_meta( $term_id, 'tax_position', 1 );
+	}
+
+	/**
+	 * Read the posted term_meta[] fields, sanitised.
+	 *
+	 * @return array
+	 */
+	private static function get_posted_term_meta() {
+		$values = WPCM_Admin_Settings::get_request_var( 'term_meta', true );
+		if ( ! is_array( $values ) ) {
+			return array();
+		}
+
+		$clean = array();
+		foreach ( $values as $key => $value ) {
+			if ( is_scalar( $value ) ) {
+				$clean[ sanitize_key( $key ) ] = sanitize_text_field( $value );
+			}
+		}
+
+		return $clean;
+	}
+
+	/**
+	 * Get the legacy "taxonomy_term_{id}" option as an array.
+	 *
+	 * @param int $term_id
+	 *
+	 * @return array
+	 */
+	private static function get_term_options( $term_id ) {
+		$term_meta = get_option( 'taxonomy_term_' . $term_id );
+
+		return is_array( $term_meta ) ? $term_meta : array();
+	}
+
+	/**
 	 * Thumbnail column added to category admin.
 	 *
 	 * @access public
@@ -71,17 +129,7 @@ class WPCM_Admin_Taxonomies {
 	 */
 	public function save_season_tax_positions( $term_id ) {
 
-		$terms = get_terms( array(
-			'taxonomy'   => 'wpcm_season',
-			'hide_empty' => false,
-			'exclude'    => $term_id,
-		) );
-
-		foreach ( $terms as $term ) {
-			$pos = get_term_meta( $term->term_id, 'tax_position', true );
-			update_term_meta( $term->term_id, 'tax_position', $pos + 1 );
-		}
-		update_term_meta( $term_id, 'tax_position', 1 );
+		self::move_new_term_to_top( $term_id, 'wpcm_season' );
 	}
 
 	/**
@@ -95,17 +143,7 @@ class WPCM_Admin_Taxonomies {
 	 */
 	public function save_position_tax_positions( $term_id ) {
 
-		$terms = get_terms( array(
-			'taxonomy'   => 'wpcm_position',
-			'hide_empty' => false,
-			'exclude'    => $term_id,
-		) );
-
-		foreach ( $terms as $term ) {
-			$pos = get_term_meta( $term->term_id, 'tax_position', true );
-			update_term_meta( $term->term_id, 'tax_position', $pos + 1 );
-		}
-		update_term_meta( $term_id, 'tax_position', 1 );
+		self::move_new_term_to_top( $term_id, 'wpcm_position' );
 	}
 
 	/**
@@ -119,17 +157,7 @@ class WPCM_Admin_Taxonomies {
 	 */
 	public function save_jobs_tax_positions( $term_id ) {
 
-		$terms = get_terms( array(
-			'taxonomy'   => 'wpcm_jobs',
-			'hide_empty' => false,
-			'exclude'    => $term_id,
-		) );
-
-		foreach ( $terms as $term ) {
-			$pos = get_term_meta( $term->term_id, 'tax_position', true );
-			update_term_meta( $term->term_id, 'tax_position', $pos + 1 );
-		}
-		update_term_meta( $term_id, 'tax_position', 1 );
+		self::move_new_term_to_top( $term_id, 'wpcm_jobs' );
 	}
 
 	/**
@@ -163,8 +191,7 @@ class WPCM_Admin_Taxonomies {
 	 */
 	public function team_edit_extra_fields( $tag ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter
 
-		$t_id      = $tag->term_id;
-		$term_meta = get_option( "taxonomy_term_$t_id" );
+		$term_meta = self::get_term_options( $tag->term_id );
 		?>
 
 		<tr class="form-field">
@@ -172,7 +199,7 @@ class WPCM_Admin_Taxonomies {
 				<label for="term_meta[wpcm_team_label]"><?php esc_html_e( 'Display Name', 'wp-club-manager' ); ?></label>
 			</th>
 			<td>
-				<input name="term_meta[wpcm_team_label]" id="term_meta[wpcm_team_label]" type="text" value="<?php echo $term_meta['wpcm_team_label'] ? esc_html( $term_meta['wpcm_team_label'] ) : ''; ?>"/>
+				<input name="term_meta[wpcm_team_label]" id="term_meta[wpcm_team_label]" type="text" value="<?php echo ! empty( $term_meta['wpcm_team_label'] ) ? esc_attr( $term_meta['wpcm_team_label'] ) : ''; ?>"/>
 				<p class="description"><?php esc_html_e( 'The team label is used to display a shortened version of the team name.', 'wp-club-manager' ); ?></p>
 			</td>
 		</tr>
@@ -189,29 +216,13 @@ class WPCM_Admin_Taxonomies {
 	 * @return void
 	 */
 	public function save_team_extra_fields( $term_id ) {
-		$term_meta_value = filter_input( INPUT_POST, 'term_meta', FILTER_DEFAULT, FILTER_REQUIRE_ARRAY );
+		$term_meta_value = self::get_posted_term_meta();
 		if ( $term_meta_value ) {
-			$t_id      = $term_id;
-			$term_meta = get_option( "taxonomy_term_$t_id" );
-			$cat_keys  = array_keys( $term_meta_value );
-			foreach ( $cat_keys as $key ) {
-				if ( isset( $term_meta_value[ $key ] ) ) {
-					$term_meta[ $key ] = $term_meta_value[ $key ];
-				}
-			}
-			update_option( "taxonomy_term_$t_id", $term_meta );
+			update_option( 'taxonomy_term_' . $term_id, array_merge( self::get_term_options( $term_id ), $term_meta_value ) );
 		}
-		$terms = get_terms( array(
-			'taxonomy'   => 'wpcm_team',
-			'hide_empty' => false,
-			'exclude'    => $term_id,
-		) );
-
-		foreach ( $terms as $term ) {
-			$pos = get_term_meta( $term->term_id, 'tax_position', true );
-			update_term_meta( $term->term_id, 'tax_position', $pos + 1 );
+		if ( doing_action( 'create_wpcm_team' ) ) {
+			self::move_new_term_to_top( $term_id, 'wpcm_team' );
 		}
-		update_term_meta( $term_id, 'tax_position', 1 );
 	}
 
 	/**
@@ -257,7 +268,7 @@ class WPCM_Admin_Taxonomies {
 				echo '<i class="dashicons dashicons-move"></i>';
 				break;
 			case 'label':
-				echo esc_html( $term_meta['wpcm_team_label'] );
+				echo esc_html( isset( $term_meta['wpcm_team_label'] ) ? $term_meta['wpcm_team_label'] : '' );
 				break;
 		}
 	}
@@ -293,8 +304,7 @@ class WPCM_Admin_Taxonomies {
 	 */
 	public function comp_edit_extra_fields( $tag ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter
 
-		$t_id      = $tag->term_id;
-		$term_meta = get_option( "taxonomy_term_$t_id" );
+		$term_meta = self::get_term_options( $tag->term_id );
 		?>
 
 		<tr class="form-field">
@@ -302,7 +312,7 @@ class WPCM_Admin_Taxonomies {
 				<label for="term_meta[wpcm_comp_label]"><?php esc_html_e( 'Competition Label', 'wp-club-manager' ); ?></label>
 			</th>
 			<td>
-				<input name="term_meta[wpcm_comp_label]" id="term_meta[wpcm_comp_label]" type="text" value="<?php echo $term_meta['wpcm_comp_label'] ? esc_html( $term_meta['wpcm_comp_label'] ) : ''; ?>"/>
+				<input name="term_meta[wpcm_comp_label]" id="term_meta[wpcm_comp_label]" type="text" value="<?php echo ! empty( $term_meta['wpcm_comp_label'] ) ? esc_attr( $term_meta['wpcm_comp_label'] ) : ''; ?>"/>
 				<p class="description"><?php esc_html_e( 'The competition label is used to display a shortened version of the competition name.', 'wp-club-manager' ); ?></p>
 			</td>
 		</tr>
@@ -319,29 +329,13 @@ class WPCM_Admin_Taxonomies {
 	 * @return void
 	 */
 	public function save_comp_extra_fields( $term_id ) {
-		$term_meta_value = filter_input( INPUT_POST, 'term_meta', FILTER_DEFAULT, FILTER_REQUIRE_ARRAY );
+		$term_meta_value = self::get_posted_term_meta();
 		if ( $term_meta_value ) {
-			$t_id      = $term_id;
-			$term_meta = get_option( "taxonomy_term_$t_id" );
-			$cat_keys  = array_keys( $term_meta_value );
-			foreach ( $cat_keys as $key ) {
-				if ( isset( $term_meta_value[ $key ] ) ) {
-					$term_meta[ $key ] = $term_meta_value[ $key ];
-				}
-			}
-			update_option( "taxonomy_term_$t_id", $term_meta );
+			update_option( 'taxonomy_term_' . $term_id, array_merge( self::get_term_options( $term_id ), $term_meta_value ) );
 		}
-		$terms = get_terms( array(
-			'taxonomy'   => 'wpcm_season',
-			'hide_empty' => false,
-			'exclude'    => $term_id,
-		) );
-
-		foreach ( $terms as $term ) {
-			$pos = get_term_meta( $term->term_id, 'tax_position', true );
-			update_term_meta( $term->term_id, 'tax_position', $pos + 1 );
+		if ( doing_action( 'create_wpcm_comp' ) ) {
+			self::move_new_term_to_top( $term_id, 'wpcm_comp' );
 		}
-		update_term_meta( $term_id, 'tax_position', 1 );
 	}
 
 	/**
@@ -385,7 +379,7 @@ class WPCM_Admin_Taxonomies {
 				echo '<i class="dashicons dashicons-move"></i>';
 				break;
 			case 'label':
-				echo esc_html( $term_meta['wpcm_comp_label'] );
+				echo esc_html( isset( $term_meta['wpcm_comp_label'] ) ? $term_meta['wpcm_comp_label'] : '' );
 				break;
 		}
 	}
@@ -449,13 +443,12 @@ class WPCM_Admin_Taxonomies {
 		);
 		// Get latitude and longitude from the last added venue
 		$terms = get_terms( $args );
-		if ( $terms ) {
+		if ( $terms && ! is_wp_error( $terms ) ) {
 			$term      = reset( $terms );
-			$t_id      = $term->term_id;
-			$term_meta = get_option( "taxonomy_term_$t_id" );
-			$address   = $term_meta['wpcm_address'];
-			$latitude  = $term_meta['wpcm_latitude'];
-			$longitude = $term_meta['wpcm_longitude'];
+			$term_meta = self::get_term_options( $term->term_id );
+			$address   = isset( $term_meta['wpcm_address'] ) ? $term_meta['wpcm_address'] : '';
+			$latitude  = isset( $term_meta['wpcm_latitude'] ) ? $term_meta['wpcm_latitude'] : '';
+			$longitude = isset( $term_meta['wpcm_longitude'] ) ? $term_meta['wpcm_longitude'] : '';
 		} else {
 			$address   = 'London Stadium, London, E20 2ST UK';
 			$latitude  = '51.5391098892326';
@@ -501,10 +494,12 @@ class WPCM_Admin_Taxonomies {
 	 */
 	public function venue_edit_extra_fields( $tag ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter
 
-		$t_id      = $tag->term_id;
-		$term_meta = get_option( "taxonomy_term_$t_id" );
-		$address   = $term_meta['wpcm_address'];
-		if ( $address ) {
+		$term_meta = self::get_term_options( $tag->term_id );
+		$address   = isset( $term_meta['wpcm_address'] ) ? $term_meta['wpcm_address'] : '';
+		$latitude  = '';
+		$longitude = '';
+		// Only look the address up when no coordinates are stored: this screen used to call the geocoding API on every view.
+		if ( $address && ( empty( $term_meta['wpcm_latitude'] ) || empty( $term_meta['wpcm_longitude'] ) ) ) {
 			$coordinates = new WPCM_Geocoder( $address );
 			$latitude    = $coordinates->lat;
 			$longitude   = $coordinates->lng;
@@ -558,34 +553,22 @@ class WPCM_Admin_Taxonomies {
 
 		$map_service = get_option( 'wpcm_map_select', 'google' );
 
-		$term_meta_value = filter_input( INPUT_POST, 'term_meta', FILTER_DEFAULT, FILTER_REQUIRE_ARRAY );
+		$term_meta_value = self::get_posted_term_meta();
 
 		if ( 'osm' === $map_service ) {
 
 			if ( $term_meta_value ) {
-				$t_id                        = $term_id;
-				$term_meta                   = get_option( "taxonomy_term_$t_id" );
-				$address                     = $term_meta_value['wpcm_address'];
+				$term_meta                   = self::get_term_options( $term_id );
+				$address                     = isset( $term_meta_value['wpcm_address'] ) ? $term_meta_value['wpcm_address'] : '';
 				$location                    = new WPCM_Geocoder( $address );
-				$lat                         = $location->lat;
-				$lng                         = $location->lng;
-				$term_meta['wpcm_address']   = $term_meta_value['wpcm_address'];
-				$term_meta['wpcm_latitude']  = $lat;
-				$term_meta['wpcm_longitude'] = $lng;
-				$term_meta['wpcm_capacity']  = $term_meta_value['wpcm_capacity'];
-				update_option( 'taxonomy_term_' . $t_id, $term_meta );
+				$term_meta['wpcm_address']   = $address;
+				$term_meta['wpcm_latitude']  = $location->lat;
+				$term_meta['wpcm_longitude'] = $location->lng;
+				$term_meta['wpcm_capacity']  = isset( $term_meta_value['wpcm_capacity'] ) ? $term_meta_value['wpcm_capacity'] : '';
+				update_option( 'taxonomy_term_' . $term_id, $term_meta );
 			}
 		} elseif ( $term_meta_value ) {
-
-				$t_id      = $term_id;
-				$term_meta = get_option( "taxonomy_term_$t_id" );
-				$cat_keys  = array_keys( $term_meta_value );
-			foreach ( $cat_keys as $key ) {
-				if ( isset( $term_meta_value[ $key ] ) ) {
-					$term_meta[ $key ] = $term_meta_value[ $key ];
-				}
-			}
-				update_option( "taxonomy_term_$t_id", $term_meta );
+			update_option( 'taxonomy_term_' . $term_id, array_merge( self::get_term_options( $term_id ), $term_meta_value ) );
 		}
 	}
 

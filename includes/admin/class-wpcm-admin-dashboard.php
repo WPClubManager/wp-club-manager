@@ -18,6 +18,22 @@ if ( ! defined( 'ABSPATH' ) ) {
 class WPCM_Admin_Dashboard {
 
 	/**
+	 * Home and away goal totals for a match, 0 when no score is stored.
+	 *
+	 * @param int $match_id Match ID.
+	 * @return array{home:int,away:int}
+	 */
+	public static function match_goal_totals( $match_id ) {
+		$goals = maybe_unserialize( get_post_meta( $match_id, 'wpcm_goals', true ) );
+		$total = is_array( $goals ) && isset( $goals['total'] ) && is_array( $goals['total'] ) ? $goals['total'] : array();
+
+		return array(
+			'home' => isset( $total['home'] ) ? (int) $total['home'] : 0,
+			'away' => isset( $total['away'] ) ? (int) $total['away'] : 0,
+		);
+	}
+
+	/**
 	 * Handles output of the dashboard page in admin.
 	 */
 	public static function output() {
@@ -127,18 +143,17 @@ class WPCM_Admin_Dashboard {
 						$sep            = get_option( 'wpcm_match_goals_delimiter' );
 						foreach ( $matches as $match ) {
 							$home_club  = get_post_meta( $match->ID, 'wpcm_home_club', true );
-							$wpcm_goals = maybe_unserialize( get_post_meta( $match->ID, 'wpcm_goals', true ) );
-							if ( $default_club === $home_club ) {
-								$goals_scored   += $wpcm_goals['total']['home'];
-								$goals_conceded += $wpcm_goals['total']['away'];
-								$goals_for       = $wpcm_goals['total']['home'];
-								$goals_against   = $wpcm_goals['total']['away'];
+							// A played match without a stored score used to fatal here on PHP 8.
+							$totals     = self::match_goal_totals( $match->ID );
+							if ( (string) $default_club === (string) $home_club ) {
+								$goals_for     = $totals['home'];
+								$goals_against = $totals['away'];
 							} else {
-								$goals_scored   += $wpcm_goals['total']['away'];
-								$goals_conceded += $wpcm_goals['total']['home'];
-								$goals_for       = $wpcm_goals['total']['away'];
-								$goals_against   = $wpcm_goals['total']['home'];
+								$goals_for     = $totals['away'];
+								$goals_against = $totals['home'];
 							}
+							$goals_scored   += $goals_for;
+							$goals_conceded += $goals_against;
 							$goal_diff[ $match->ID ]['id'] = $match->ID;
 							$goal_diff[ $match->ID ]['gd'] = $goals_for - $goals_against;
 							$goal_diff[ $match->ID ]['f']  = $goals_for;
@@ -146,8 +161,8 @@ class WPCM_Admin_Dashboard {
 						usort( $goal_diff, 'sort_biggest_score' );
 						$goal_diff      = array_reverse( $goal_diff );
 						$biggest_win_id = $goal_diff[0]['id'];
-						$wpcm_goals     = maybe_unserialize( get_post_meta( $biggest_win_id, 'wpcm_goals', true ) );
-						$biggest_score  = $wpcm_goals['total']['home'] . ' ' . $sep . '  ' . $wpcm_goals['total']['away'];
+						$totals         = self::match_goal_totals( $biggest_win_id );
+						$biggest_score  = $totals['home'] . ' ' . $sep . '  ' . $totals['away'];
 					} else {
 						$win_percent    = '';
 						$biggest_score  = '';
@@ -190,12 +205,10 @@ class WPCM_Admin_Dashboard {
 							'field'    => 'term_id',
 						);
 					}
+					// A malformed 'meta_query' here used to replace the default club filter above,
+					// so recent results listed matches between any two clubs.
 					$publish        = array(
 						'post_status' => 'publish',
-						'meta_query'  => array(
-							'key'   => 'wpcm_played',
-							'value' => false,
-						),
 					);
 					$future         = array(
 						'post_status' => 'future',

@@ -170,21 +170,35 @@ class WPCM_Taxonomy_Order {
 			wp_send_json_error();
 		}
 
-  // phpcs:ignore WordPress.Security.NonceVerification.Missing
-		$taxonomy_ordering_data = filter_var_array( wp_unslash( $_POST['taxonomy_ordering_data'] ), FILTER_SANITIZE_NUMBER_INT ); // phpcs:ignore
-		$base_index             = filter_input( INPUT_POST, 'base_index', FILTER_SANITIZE_NUMBER_INT );
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing,WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		$raw_data               = isset( $_POST['taxonomy_ordering_data'] ) ? wp_unslash( $_POST['taxonomy_ordering_data'] ) : array();
+		$taxonomy_ordering_data = is_array( $raw_data ) ? filter_var_array( $raw_data, FILTER_SANITIZE_NUMBER_INT ) : array();
+		$base_index             = isset( $_POST['base_index'] ) ? (int) $_POST['base_index'] : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing
+
 		foreach ( $taxonomy_ordering_data as $order_data ) {
+
+			if ( ! is_array( $order_data ) || empty( $order_data['term_id'] ) ) {
+				continue;
+			}
+
+			$term_id = (int) $order_data['term_id'];
+			$term    = get_term( $term_id );
+
+			// Only reorder terms of the WPCM taxonomies that support ordering, and only if this user may edit them.
+			if ( ! $term || is_wp_error( $term ) || ! $this->is_taxonomy_ordering_enabled( $term->taxonomy ) || ! current_user_can( 'edit_term', $term_id ) ) {
+				continue;
+			}
 
 			// Due to the way WordPress shows parent categories on multiple pages, we need to check if the parent category's position should be updated.
 			// If the category's current position is less than the base index (i.e. the category shouldn't be on this page), then don't update it.
 			if ( $base_index > 0 ) {
-				$current_position = get_term_meta( $order_data['term_id'], 'tax_position', true );
+				$current_position = get_term_meta( $term_id, 'tax_position', true );
 				if ( (int) $current_position < (int) $base_index ) {
 					continue;
 				}
 			}
 
-			update_term_meta( $order_data['term_id'], 'tax_position', ( (int) $order_data['order'] + (int) $base_index ) );
+			update_term_meta( $term_id, 'tax_position', ( (int) ( isset( $order_data['order'] ) ? $order_data['order'] : 0 ) + (int) $base_index ) );
 		}
 
 		do_action( 'wpcm_taxonomy_order_updated', $taxonomy_ordering_data, $base_index );

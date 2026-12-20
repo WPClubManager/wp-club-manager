@@ -1,0 +1,547 @@
+<?php
+/**
+ * WPCM_Admin_Post_Types: list table columns, quick edit saving, auto titles and admin strings.
+ */
+
+require_once __DIR__ . '/AdminTestHelpers.php';
+
+class AdminPostTypesTest extends WPCMTestCase {
+
+	use AdminTestHelpersTrait;
+
+	/** @var WPCM_Admin_Post_Types */
+	private $types;
+
+	public function _setUp() {
+		parent::_setUp();
+		$this->admin_set_up();
+		$this->load_admin_functions();
+		require_once WPCM()->plugin_path() . '/includes/admin/class-wpcm-admin-post-types.php';
+		$this->remove_instance_hooks( 'WPCM_Admin_Post_Types' );
+		$this->types = new WPCM_Admin_Post_Types();
+	}
+
+	public function _tearDown() {
+		$GLOBALS['post'] = null;
+		$GLOBALS['typenow'] = null;
+		set_current_screen( 'front' );
+		$this->admin_tear_down();
+		parent::_tearDown();
+	}
+
+	private function club( $title = 'Admin Club', $args = array() ) {
+		return self::factory()->post->create(
+			array_merge(
+				array(
+					'post_type'  => 'wpcm_club',
+					'post_title' => $title,
+				),
+				$args
+			)
+		);
+	}
+
+	private function quick_edit( $post_id, array $data ) {
+		$this->set_post(
+			array_merge(
+				array(
+					'wpclubmanager_quick_edit'       => '1',
+					'wpclubmanager_quick_edit_nonce' => wp_create_nonce( 'wpclubmanager_quick_edit_nonce' ),
+				),
+				$data
+			)
+		);
+
+		return $this->types->quick_edit_save_post( $post_id, get_post( $post_id ) );
+	}
+
+	private function render( $method, $post_id, $column ) {
+		$GLOBALS['post'] = get_post( $post_id );
+		setup_postdata( $GLOBALS['post'] );
+		ob_start();
+		$this->types->$method( $column );
+		return ob_get_clean();
+	}
+
+	// ---------------------------------------------------------------------
+	// Quick edit
+	// ---------------------------------------------------------------------
+
+	public function test_quick_edit_requires_nonce() {
+		$this->login_as( 'administrator' );
+		$player = self::factory()->post->create( array( 'post_type' => 'wpcm_player' ) );
+		$this->set_post(
+			array(
+				'wpclubmanager_quick_edit' => '1',
+				'_wpcm_firstname'          => 'Sneaky',
+			)
+		);
+
+		// A missing nonce used to be treated as fine and the fields were saved.
+		$this->types->quick_edit_save_post( $player, get_post( $player ) );
+
+		$this->assertSame( '', get_post_meta( $player, '_wpcm_firstname', true ) );
+	}
+
+	public function test_quick_edit_rejects_bad_nonce_and_users_without_edit_rights() {
+		$player = self::factory()->post->create( array( 'post_type' => 'wpcm_player' ) );
+
+		$this->login_as( 'administrator' );
+		$this->set_post(
+			array(
+				'wpclubmanager_quick_edit'       => '1',
+				'wpclubmanager_quick_edit_nonce' => 'bad',
+				'_wpcm_firstname'                => 'Bad',
+			)
+		);
+		$this->types->quick_edit_save_post( $player, get_post( $player ) );
+		$this->assertSame( '', get_post_meta( $player, '_wpcm_firstname', true ) );
+
+		$this->login_as( 'subscriber' );
+		$this->quick_edit( $player, array( '_wpcm_firstname' => 'Sub' ) );
+		$this->assertSame( '', get_post_meta( $player, '_wpcm_firstname', true ) );
+	}
+
+	public function test_quick_edit_player_saves_names_and_club_id_from_slug() {
+		$this->login_as( 'administrator' );
+		$club   = $this->club( 'Admin Rovers' );
+		$player = self::factory()->post->create( array( 'post_type' => 'wpcm_player' ) );
+
+		// The quick edit dropdown posts the club slug; the meta box and readers use the ID.
+		$this->quick_edit(
+			$player,
+			array(
+				'_wpcm_firstname'   => 'Ada',
+				'_wpcm_lastname'    => 'Lovelace',
+				'_wpcm_player_club' => get_post( $club )->post_name,
+			)
+		);
+
+		$this->assertSame( 'Ada', get_post_meta( $player, '_wpcm_firstname', true ) );
+		$this->assertSame( 'Lovelace', get_post_meta( $player, '_wpcm_lastname', true ) );
+		$this->assertEquals( $club, get_post_meta( $player, '_wpcm_player_club', true ) );
+	}
+
+	public function test_quick_edit_staff_is_saved() {
+		$this->login_as( 'administrator' );
+		$club  = $this->club( 'Admin United' );
+		$staff = self::factory()->post->create( array( 'post_type' => 'wpcm_staff' ) );
+
+		// Staff quick edits were silently ignored.
+		$this->quick_edit(
+			$staff,
+			array(
+				'_wpcm_firstname'  => 'Alex',
+				'_wpcm_lastname'   => 'Ferguson',
+				'_wpcm_staff_club' => (string) $club,
+			)
+		);
+
+		$this->assertSame( 'Alex', get_post_meta( $staff, '_wpcm_firstname', true ) );
+		$this->assertSame( 'Ferguson', get_post_meta( $staff, '_wpcm_lastname', true ) );
+		$this->assertEquals( $club, get_post_meta( $staff, '_wpcm_staff_club', true ) );
+	}
+
+	public function test_quick_edit_unknown_club_leaves_value() {
+		$this->login_as( 'administrator' );
+		$player = self::factory()->post->create( array( 'post_type' => 'wpcm_player' ) );
+		update_post_meta( $player, '_wpcm_player_club', 5 );
+
+		$this->quick_edit( $player, array( '_wpcm_player_club' => 'no-such-club' ) );
+
+		$this->assertEquals( 5, get_post_meta( $player, '_wpcm_player_club', true ) );
+	}
+
+	public function test_quick_edit_match_saves_fields_and_merges_goals() {
+		$this->login_as( 'administrator' );
+		$match  = self::factory()->post->create( array( 'post_type' => 'wpcm_match' ) );
+		$season = self::factory()->term->create(
+			array(
+				'taxonomy' => 'wpcm_season',
+				'name'     => 'Admin QE Season',
+			)
+		);
+		update_post_meta(
+			$match,
+			'wpcm_goals',
+			serialize( // phpcs:ignore
+				array(
+					'q1'    => array(
+						'home' => 1,
+						'away' => 0,
+					),
+					'total' => array(
+						'home' => 1,
+						'away' => 0,
+					),
+				)
+			)
+		);
+		update_option( 'wpcm_referee_list', array( 'Old Ref' ) );
+
+		$this->quick_edit(
+			$match,
+			array(
+				'wpcm_season'     => get_term( $season )->slug,
+				'wpcm_referee'    => 'New Ref',
+				'wpcm_attendance' => '1000',
+				'wpcm_played'     => '1',
+				'wpcm_goals'      => array(
+					'total' => array(
+						'home' => '3',
+						'away' => '<b>2</b>',
+					),
+				),
+			)
+		);
+
+		$goals = maybe_unserialize( get_post_meta( $match, 'wpcm_goals', true ) );
+		$this->assertSame( '3', $goals['total']['home'] );
+		$this->assertSame( '2', $goals['total']['away'] );
+		$this->assertArrayHasKey( 'q1', $goals, 'Other goal breakdowns are kept, not overwritten.' );
+		$this->assertSame( '3', get_post_meta( $match, 'wpcm_home_goals', true ) );
+		$this->assertSame( '1', get_post_meta( $match, 'wpcm_played', true ) );
+		$this->assertSame( '1000', get_post_meta( $match, 'wpcm_attendance', true ) );
+		$this->assertSame( 'New Ref', get_post_meta( $match, 'wpcm_referee', true ) );
+		$this->assertSame( array( 'Old Ref', 'New Ref' ), get_option( 'wpcm_referee_list' ) );
+		$this->assertSame( array( $season ), wp_get_object_terms( $match, 'wpcm_season', array( 'fields' => 'ids' ) ) );
+		$this->assertSame( '', get_post_meta( $match, 'wpcm_friendly', true ) );
+	}
+
+	public function test_quick_edit_can_untick_played() {
+		$this->login_as( 'administrator' );
+		$match = self::factory()->post->create( array( 'post_type' => 'wpcm_match' ) );
+		update_post_meta( $match, 'wpcm_played', '1' );
+
+		$this->quick_edit( $match, array() );
+
+		$this->assertSame( '', get_post_meta( $match, 'wpcm_played', true ) );
+	}
+
+	public function test_quick_edit_ignores_other_post_types() {
+		$this->login_as( 'administrator' );
+		$page = self::factory()->post->create( array( 'post_type' => 'page' ) );
+		$this->quick_edit( $page, array( '_wpcm_firstname' => 'Nope' ) );
+		$this->assertSame( '', get_post_meta( $page, '_wpcm_firstname', true ) );
+	}
+
+	public function test_resolve_club_id() {
+		$club   = $this->club( 'Admin Resolve' );
+		$parent = $this->club( 'Admin Parent' );
+		$child  = $this->club( 'Admin Child', array( 'post_parent' => $parent ) );
+		$player = self::factory()->post->create( array( 'post_type' => 'wpcm_player' ) );
+
+		$this->assertSame( $club, WPCM_Admin_Post_Types::resolve_club_id( (string) $club ) );
+		$this->assertSame( $club, WPCM_Admin_Post_Types::resolve_club_id( get_post( $club )->post_name ) );
+		$this->assertSame( $child, WPCM_Admin_Post_Types::resolve_club_id( get_post( $child )->post_name ) );
+		$this->assertSame( 0, WPCM_Admin_Post_Types::resolve_club_id( (string) $player ) );
+		$this->assertSame( 0, WPCM_Admin_Post_Types::resolve_club_id( 'missing' ) );
+	}
+
+	// ---------------------------------------------------------------------
+	// wp_insert_post_data
+	// ---------------------------------------------------------------------
+
+	public function test_player_title_built_from_names() {
+		$this->set_post(
+			array(
+				'_wpcm_firstname' => 'Bobby',
+				'_wpcm_lastname'  => 'Moore',
+			)
+		);
+		$data = $this->types->wp_insert_post_data(
+			array(
+				'post_type'  => 'wpcm_player',
+				'post_title' => 'x',
+				'post_name'  => 'x',
+			),
+			array( 'ID' => 1 )
+		);
+
+		$this->assertSame( 'Bobby Moore', $data['post_title'] );
+		$this->assertSame( 'bobby-moore', $data['post_name'] );
+	}
+
+	public function test_staff_title_untouched_without_names() {
+		$data = $this->types->wp_insert_post_data(
+			array(
+				'post_type'  => 'wpcm_staff',
+				'post_title' => 'Keep Me',
+				'post_name'  => 'keep-me',
+			),
+			array( 'ID' => 1 )
+		);
+		$this->assertSame( 'Keep Me', $data['post_title'] );
+	}
+
+	public function test_league_mode_match_title_from_clubs() {
+		update_option( 'wpcm_mode', 'league' );
+		update_option( 'wpcm_match_clubs_separator', 'v' );
+		$home = $this->club( 'Admin Home' );
+		$away = $this->club( 'Admin Away' );
+		$this->set_post(
+			array(
+				'wpcm_home_club' => (string) $home,
+				'wpcm_away_club' => (string) $away,
+			)
+		);
+
+		$data = $this->types->wp_insert_post_data(
+			array(
+				'post_type'  => 'wpcm_match',
+				'post_title' => '',
+				'post_name'  => '',
+			),
+			array( 'ID' => 77 )
+		);
+
+		$this->assertStringContainsString( 'admin-home', $data['post_title'] );
+		$this->assertStringContainsString( 'admin-away', $data['post_title'] );
+		$this->assertStringStartsWith( '77-', $data['post_name'] );
+	}
+
+	public function test_match_title_without_clubs_does_not_error() {
+		update_option( 'wpcm_mode', 'league' );
+
+		// Missing clubs used to read ->post_name on null.
+		$data = $this->types->wp_insert_post_data(
+			array(
+				'post_type'  => 'wpcm_match',
+				'post_title' => '',
+				'post_name'  => '',
+			),
+			array( 'ID' => 78 )
+		);
+
+		$this->assertIsString( $data['post_title'] );
+	}
+
+	public function test_match_date_and_kickoff_set_post_date_and_future_status() {
+		$this->set_post(
+			array(
+				'wpcm_match_date'    => gmdate( 'Y-m-d', strtotime( '+1 year' ) ),
+				'wpcm_match_kickoff' => '15:00',
+			)
+		);
+
+		$data = $this->types->wp_insert_post_data(
+			array(
+				'post_type'   => 'wpcm_match',
+				'post_title'  => 'Set',
+				'post_name'   => 'set',
+				'post_status' => 'publish',
+			),
+			array( 'ID' => 79 )
+		);
+
+		$this->assertStringEndsWith( '15:00:00', $data['post_date'] );
+		$this->assertSame( 'future', $data['post_status'] );
+	}
+
+	// ---------------------------------------------------------------------
+	// Columns
+	// ---------------------------------------------------------------------
+
+	public function test_club_image_column_outputs_badge_markup() {
+		$club = $this->club( 'Admin Badge Club' );
+		add_filter(
+			'post_thumbnail_html',
+			function () {
+				return '<img src="https://example.test/badge.png" class="attachment-thumbnail" alt="" />';
+			}
+		);
+
+		$html = $this->render( 'render_club_columns', $club, 'image' );
+
+		// esc_url() on the <img> markup used to print a broken URL instead of the badge.
+		$this->assertStringContainsString( '<img ', $html );
+		$this->assertStringContainsString( 'src="https://example.test/badge.png"', $html );
+	}
+
+	public function test_club_name_column_marks_default_club() {
+		$club = $this->club( 'Admin Default Club' );
+		update_option( 'wpcm_default_club', (string) $club );
+
+		$html = $this->render( 'render_club_columns', $club, 'name' );
+
+		// The option is a string and the ID an int, so the label never showed.
+		$this->assertStringContainsString( 'list-table-club-default', $html );
+		$this->assertStringContainsString( 'wpclubmanager_inline_' . $club, $html );
+	}
+
+	public function test_match_dates_column_shows_postponed_over_played() {
+		$match = self::factory()->post->create(
+			array(
+				'post_type'   => 'wpcm_match',
+				'post_status' => 'publish',
+			)
+		);
+		update_post_meta( $match, 'wpcm_played', '1' );
+		update_post_meta( $match, '_wpcm_postponed', '1' );
+
+		$html = $this->render( 'render_match_columns', $match, 'dates' );
+
+		$this->assertStringContainsString( 'Postponed', $html );
+		$this->assertStringNotContainsString( '>Played<', $html );
+	}
+
+	public function test_match_dates_column_awaiting_result() {
+		$match = self::factory()->post->create(
+			array(
+				'post_type'   => 'wpcm_match',
+				'post_status' => 'publish',
+			)
+		);
+		$html  = $this->render( 'render_match_columns', $match, 'dates' );
+		$this->assertStringContainsString( 'Awaiting result', $html );
+	}
+
+	public function test_match_name_column_has_inline_data() {
+		$match = self::factory()->post->create(
+			array(
+				'post_type'  => 'wpcm_match',
+				'post_title' => 'Admin <b>Match</b>',
+			)
+		);
+		update_post_meta( $match, 'wpcm_referee', '<script>x</script>' );
+
+		$html = $this->render( 'render_match_columns', $match, 'name' );
+
+		$this->assertStringContainsString( 'wpclubmanager_inline_' . $match, $html );
+		$this->assertStringNotContainsString( '<script>x', $html );
+	}
+
+	public function test_other_columns_render() {
+		$club   = $this->club( 'Admin Cols' );
+		$player = self::factory()->post->create( array( 'post_type' => 'wpcm_player' ) );
+		$staff  = self::factory()->post->create( array( 'post_type' => 'wpcm_staff' ) );
+		$roster = self::factory()->post->create( array( 'post_type' => 'wpcm_roster' ) );
+		$table  = self::factory()->post->create( array( 'post_type' => 'wpcm_table' ) );
+		$match  = self::factory()->post->create( array( 'post_type' => 'wpcm_match' ) );
+
+		foreach ( array_keys( $this->types->club_columns( array() ) ) as $column ) {
+			$this->render( 'render_club_columns', $club, $column );
+		}
+		foreach ( array_keys( $this->types->player_columns( array() ) ) as $column ) {
+			$this->render( 'render_player_columns', $player, $column );
+		}
+		foreach ( array_keys( $this->types->staff_columns( array() ) ) as $column ) {
+			$this->render( 'render_staff_columns', $staff, $column );
+		}
+		foreach ( array_keys( $this->types->roster_columns( array() ) ) as $column ) {
+			$this->render( 'render_roster_columns', $roster, $column );
+		}
+		foreach ( array_keys( $this->types->table_columns( array() ) ) as $column ) {
+			$this->render( 'render_table_columns', $table, $column );
+		}
+		foreach ( array_keys( $this->types->match_columns( array() ) ) as $column ) {
+			$this->render( 'render_match_columns', $match, $column );
+		}
+
+		$this->assertTrue( true, 'Every column renders without a PHP notice.' );
+	}
+
+	public function test_column_and_list_table_filters() {
+		$this->assertArrayHasKey( 'score', $this->types->match_columns( array() ) );
+		$this->assertNotEmpty( $this->types->match_sortable_columns( array() ) );
+		$this->assertSame( 'name', $this->types->list_table_primary_column( 'title', 'edit-wpcm_player' ) );
+		$this->assertSame( 'title', $this->types->list_table_primary_column( 'title', 'edit-post' ) );
+
+		$club    = get_post( $this->club( 'Admin Row' ) );
+		$actions = $this->types->row_actions( array( 'edit' => 'Edit' ), $club );
+		$this->assertSame( 'ID: ' . $club->ID, $actions['id'] );
+		$page = get_post( self::factory()->post->create( array( 'post_type' => 'page' ) ) );
+		$this->assertSame( array( 'edit' => 'Edit' ), $this->types->row_actions( array( 'edit' => 'Edit' ), $page ) );
+
+		$modes = $this->types->disable_view_mode_options(
+			array(
+				'post'       => 'post',
+				'wpcm_match' => 'wpcm_match',
+			)
+		);
+		$this->assertSame( array( 'post' => 'post' ), $modes );
+	}
+
+	public function test_post_updated_messages_cover_plugin_types() {
+		$GLOBALS['post'] = get_post( $this->club( 'Admin Msg' ) );
+		$messages        = $this->types->post_updated_messages( array() );
+
+		foreach ( array( 'wpcm_club', 'wpcm_player', 'wpcm_staff', 'wpcm_match' ) as $type ) {
+			$this->assertArrayHasKey( $type, $messages );
+		}
+	}
+
+	// ---------------------------------------------------------------------
+	// Strings
+	// ---------------------------------------------------------------------
+
+	public function test_enter_title_here_for_tables_and_sponsors() {
+		$table   = (object) array( 'post_type' => 'wpcm_table' );
+		$sponsor = (object) array( 'post_type' => 'wpcm_sponsor' );
+		$post    = (object) array( 'post_type' => 'post' );
+
+		// The post type names were written with hyphens, so these never matched.
+		$this->assertSame( 'Enter table name', $this->types->enter_title_here( 'Add title', $table ) );
+		$this->assertSame( 'Enter sponsor name', $this->types->enter_title_here( 'Add title', $sponsor ) );
+		$this->assertSame( 'Add title', $this->types->enter_title_here( 'Add title', $post ) );
+	}
+
+	public function test_thumbnail_box_strings_use_post_id() {
+		$player = self::factory()->post->create( array( 'post_type' => 'wpcm_player' ) );
+		$html   = '<a>Set featured image</a> <a>Remove featured image</a>';
+
+		$this->assertSame( '<a>Set player image</a> <a>Remove player image</a>', $this->types->custom_admin_post_thumbnail_html( $html, $player ) );
+		$this->assertSame( $html, $this->types->custom_admin_post_thumbnail_html( $html ) );
+	}
+
+	public function test_media_view_strings() {
+		$strings = $this->types->media_view_strings( array(), get_post( $this->club( 'Admin Media' ) ) );
+		$this->assertSame( 'Set club badge', $strings['setFeaturedImage'] );
+		$this->assertSame( array(), $this->types->media_view_strings( array(), null ) );
+	}
+
+	public function test_publish_box_date_label_on_player_screen() {
+		set_current_screen( 'edit-wpcm_player' );
+		$GLOBALS['typenow'] = 'wpcm_player';
+
+		// Modern WordPress uses "%s" placeholders, which were not matched.
+		$this->assertSame( 'Joined on: %s', $this->types->text_replace( 'Published on: %s', 'Published on: %s', 'default' ) );
+		$this->assertSame( 'Joins on: %s', $this->types->text_replace( 'Scheduled for: %s', 'Scheduled for: %s', 'default' ) );
+		$this->assertSame( 'Other', $this->types->text_replace( 'Other', 'Other', 'default' ) );
+
+		$GLOBALS['typenow'] = 'post';
+		$this->assertSame( 'Published on: %s', $this->types->text_replace( 'Published on: %s', 'Published on: %s', 'default' ) );
+	}
+
+	public function test_quick_edit_form_renders_for_each_type() {
+		ob_start();
+		foreach ( array( 'wpcm_match', 'wpcm_club', 'wpcm_player', 'wpcm_staff' ) as $type ) {
+			$this->types->quick_edit( 'name', $type );
+		}
+		$html = ob_get_clean();
+
+		$this->assertGreaterThanOrEqual( 4, substr_count( $html, 'wpclubmanager_quick_edit_nonce' ) );
+	}
+
+	public function test_filter_dropdowns_on_match_list() {
+		global $typenow, $wp_query;
+		$season = self::factory()->term->create(
+			array(
+				'taxonomy' => 'wpcm_season',
+				'name'     => 'Admin Filter Season',
+			)
+		);
+		// The dropdown only lists terms that have a position.
+		update_term_meta( $season, 'tax_position', 1 );
+		$this->set_get( array( 'wpcm_season' => 'admin-filter-season' ) );
+		$typenow  = 'wpcm_match';
+		$wp_query = new WP_Query();
+
+		ob_start();
+		$this->types->request_filter_dropdowns();
+		$html = ob_get_clean();
+
+		$this->assertStringContainsString( 'name="wpcm_season"', $html );
+		$this->assertMatchesRegularExpression( '/value="admin-filter-season"[^>]*selected/', $html );
+	}
+}

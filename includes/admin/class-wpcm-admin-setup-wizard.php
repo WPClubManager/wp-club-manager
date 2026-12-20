@@ -79,6 +79,10 @@ class WPCM_Admin_Setup_Wizard {
 		);
   // phpcs:ignore WordPress.Security.NonceVerification.Missing
 		$this->step  = isset( $_GET['step'] ) ? sanitize_key( $_GET['step'] ) : current( array_keys( $this->steps ) );
+		if ( ! isset( $this->steps[ $this->step ] ) ) {
+			// An unknown ?step= used to fatal in setup_wizard_content().
+			$this->step = current( array_keys( $this->steps ) );
+		}
 
 		$google_maps_url = 'https://maps.googleapis.com/maps/api/js';
 		$api_key         = get_option( 'wpcm_google_map_api' );
@@ -87,14 +91,14 @@ class WPCM_Admin_Setup_Wizard {
 		}
 		wp_register_script( 'google-maps', $google_maps_url, array(), null, false ); // phpcs:ignore WordPress.WP.EnqueuedResourceParameters.MissingVersion
 
-		wp_register_script( 'jquery-locationpicker', WPCM()->plugin_url() . '/assets/js/locationpicker.jquery.js', array( 'jquery', 'google-maps' ), '0.1.16', true );
+		wp_register_script( 'jquery-locationpicker', WPCM()->plugin_url() . '/assets/js/vendor/locationpicker.jquery.js', array( 'jquery', 'google-maps' ), '0.1.16', true );
 
 		wp_enqueue_style( 'wpcm-setup-css', WPCM()->plugin_url() . '/assets/css/wpcm-setup.css', array(), WPCM_VERSION );
 
 		wp_register_script( 'wpcm-setup-js', WPCM()->plugin_url() . '/assets/js/admin/wpcm-setup.min.js', array( 'jquery-locationpicker' ), WPCM_VERSION, false );
 
-		$step = filter_input( INPUT_POST, 'save_step', FILTER_UNSAFE_RAW );
-		if ( $step && isset( $this->steps[ $this->step ]['handler'] ) ) {
+		$step = WPCM_Admin_Settings::get_request_var( 'save_step' );
+		if ( $step && ! empty( $this->steps[ $this->step ]['handler'] ) && is_callable( $this->steps[ $this->step ]['handler'] ) ) {
 			call_user_func( $this->steps[ $this->step ]['handler'] );
 		}
 
@@ -134,8 +138,8 @@ class WPCM_Admin_Setup_Wizard {
 				<div class="column">
 					<h2 class="ui image header">
 						<img class="image" src="<?php echo esc_url( WPCM()->plugin_url() ); ?>/assets/images/wpcm-badge.png" alt="WP Club Manager" />
-						<div class="content"><?php esc_html_e( 'WP Club Manager', 'wpclubmanager' ); ?>
-							<div class="sub header"><?php esc_html_e( 'Setup Wizard', 'wpclubmanager' ); ?></div>
+						<div class="content"><?php esc_html_e( 'WP Club Manager', 'wp-club-manager' ); ?>
+							<div class="sub header"><?php esc_html_e( 'Setup Wizard', 'wp-club-manager' ); ?></div>
 						</div>
 					</h2>
 		<?php
@@ -262,16 +266,17 @@ class WPCM_Admin_Setup_Wizard {
 	public function wpcm_setup_general_save() {
 		check_admin_referer( 'wpcm-setup' );
 
-		$location = filter_input( INPUT_POST, 'club_location', FILTER_UNSAFE_RAW );
+		$location = WPCM_Admin_Settings::get_request_var( 'club_location' );
 		if ( $location ) {
 			$club_location = sanitize_text_field( $location );
 			update_option( 'wpcm_default_country', $club_location );
 		}
 
-		$club_sport = filter_input( INPUT_POST, 'club_sport', FILTER_UNSAFE_RAW );
-		if ( $club_sport ) {
-			$post  = sanitize_text_field( $club_sport );
-			$sport = WPCM()->sports->$post;
+		$club_sport = WPCM_Admin_Settings::get_request_var( 'club_sport' );
+		$club_sport = $club_sport ? sanitize_key( $club_sport ) : '';
+		// Only accept one of the sports offered; anything else configured nothing and stored junk.
+		$sport      = $club_sport && array_key_exists( $club_sport, wpcm_get_sport_options() ) ? WPCM()->sports->$club_sport : null;
+		if ( is_array( $sport ) ) {
 			WPCM_Admin_Settings::configure_sport( $sport );
 			update_option( 'wpcm_sport', $club_sport );
 			// Set table columns
@@ -345,21 +350,26 @@ class WPCM_Admin_Setup_Wizard {
 
 		check_admin_referer( 'wpcm-setup' );
 
-		$setup_season = filter_input( INPUT_POST, 'setup_season', FILTER_UNSAFE_RAW );
-		if ( $setup_season ) {
-			$season    = sanitize_text_field( $setup_season );
-			$season_id = wp_insert_term( $season, 'wpcm_season' );
-			update_term_meta( $season_id, 'tax_position', 1 );
+		$season    = '';
+		$season_id = 0;
+		$comp      = '';
+		$comp_id   = 0;
+
+		$setup_season = WPCM_Admin_Settings::get_request_var( 'setup_season' );
+		$setup_season = $setup_season ? sanitize_text_field( $setup_season ) : '';
+		if ( '' !== $setup_season ) {
+			$season    = $setup_season;
+			$season_id = self::insert_term( $season, 'wpcm_season' );
 		}
 
-		$setup_comp = filter_input( INPUT_POST, 'setup_comp', FILTER_UNSAFE_RAW );
-		if ( $setup_comp ) {
-			$comp    = sanitize_text_field( $setup_comp );
-			$comp_id = wp_insert_term( $comp, 'wpcm_comp' );
-			update_term_meta( $comp_id, 'tax_position', 1 );
+		$setup_comp = WPCM_Admin_Settings::get_request_var( 'setup_comp' );
+		$setup_comp = $setup_comp ? sanitize_text_field( $setup_comp ) : '';
+		if ( '' !== $setup_comp ) {
+			$comp    = $setup_comp;
+			$comp_id = self::insert_term( $comp, 'wpcm_comp' );
 		}
 
-		$default_club = filter_input( INPUT_POST, 'default_club', FILTER_UNSAFE_RAW );
+		$default_club = WPCM_Admin_Settings::get_request_var( 'default_club' );
 		if ( $default_club && get_option( 'wpcm_default_club', null ) !== sanitize_text_field( $default_club ) ) {
 			$title             = sanitize_text_field( $default_club );
 			$post              = array(
@@ -371,53 +381,55 @@ class WPCM_Admin_Setup_Wizard {
 			update_option( 'wpcm_default_club', $wpcm_default_club );
 
 			$team    = __( 'First Team', 'wp-club-manager' );
-			$team_id = wp_insert_term( $team, 'wpcm_team' );
-			update_term_meta( $team_id, 'tax_position', 1 );
+			$team_id = self::insert_term( $team, 'wpcm_team' );
 
-			$setup_opponent = filter_input( INPUT_POST, 'setup_opponent', FILTER_UNSAFE_RAW );
-			if ( $setup_opponent ) {
-				$opponent    = sanitize_text_field( $setup_opponent );
+			$opponent_id    = 0;
+			$setup_opponent = WPCM_Admin_Settings::get_request_var( 'setup_opponent' );
+			$setup_opponent = $setup_opponent ? sanitize_text_field( $setup_opponent ) : '';
+			if ( '' !== $setup_opponent ) {
 				$args        = array(
-					'post_title'  => $opponent,
+					'post_title'  => $setup_opponent,
 					'post_type'   => 'wpcm_club',
 					'post_status' => 'publish',
 				);
-				$opponent_id = wp_insert_post( $args );
+				$opponent_id = (int) wp_insert_post( $args );
 			}
 
-			// phpcs:ignore WordPress.Security.NonceVerification.Missing
-			if ( isset( $_POST['setup_season'] ) && isset( $_POST['setup_comp'] ) ) {
+			// Only build a table and roster when both a season and a competition were created.
+			if ( $season_id && $comp_id ) {
 
-				if ( empty( $_POST['setup_opponent'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
-					$opponent_id = null;
+				$title    = $comp . ' -- ' . $season;
+				$table_id = wp_insert_post(
+					array(
+						'post_title'  => $title,
+						'post_type'   => 'wpcm_table',
+						'post_status' => 'publish',
+					)
+				);
+				if ( $table_id && ! is_wp_error( $table_id ) ) {
+					wp_set_object_terms( $table_id, array( $season_id ), 'wpcm_season' );
+					wp_set_object_terms( $table_id, array( $comp_id ), 'wpcm_comp' );
+					if ( $team_id ) {
+						wp_set_object_terms( $table_id, array( $team_id ), 'wpcm_team' );
+					}
+					$clubs = array_values( array_filter( array( (int) $wpcm_default_club, $opponent_id ) ) );
+					update_post_meta( $table_id, '_wpcm_table_clubs', maybe_serialize( $clubs ) );
 				}
 
-				$title        = $comp . ' -- ' . $season;
-				$league_table = array(
-					'post_title'  => $title,
-					'post_type'   => 'wpcm_table',
-					'post_status' => 'publish',
-					'tax_input'   => array(
-						'wpcm_season' => $season_id,
-						'wpcm_comp'   => $comp_id,
-						'wpcm_team'   => $team_id,
-					),
+				$title     = $team . ' -- ' . $season;
+				$roster_id = wp_insert_post(
+					array(
+						'post_title'  => $title,
+						'post_type'   => 'wpcm_roster',
+						'post_status' => 'publish',
+					)
 				);
-				$table_id     = wp_insert_post( $league_table );
-				$clubs        = array( $wpcm_default_club, $opponent_id );
-				update_post_meta( $table_id, '_wpcm_table_clubs', maybe_serialize( $clubs ) );
-
-				$title  = $team . ' -- ' . $season;
-				$roster = array(
-					'post_title'  => $title,
-					'post_type'   => 'wpcm_roster',
-					'post_status' => 'publish',
-					'tax_input'   => array(
-						'wpcm_season' => $season_id,
-						'wpcm_team'   => $team_id,
-					),
-				);
-				wp_insert_post( $roster );
+				if ( $roster_id && ! is_wp_error( $roster_id ) ) {
+					wp_set_object_terms( $roster_id, array( $season_id ), 'wpcm_season' );
+					if ( $team_id ) {
+						wp_set_object_terms( $roster_id, array( $team_id ), 'wpcm_team' );
+					}
+				}
 			}
 		}
 
@@ -472,21 +484,23 @@ class WPCM_Admin_Setup_Wizard {
 
 		check_admin_referer( 'wpcm-setup' );
 
-		$setup_home = filter_input( INPUT_POST, 'setup_home', FILTER_UNSAFE_RAW );
-		if ( $setup_home ) {
-			$home    = sanitize_text_field( $setup_home );
-			$post_id = get_option( 'wpcm_default_club' );
-			$terms   = wp_insert_term( $home, 'wpcm_venue' );
-			wp_set_object_terms( $post_id, $terms['term_id'], 'wpcm_venue' );
+		$setup_home = WPCM_Admin_Settings::get_request_var( 'setup_home' );
+		$home       = $setup_home ? sanitize_text_field( $setup_home ) : '';
+		// An existing venue name used to fatal ("Cannot use object of type WP_Error as array").
+		$t_id = '' !== $home ? self::insert_term( $home, 'wpcm_venue', false ) : 0;
+		if ( $t_id ) {
+			$post_id = (int) get_option( 'wpcm_default_club' );
+			if ( $post_id ) {
+				wp_set_object_terms( $post_id, array( $t_id ), 'wpcm_venue' );
+			}
 
-			$term_meta_value = filter_input( INPUT_POST, 'term_meta', FILTER_DEFAULT, FILTER_REQUIRE_ARRAY );
+			$term_meta_value = WPCM_Admin_Settings::get_request_var( 'term_meta', true );
 			if ( $term_meta_value ) {
-				$t_id      = $terms['term_id'];
 				$term_meta = get_option( "taxonomy_term_$t_id" );
-				$cat_keys  = array_keys( $term_meta_value );
-				foreach ( $cat_keys as $key ) {
-					if ( isset( $term_meta_value[ $key ] ) ) {
-						$term_meta[ $key ] = sanitize_text_field( $term_meta_value[ $key ] );
+				$term_meta = is_array( $term_meta ) ? $term_meta : array();
+				foreach ( $term_meta_value as $key => $value ) {
+					if ( is_scalar( $value ) ) {
+						$term_meta[ sanitize_key( $key ) ] = sanitize_text_field( $value );
 					}
 				}
 				update_option( "taxonomy_term_$t_id", $term_meta );
@@ -495,6 +509,33 @@ class WPCM_Admin_Setup_Wizard {
 
 		wp_safe_redirect( esc_url_raw( $this->get_next_step_link() ) );
 		exit;
+	}
+
+	/**
+	 * Create a term, or reuse it when a term with that name already exists.
+	 *
+	 * @param string $name         Term name.
+	 * @param string $taxonomy     Taxonomy.
+	 * @param bool   $set_position Whether to store tax_position 1 on the term.
+	 * @return int Term ID, or 0 on failure.
+	 */
+	public static function insert_term( $name, $taxonomy, $set_position = true ) {
+		$result  = wp_insert_term( $name, $taxonomy );
+		$term_id = 0;
+
+		if ( is_wp_error( $result ) ) {
+			if ( 'term_exists' === $result->get_error_code() ) {
+				$term_id = (int) $result->get_error_data();
+			}
+		} elseif ( isset( $result['term_id'] ) ) {
+			$term_id = (int) $result['term_id'];
+		}
+
+		if ( $term_id && $set_position ) {
+			update_term_meta( $term_id, 'tax_position', 1 );
+		}
+
+		return $term_id;
 	}
 
 	/**
