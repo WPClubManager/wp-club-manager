@@ -25,20 +25,13 @@ class WPCM_Meta_Box_Player_Users {
 	 * @return boolean returns true is user has Role "Administrator"
 	 */
 	public static function has_administrator_role( $user_id ) {
-		global $wpdb;
-
 		if ( empty( $user_id ) || ! is_numeric( $user_id ) ) {
 			return false;
 		}
 
-		$meta_key       = $wpdb->prefix . 'capabilities';
-		$has_admin_role = $wpdb->get_var( $wpdb->prepare( "SELECT count(*) FROM {$wpdb->prefix}usermeta WHERE user_id=%d AND meta_key=%s AND meta_value like %s", $user_id, $meta_key, '%administrator%' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-		if ( $has_admin_role > 0 ) {
-			$result = true;
-		} else {
-			$result = false;
-		}
-		return $result;
+		$user = get_userdata( (int) $user_id );
+
+		return $user && in_array( 'administrator', (array) $user->roles, true );
 	}
 
 	/**
@@ -108,8 +101,8 @@ class WPCM_Meta_Box_Player_Users {
 			return;
 		}
 
-		$user_id = filter_input( INPUT_POST, 'wpcm_link_users', FILTER_VALIDATE_INT );
-		if ( isset( $user_id ) ) {
+		$user_id = isset( $_POST['wpcm_link_users'] ) ? filter_var( wp_unslash( $_POST['wpcm_link_users'] ), FILTER_VALIDATE_INT ) : null; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Validated as an integer.
+		if ( is_int( $user_id ) ) {
 			$is_admin = self::has_administrator_role( $user_id );
 
 			if ( ! $is_admin && $user_id > 0 ) {
@@ -121,12 +114,9 @@ class WPCM_Meta_Box_Player_Users {
 			wpcm_link_player_to_user( $post_id, $user_id );
 		}
 
-		$email = filter_input( INPUT_POST, 'wpcm_create_user', FILTER_VALIDATE_EMAIL );
+		$email = isset( $_POST['wpcm_create_user'] ) ? filter_var( wp_unslash( $_POST['wpcm_create_user'] ), FILTER_VALIDATE_EMAIL ) : false; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Validated as an email.
 		if ( ! empty( $email ) ) {
-			$create_username = filter_input( INPUT_POST, 'wpcm_create_username', FILTER_UNSAFE_RAW );
-			if ( isset( $create_username ) ) {
-				$player = sanitize_text_field( $create_username );
-			}
+			$player   = isset( $_POST['wpcm_create_username'] ) ? sanitize_text_field( wp_unslash( $_POST['wpcm_create_username'] ) ) : '';
 			$new_user = wpcm_create_new_user( $email, $player );
 			if ( $new_user && ! is_wp_error( $new_user ) ) {
 				wpcm_link_player_to_user( $post_id, $new_user );

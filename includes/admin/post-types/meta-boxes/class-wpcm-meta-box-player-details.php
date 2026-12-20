@@ -172,7 +172,11 @@ class WPCM_Meta_Box_Player_Details {
 	 * @return void
 	 */
 	protected static function update_meta( $post_id, $key ) {
-		$value = filter_input( INPUT_POST, $key, FILTER_UNSAFE_RAW );
-		update_post_meta( $post_id, $key, sanitize_text_field( (string) $value ) );
+		// Fields missing from the form (such as the club field outside league mode) keep their value.
+		if ( ! isset( $_POST[ $key ] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified in save().
+			return;
+		}
+		$value = sanitize_text_field( wp_unslash( $_POST[ $key ] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified in save().
+		update_post_meta( $post_id, $key, $value );
 	}
 }

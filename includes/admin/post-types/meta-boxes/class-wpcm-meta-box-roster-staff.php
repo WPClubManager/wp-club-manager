@@ -72,6 +72,8 @@ class WPCM_Meta_Box_Roster_Staff {
 
 		} ?>
 
+		<input type="hidden" name="wpcm_roster_staff_submitted" value="1" />
+
 		<div id="wpcm-staff-roster-stats">
 			<table>
 				<?php
@@ -147,16 +149,21 @@ class WPCM_Meta_Box_Roster_Staff {
 			return;
 		}
 
-		$staff_data = filter_input( INPUT_POST, 'wpcm_roster_staff', FILTER_DEFAULT, FILTER_REQUIRE_ARRAY );
-		if ( $staff_data ) {
-			$staff = $staff_data;
-		} else {
-			$staff = array();
+		// The staff box is only on published rosters. Without it, keep the saved list.
+		if ( ! isset( $_POST['wpcm_roster_staff_submitted'] ) ) {
+			return;
 		}
 
-		if ( is_array( $staff ) ) {
-			array_walk_recursive( $staff, 'wpcm_array_values_to_int' );
+		// Removing every member posts no list at all, which means an empty roster.
+		$staff = isset( $_POST['wpcm_roster_staff'] ) && is_array( $_POST['wpcm_roster_staff'] ) ? array_map( 'absint', wp_unslash( $_POST['wpcm_roster_staff'] ) ) : array();
+
+		// Staff imported from another roster in the details box are added to the list on screen.
+		$import_id = isset( $_POST['roster_staff_import'] ) ? absint( wp_unslash( $_POST['roster_staff_import'] ) ) : 0;
+		if ( $import_id ) {
+			$staff = array_merge( $staff, array_map( 'absint', (array) maybe_unserialize( get_post_meta( $import_id, '_wpcm_roster_staff', true ) ) ) );
 		}
+
+		$staff = array_values( array_unique( array_filter( $staff ) ) );
 
 		update_post_meta( $post_id, '_wpcm_roster_staff', maybe_serialize( $staff ) );
 
