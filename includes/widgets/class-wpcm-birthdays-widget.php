@@ -113,7 +113,7 @@ class WPCM_Birthdays_Widget extends WPCM_Widget {
 		$today = $now->format( 'Y-m-d' );
 		$end   = $now->modify( $date );
 		// modify() returns false for an invalid interval on PHP 7.4 to 8.2.
-		$end = $end ? $end->format( 'Y-m-d' ) : $today; // @phpstan-ignore-line
+		$end = $end ? $end->format( 'Y-m-d' ) : $today;
 		$year  = (int) $now->format( 'Y' );
 
 		$posts = array();
