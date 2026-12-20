@@ -54,6 +54,8 @@ jobs:
           php-version: ${{ matrix.php }}
           extensions: mysqli, pdo_mysql
           coverage: ${{ matrix.coverage && 'pcov' || 'none' }}
+          # PCOV only watches the current directory by default, and tests run from tests/.
+          ini-values: pcov.directory=${{ github.workspace }}
 
       - name: Get Composer cache directory
         id: composer-cache
