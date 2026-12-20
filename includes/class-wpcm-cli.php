@@ -18,7 +18,7 @@ class WPCM_CLI extends \WP_CLI_Command {
 	 */
 	public function reset() {
 		WP_CLI::confirm( esc_html__( 'Are you sure you want to reset the WP Club Manager data?', 'wp-club-manager' ) );
-		require_once 'includes/class-wpcm-reset-database.php';
+		require_once __DIR__ . '/class-wpcm-reset-database.php';
 
 		( new WPCM_Reset_Database() )->reset();
 
