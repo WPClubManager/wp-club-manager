@@ -245,29 +245,35 @@ class WPCM_Meta_Box_Match_Details {
 			wp_set_post_terms( $post_id, $venue, 'wpcm_venue' );
 		}
 
+		// Text fields: save when submitted, including an empty value, so they can be cleared.
+		// Attendance and referee are only submitted when enabled in the settings.
 		$wpcm_comp_status = wpcm_match_post_input( 'wpcm_comp_status', FILTER_UNSAFE_RAW );
-		if ( $wpcm_comp_status ) {
+		if ( is_string( $wpcm_comp_status ) ) {
 			update_post_meta( $post_id, 'wpcm_comp_status', sanitize_text_field( $wpcm_comp_status ) );
 		}
 
+		// An unticked checkbox is not submitted, so clear it.
 		$wpcm_neutral = wpcm_match_post_input( 'wpcm_neutral', FILTER_UNSAFE_RAW );
 		if ( $wpcm_neutral ) {
 			update_post_meta( $post_id, 'wpcm_neutral', sanitize_text_field( $wpcm_neutral ) );
+		} else {
+			delete_post_meta( $post_id, 'wpcm_neutral' );
 		}
 
 		$wpcm_referee = wpcm_match_post_input( 'wpcm_referee', FILTER_UNSAFE_RAW );
-		if ( $wpcm_referee ) {
+		if ( is_string( $wpcm_referee ) ) {
 			$wpcm_referee = sanitize_text_field( $wpcm_referee );
 			update_post_meta( $post_id, 'wpcm_referee', $wpcm_referee );
-			$options = get_option( 'wpcm_referee_list', array() );
-			if ( ! in_array( $wpcm_referee, $options, true ) ) {
+			$options = (array) get_option( 'wpcm_referee_list', array() );
+			$options = array_values( array_filter( $options, 'strlen' ) );
+			if ( '' !== $wpcm_referee && ! in_array( $wpcm_referee, $options, true ) ) {
 				$options[] = $wpcm_referee;
 				update_option( 'wpcm_referee_list', $options );
 			}
 		}
 
 		$wpcm_attendance = wpcm_match_post_input( 'wpcm_attendance', FILTER_UNSAFE_RAW );
-		if ( $wpcm_attendance ) {
+		if ( is_string( $wpcm_attendance ) ) {
 			update_post_meta( $post_id, 'wpcm_attendance', sanitize_text_field( $wpcm_attendance ) );
 		}
 
