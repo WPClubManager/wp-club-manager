@@ -29,9 +29,9 @@ class WPCM_Meta_Box_Roster_Players {
 		wp_nonce_field( 'wpclubmanager_save_data', 'wpclubmanager_meta_nonce' );
 
 		$seasons = get_the_terms( $post->ID, 'wpcm_season' );
-		$season  = $seasons[0]->term_id;
+		$season  = ( is_array( $seasons ) && $seasons ) ? $seasons[0]->term_id : 0;
 		$teams   = get_the_terms( $post->ID, 'wpcm_team' );
-		$team    = $teams[0]->term_id;
+		$team    = ( is_array( $teams ) && $teams ) ? $teams[0]->term_id : 0;
 		$players = maybe_unserialize( get_post_meta( $post->ID, '_wpcm_roster_players', true ) );
 
 		if ( empty( $players ) ) {

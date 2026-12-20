@@ -548,3 +548,22 @@ function wpcm_get_staff_jobs( $post ) {
 
 	return $job;
 }
+
+/**
+ * Get a staff member's birthplace.
+ *
+ * The staff details meta box saves it as _wpcm_staff_hometown; older data
+ * and the player fields use wpcm_hometown.
+ *
+ * @param int $post_id Staff post ID.
+ * @return string
+ */
+function wpcm_get_staff_hometown( $post_id ) {
+	$hometown = get_post_meta( $post_id, '_wpcm_staff_hometown', true );
+
+	if ( '' === $hometown || false === $hometown ) {
+		$hometown = get_post_meta( $post_id, 'wpcm_hometown', true );
+	}
+
+	return (string) $hometown;
+}

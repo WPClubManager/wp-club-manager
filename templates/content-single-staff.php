@@ -44,7 +44,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 								<?php esc_html_e( 'Birthday', 'wp-club-manager' ); ?>
 							</th>
 							<td>
-								<?php echo esc_html( date_i18n( get_option( 'date_format' ), strtotime( get_post_meta( $post->ID, 'wpcm_dob', true ) ) ) ); ?>
+								<?php echo esc_html( get_post_meta( $post->ID, 'wpcm_dob', true ) ? date_i18n( get_option( 'date_format' ), strtotime( get_post_meta( $post->ID, 'wpcm_dob', true ) ) ) : '' ); ?>
 							</td>
 						</tr>
 						<?php
@@ -58,7 +58,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 								<?php esc_html_e( 'Age', 'wp-club-manager' ); ?>
 							</th>
 							<td>
-								<?php echo esc_html( get_age( get_post_meta( $post->ID, 'wpcm_dob', true ) ) ); ?>
+								<?php echo esc_html( get_post_meta( $post->ID, 'wpcm_dob', true ) ? get_age( get_post_meta( $post->ID, 'wpcm_dob', true ) ) : '' ); ?>
 							</td>
 						</tr>
 						<?php
@@ -181,7 +181,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 								<?php esc_html_e( 'Birthplace', 'wp-club-manager' ); ?>
 							</th>
 							<td>
-								<?php echo esc_html( ( get_option( 'wpcm_staff_profile_show_hometown' ) === 'yes' ? get_post_meta( $post->ID, 'wpcm_hometown', true ) : '' ) ); ?> <?php echo ( get_option( 'wpcm_staff_profile_show_nationality' ) === 'yes' ? '<img class="flag" src="' . esc_url( WPCM_URL . 'assets/images/flags/' . esc_attr( get_post_meta( $post->ID, 'wpcm_natl', true ) ) . '.png' ) . '" />' : '' ); ?>
+								<?php echo esc_html( ( get_option( 'wpcm_staff_profile_show_hometown' ) === 'yes' ? wpcm_get_staff_hometown( $post->ID ) : '' ) ); ?> <?php echo ( get_option( 'wpcm_staff_profile_show_nationality' ) === 'yes' ? '<img class="flag" src="' . esc_url( WPCM_URL . 'assets/images/flags/' . esc_attr( get_post_meta( $post->ID, 'wpcm_natl', true ) ) . '.png' ) . '" />' : '' ); ?>
 							</td>
 						</tr>
 						<?php
