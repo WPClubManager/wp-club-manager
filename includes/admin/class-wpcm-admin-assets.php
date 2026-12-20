@@ -31,13 +31,15 @@ class WPCM_Admin_Assets {
 	 * @return void
 	 */
 	public function admin_styles() {
+		global $wp_scripts;
 
 		// Sitewide menu CSS
 		wp_enqueue_style( 'wpclubmanager_admin_menu_styles', WPCM()->plugin_url() . '/assets/css/menu.css', array(), WPCM_VERSION );
 
-		$screen = get_current_screen();
+		$screen    = get_current_screen();
+		$screen_id = $screen ? $screen->id : '';
 
-		if ( in_array( $screen->id, wpcm_get_screen_ids(), true ) ) {
+		if ( in_array( $screen_id, wpcm_get_screen_ids(), true ) ) {
 
 			$jquery_version = isset( $wp_scripts->registered['jquery-ui-core']->ver ) ? $wp_scripts->registered['jquery-ui-core']->ver : '1.9.2';
 
@@ -48,11 +50,11 @@ class WPCM_Admin_Assets {
 			wp_enqueue_style( 'wp-color-picker' );
 		}
 
-		if ( in_array( $screen->id, array( 'dashboard' ), true ) ) {
+		if ( 'dashboard' === $screen_id ) {
 			wp_enqueue_style( 'wpclubmanager_admin_dashboard_styles', WPCM()->plugin_url() . '/assets/css/dashboard.css', array(), WPCM_VERSION );
 		}
 
-		if ( in_array( $screen->id, array( 'toplevel_page_wpcm-dashboard' ), true ) ) {
+		if ( 'toplevel_page_wpcm-dashboard' === $screen_id ) {
 			wp_enqueue_style( 'wpclubmanager_dashboard_ui', WPCM()->plugin_url() . '/assets/css/wpcm-dashboard.css', array(), WPCM_VERSION );
 		}
 
@@ -103,7 +105,7 @@ class WPCM_Admin_Assets {
 			wp_enqueue_script( 'wpclubmanager_quick-edit' );
 		}
 
-		if ( in_array( $screen_id, array( 'edit-wpcm_team', 'edit-wpcm_season', 'edit-wpcm_position', 'edit-wpcm_job', 'edit-wpcm_comp' ), true ) ) {
+		if ( in_array( $screen_id, array( 'edit-wpcm_team', 'edit-wpcm_season', 'edit-wpcm_position', 'edit-wpcm_jobs', 'edit-wpcm_comp' ), true ) ) {
 			wp_enqueue_script( 'jquery-ui-core' );
 			wp_enqueue_script( 'jquery-ui-sortable' );
 		}
