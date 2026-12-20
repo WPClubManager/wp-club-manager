@@ -598,7 +598,7 @@ class WPCM_Meta_Box_Match_Players {
 			return;
 		}
 
-		$players_data = filter_input( INPUT_POST, 'wpcm_players', FILTER_DEFAULT, FILTER_REQUIRE_ARRAY );
+		$players_data = wpcm_match_post_input( 'wpcm_players', FILTER_DEFAULT, FILTER_REQUIRE_ARRAY );
 		if ( $players_data ) {
 			$players = (array) $players_data;
 			if ( is_array( $players ) ) {
@@ -616,7 +616,7 @@ class WPCM_Meta_Box_Match_Players {
 			update_post_meta( $post_id, '_wpcm_match_subs_not_used', $players['subs_not_used'] );
 		}
 
-		$match_captain = filter_input( INPUT_POST, 'wpcm_match_captain', FILTER_VALIDATE_INT );
+		$match_captain = wpcm_match_post_input( 'wpcm_match_captain', FILTER_VALIDATE_INT );
 		if ( $match_captain ) {
 			update_post_meta( $post_id, '_wpcm_match_captain', $match_captain );
 		}

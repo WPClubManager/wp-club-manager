@@ -70,6 +70,33 @@ function match_wp_title( $title ) {
 }
 add_filter( 'wp_title', 'match_wp_title', 10, 2 );
 
+if ( ! function_exists( 'wpcm_match_post_input' ) ) {
+	/**
+	 * Read and filter a submitted match form field.
+	 *
+	 * Behaves like filter_input( INPUT_POST, ... ) but reads from $_POST, so the
+	 * match meta box save handlers can be exercised by tests and by code that
+	 * builds the request programmatically. Callers must verify the nonce first.
+	 *
+	 * @since 2.4.1
+	 *
+	 * @param string    $key     Field name.
+	 * @param int       $filter  Filter ID, as for filter_var().
+	 * @param array|int $options Filter flags or options, as for filter_var().
+	 *
+	 * @return mixed Null when the field is missing, false when the filter fails, the filtered value otherwise.
+	 */
+	function wpcm_match_post_input( $key, $filter = FILTER_DEFAULT, $options = 0 ) {
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing
+		if ( ! isset( $_POST[ $key ] ) ) {
+			return null;
+		}
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		return filter_var( wp_unslash( $_POST[ $key ] ), $filter, $options );
+	}
+}
+
 /**
  * Save ajax menu_order sortable
  *

@@ -87,10 +87,10 @@ class WPCM_Meta_Box_Match_Fixture {
 			return;
 		}
 
-		$home_club_id = filter_input( INPUT_POST, 'wpcm_home_club', FILTER_VALIDATE_INT );
-		$away_club_id = filter_input( INPUT_POST, 'wpcm_away_club', FILTER_VALIDATE_INT );
-		$comp_id      = filter_input( INPUT_POST, 'wpcm_comp', FILTER_VALIDATE_INT );
-		$season_id    = filter_input( INPUT_POST, 'wpcm_season', FILTER_VALIDATE_INT );
+		$home_club_id = wpcm_match_post_input( 'wpcm_home_club', FILTER_VALIDATE_INT );
+		$away_club_id = wpcm_match_post_input( 'wpcm_away_club', FILTER_VALIDATE_INT );
+		$comp_id      = wpcm_match_post_input( 'wpcm_comp', FILTER_VALIDATE_INT );
+		$season_id    = wpcm_match_post_input( 'wpcm_season', FILTER_VALIDATE_INT );
 
 		if ( isset( $home_club_id ) ) {
 			update_post_meta( $post_id, 'wpcm_home_club', $home_club_id );
