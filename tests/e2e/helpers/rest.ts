@@ -126,7 +126,9 @@ export class Rest {
 	async cleanup(): Promise<void> {
 		for ( const c of this.created.reverse() ) {
 			const extra = c.route === 'users' ? '&reassign=1' : '';
-			await this.delete( `wp/v2/${ c.route }/${ c.id }?force=true${ extra }` );
+			// _fields=id: the delete response would otherwise render the
+			// content again, and content that fatals would block the delete.
+			await this.delete( `wp/v2/${ c.route }/${ c.id }?force=true${ extra }&_fields=id` );
 		}
 		this.created = [];
 	}
