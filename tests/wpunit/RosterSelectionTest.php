@@ -77,4 +77,16 @@ class RosterSelectionTest extends WPCMTestCase {
 		$this->assertStringContainsString( 'Alphacoach', $output );
 		$this->assertStringNotContainsString( 'Bravocoach', $output );
 	}
+
+	public function test_birthdays_widget_for_empty_roster_returns_nothing() {
+		update_post_meta( $this->roster_id, '_wpcm_roster_players', maybe_serialize( array() ) );
+		update_post_meta( $this->roster_id, '_wpcm_roster_staff', maybe_serialize( array() ) );
+		update_post_meta( $this->staff_ids[0], 'wpcm_dob', gmdate( 'Y-m-d', strtotime( '-30 years' ) ) );
+
+		$this->assertTrue( class_exists( 'WPCM_Birthdays_Widget' ) );
+
+		$widget = new WPCM_Birthdays_Widget();
+
+		$this->assertEmpty( $widget->get_birthdays( array(), array( 'id' => $this->roster_id ) ) );
+	}
 }

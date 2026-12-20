@@ -107,6 +107,7 @@ class WPCM_Birthdays_Widget extends WPCM_Widget {
 		);
 
 		$players = get_posts( $query_args );
+		$posts   = array();
 
 		foreach ( $players as $player ) :
 
