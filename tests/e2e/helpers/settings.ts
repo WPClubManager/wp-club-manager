@@ -60,12 +60,23 @@ export async function writeSetting( page: Page, name: string, value: SettingValu
 	if ( tag === 'select' ) {
 		const id = await first.getAttribute( 'id' );
 		await choose( page, id ? `#${ id }` : `form#mainform select[name="${ name }"]`, value as any );
-	} else if ( type === 'checkbox' ) {
-		await first.setChecked( !! value );
-	} else if ( type === 'radio' ) {
-		await page.locator( `form#mainform [name="${ name }"][value="${ value }"]` ).check();
-	} else {
+	} else if ( type === 'checkbox' || type === 'radio' ) {
+		const box = type === 'radio' ? page.locator( `form#mainform [name="${ name }"][value="${ value }"]` ) : first;
+		const checked = type === 'radio' ? true : !! value;
+		if ( await box.isVisible() ) {
+			await box.setChecked( checked );
+		} else {
+			await box.evaluate( ( el: HTMLInputElement, c ) => {
+				el.checked = c;
+			}, checked );
+		}
+	} else if ( await first.isVisible() ) {
 		await first.fill( String( value ) );
+	} else {
+		// Fields for another provider or option stay hidden until it is chosen.
+		await first.evaluate( ( el: HTMLInputElement, v ) => {
+			el.value = v;
+		}, String( value ) );
 	}
 }
 
