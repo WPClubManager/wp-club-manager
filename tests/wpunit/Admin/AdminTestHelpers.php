@@ -72,6 +72,28 @@ trait AdminTestHelpersTrait {
 	}
 
 	/**
+	 * Remove every hook callback that belongs to an instance of $class_name.
+	 *
+	 * Admin classes create themselves when their file loads, so a test that builds its own
+	 * instance would otherwise run every callback more than once. Hooks are restored after
+	 * each test by WPTestCase.
+	 *
+	 * @param string $class_name Class name.
+	 */
+	protected function remove_instance_hooks( $class_name ) {
+		global $wp_filter;
+		foreach ( $wp_filter as $hook_name => $hook ) {
+			foreach ( $hook->callbacks as $priority => $callbacks ) {
+				foreach ( $callbacks as $callback ) {
+					if ( is_array( $callback['function'] ) && is_object( $callback['function'][0] ) && $callback['function'][0] instanceof $class_name ) {
+						remove_filter( $hook_name, $callback['function'], $priority );
+					}
+				}
+			}
+		}
+	}
+
+	/**
 	 * Log in as a new user with the given role.
 	 *
 	 * @param string $role Role.
