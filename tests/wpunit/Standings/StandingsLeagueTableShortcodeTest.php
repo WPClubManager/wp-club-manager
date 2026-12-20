@@ -20,7 +20,7 @@ class StandingsLeagueTableShortcodeTest extends StandingsTestCase {
 	/**
 	 * Six clubs, final points: Alpha 9, Bravo 6, Charlie 4, Delta 3, Echo 1, Foxtrot 0.
 	 * Built in each test (rolled back afterwards). Not wpSetUpBeforeClass():
-	 * wp-browser 3 can run one class.s wpSetUpBeforeClass() at the start of
+	 * wp-browser 3 can run one class's wpSetUpBeforeClass() at the start of
 	 * another class, leaking these fixtures into unrelated tests.
 	 */
 	private static function build_fixture() {

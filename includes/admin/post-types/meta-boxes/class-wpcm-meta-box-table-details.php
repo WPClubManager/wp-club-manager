@@ -45,7 +45,7 @@ class WPCM_Meta_Box_Table_Details {
 		}
 
 		$default_club = get_default_club();
-		if ( null !== $default_club && has_teams() ) {
+		if ( $default_club && has_teams() ) {
 			$teams = get_the_terms( $post->ID, 'wpcm_team' );
 			if ( is_array( $teams ) ) {
 				$team = $teams[0]->term_id;
@@ -85,7 +85,7 @@ class WPCM_Meta_Box_Table_Details {
 			?>
 		</p>
 		<?php
-		if ( null !== $default_club && has_teams() ) {
+		if ( $default_club && has_teams() ) {
 			?>
 			<p>
 				<label><?php esc_html_e( 'Team', 'wp-club-manager' ); ?></label>

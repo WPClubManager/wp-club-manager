@@ -204,8 +204,11 @@ class StandingsMetaBoxesTest extends StandingsTestCase {
 		$table = $this->make_table( array() );
 		$this->assertStringNotContainsString( 'wpcm_table_team', $this->output( 'WPCM_Meta_Box_Table_Details', $table ) );
 
-		update_option( 'wpcm_default_club', (string) $this->club_a );
+		// Teams alone are not enough: get_default_club() returns false, not null, when unset.
 		$this->make_term( 'Details Team', 'wpcm_team' );
+		$this->assertStringNotContainsString( 'wpcm_table_team', $this->output( 'WPCM_Meta_Box_Table_Details', $table ) );
+
+		update_option( 'wpcm_default_club', (string) $this->club_a );
 		$this->assertStringContainsString( 'wpcm_table_team', $this->output( 'WPCM_Meta_Box_Table_Details', $table ) );
 	}
 
