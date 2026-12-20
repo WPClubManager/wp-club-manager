@@ -19,10 +19,11 @@ class StandingsLeagueTableShortcodeTest extends StandingsTestCase {
 
 	/**
 	 * Six clubs, final points: Alpha 9, Bravo 6, Charlie 4, Delta 3, Echo 1, Foxtrot 0.
-	 * Created once per class (each test's changes are rolled back), then
-	 * removed by the parent's _delete_all_data().
+	 * Built in each test (rolled back afterwards). Not wpSetUpBeforeClass():
+	 * wp-browser 3 can run one class.s wpSetUpBeforeClass() at the start of
+	 * another class, leaking these fixtures into unrelated tests.
 	 */
-	public static function wpSetUpBeforeClass() {
+	private static function build_fixture() {
 		$comp   = static::fixture_term( 'Shortcode League', 'wpcm_comp' );
 		$season = static::fixture_term( 'Shortcode Season', 'wpcm_season' );
 		$clubs  = array();
@@ -55,6 +56,7 @@ class StandingsLeagueTableShortcodeTest extends StandingsTestCase {
 
 	public function _setUp() {
 		parent::_setUp();
+		self::build_fixture();
 		update_option( 'wpcm_standings_columns_display', 'p,w,d,l,f,a,gd,pts' );
 
 		$this->comp_id   = self::$fixture['comp'];

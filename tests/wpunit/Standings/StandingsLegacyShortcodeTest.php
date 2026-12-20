@@ -19,7 +19,7 @@ class StandingsLegacyShortcodeTest extends StandingsTestCase {
 	 * (8 games each; Club One won 8, Club Eight won 1, Club Nine none) to keep
 	 * the fixture fast; the auto stats path is covered by its own tests.
 	 */
-	public static function wpSetUpBeforeClass() {
+	private static function build_fixture() {
 		$comp   = static::fixture_term( 'Legacy League', 'wpcm_comp' );
 		$season = static::fixture_term( 'Legacy Season', 'wpcm_season' );
 		$clubs  = array();
@@ -46,6 +46,7 @@ class StandingsLegacyShortcodeTest extends StandingsTestCase {
 
 	public function _setUp() {
 		parent::_setUp();
+		self::build_fixture();
 		$this->comp_id   = self::$fixture['comp'];
 		$this->season_id = self::$fixture['season'];
 		$this->clubs     = self::$fixture['clubs'];
