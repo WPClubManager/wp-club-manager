@@ -122,7 +122,7 @@ if ( $next_month > 12 ) {
 										?>
 										<a href="<?php echo esc_url( get_post_permalink( $match->ID, false, true ) ); ?>" class="wpcm-calendar-match">
 											<span class="wpcm-calendar-match-teams">
-												<?php echo esc_html( $sides[0] . ' v ' . $sides[1] ); ?>
+												<?php echo esc_html( '' !== (string) $sides[1] ? $sides[0] . ' v ' . $sides[1] : $sides[0] ); ?>
 											</span>
 											<span class="wpcm-calendar-match-info">
 												<?php
