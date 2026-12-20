@@ -248,7 +248,7 @@ class WPCM_Admin_Dashboard {
 
 						$roster_id = $roster[0]->ID;
 
-						$selected_players = (array) maybe_unserialize( get_post_meta( $roster_id, '_wpcm_roster_players', true ) );
+						$selected_players = wpcm_get_roster_post_ids( $roster_id, '_wpcm_roster_players' );
 
 						$args = array(
 							'post_type'        => 'wpcm_player',
@@ -262,7 +262,7 @@ class WPCM_Admin_Dashboard {
 
 						$players = get_posts( $args );
 
-						$selected_staff = (array) maybe_unserialize( get_post_meta( $roster_id, '_wpcm_roster_staff', true ) );
+						$selected_staff = wpcm_get_roster_post_ids( $roster_id, '_wpcm_roster_staff' );
 
 						$args = array(
 							'post_type'        => 'wpcm_staff',
