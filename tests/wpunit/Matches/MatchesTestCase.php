@@ -96,6 +96,8 @@ abstract class MatchesTestCase extends WPCMTestCase {
 			'post_title'  => $args['post_title'],
 			'post_status' => $args['post_status'],
 			'post_date'   => $args['post_date'],
+			'post_content' => isset( $args['post_content'] ) ? $args['post_content'] : '',
+			'post_excerpt' => isset( $args['post_excerpt'] ) ? $args['post_excerpt'] : '',
 		) );
 
 		if ( $home ) {
