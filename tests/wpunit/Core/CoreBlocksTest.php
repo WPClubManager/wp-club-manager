@@ -94,9 +94,35 @@ class CoreBlocksTest extends WPCMTestCase {
 		$this->assertStringContainsString( 'wpcmBlocksConfig', (string) wp_scripts()->get_data( 'wpcm-blocks-editor', 'data' ) );
 	}
 
+	/**
+	 * Unregister all WPCM blocks, switch mode and register again.
+	 *
+	 * @param string $mode club or league.
+	 * @return bool Whether match-opponents got registered.
+	 */
+	private function reregister_in_mode( $mode ) {
+		$registry = WP_Block_Type_Registry::get_instance();
+		foreach ( array_merge( $this->blocks, array( 'wpcm/match-opponents' ) ) as $name ) {
+			if ( $registry->is_registered( $name ) ) {
+				$registry->unregister( $name );
+			}
+		}
+		update_option( 'wpcm_mode', $mode );
+		WPCM_Blocks::register_blocks();
+		return $registry->is_registered( 'wpcm/match-opponents' );
+	}
+
 	public function test_match_opponents_registered_only_in_club_mode() {
-		$registered = WP_Block_Type_Registry::get_instance()->is_registered( 'wpcm/match-opponents' );
-		$this->assertSame( is_club_mode(), $registered );
+		$had_opponents = WP_Block_Type_Registry::get_instance()->is_registered( 'wpcm/match-opponents' );
+
+		$league = $this->reregister_in_mode( 'league' );
+		$club   = $this->reregister_in_mode( 'club' );
+
+		// Restore the registry as it was before the test.
+		$this->reregister_in_mode( $had_opponents ? 'club' : 'league' );
+
+		$this->assertFalse( $league );
+		$this->assertTrue( $club );
 	}
 
 	public function test_attributes_are_strings_with_defaults() {
@@ -123,8 +149,8 @@ class CoreBlocksTest extends WPCMTestCase {
 		$this->assertNotEmpty( $js );
 
 		foreach ( $js as $name => $attrs ) {
-			if ( 'wpcm/match-opponents' === $name && ! is_club_mode() ) {
-				continue;
+			if ( 'wpcm/match-opponents' === $name && ! $registry->is_registered( $name ) ) {
+				continue; // Club mode only.
 			}
 			$php = $registry->get_registered( $name )->attributes;
 			foreach ( $attrs as $attr => $def ) {
