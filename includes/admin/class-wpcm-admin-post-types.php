@@ -59,7 +59,7 @@ if ( ! class_exists( 'WPCM_Admin_Post_Types' ) ) :
 			// Edit post screens
 			add_filter( 'enter_title_here', array( $this, 'enter_title_here' ), 1, 2 );
 			add_action( 'admin_head', array( $this, 'title_styles' ) );
-			add_filter( 'admin_post_thumbnail_html', array( $this, 'custom_admin_post_thumbnail_html' ) );
+			add_filter( 'admin_post_thumbnail_html', array( $this, 'custom_admin_post_thumbnail_html' ), 10, 2 );
 			add_filter( 'media_view_strings', array( $this, 'media_view_strings' ), 10, 2 );
 			add_filter( 'gettext', array( $this, 'text_replace' ), 20, 3 );
 
@@ -235,25 +235,17 @@ if ( ! class_exists( 'WPCM_Admin_Post_Types' ) ) :
 				if ( '' === $data['post_title'] || ' ' . $separator . ' ' === $data['post_title'] || 'importing' === $data['post_name'] ) {
 
 					$title_format = get_match_title_format();
-					$home_id   = '';
-					$home_club = filter_input( INPUT_POST, 'wpcm_home_club', FILTER_VALIDATE_INT );
-					if ( $home_club ) {
-						$home_id = $home_club;
-					}
-					$away_id   = '';
-					$away_club = filter_input( INPUT_POST, 'wpcm_away_club', FILTER_VALIDATE_INT );
-					if ( $away_club ) {
-						$away_id = $away_club;
-					}
-					$home_club = get_post( $home_id );
-					$away_club = get_post( $away_id );
+					$home_id   = (int) filter_var( WPCM_Admin_Settings::get_request_var( 'wpcm_home_club' ), FILTER_VALIDATE_INT );
+					$away_id   = (int) filter_var( WPCM_Admin_Settings::get_request_var( 'wpcm_away_club' ), FILTER_VALIDATE_INT );
+					$home_club = $home_id ? get_post( $home_id ) : null;
+					$away_club = $away_id ? get_post( $away_id ) : null;
 
 					if ( is_club_mode() ) {
 						$home_club = wpcm_get_team_name( $home_club, $postarr['ID'] );
 						$away_club = wpcm_get_team_name( $away_club, $postarr['ID'] );
 					} else {
-						$home_club = $home_club->post_name;
-						$away_club = $away_club->post_name;
+						$home_club = $home_club ? $home_club->post_name : '';
+						$away_club = $away_club ? $away_club->post_name : '';
 					}
 					if ( '%home% vs %away%' === $title_format ) {
 						$side1 = $home_club;
@@ -270,8 +262,8 @@ if ( ! class_exists( 'WPCM_Admin_Post_Types' ) ) :
 					$data['post_name']  = $post_name;
 				}
 
-				$kickoff = filter_input( INPUT_POST, 'wpcm_match_kickoff', FILTER_UNSAFE_RAW );
-				$date    = filter_input( INPUT_POST, 'wpcm_match_date', FILTER_UNSAFE_RAW );
+				$kickoff = WPCM_Admin_Settings::get_request_var( 'wpcm_match_kickoff' );
+				$date    = WPCM_Admin_Settings::get_request_var( 'wpcm_match_date' );
 				if ( $kickoff && $date ) {
 					$date         = sanitize_text_field( $date );
 					$kickoff      = sanitize_text_field( $kickoff );
@@ -290,13 +282,13 @@ if ( ! class_exists( 'WPCM_Admin_Post_Types' ) ) :
 
 			if ( 'wpcm_player' === $data['post_type'] ) :
 
-				$firstname = filter_input( INPUT_POST, '_wpcm_firstname', FILTER_UNSAFE_RAW );
+				$firstname = WPCM_Admin_Settings::get_request_var( '_wpcm_firstname' );
 				if ( $firstname ) {
 					$first_name = sanitize_text_field( $firstname );
 				} else {
 					$first_name = '';
 				}
-				$lastname = filter_input( INPUT_POST, '_wpcm_lastname', FILTER_UNSAFE_RAW );
+				$lastname = WPCM_Admin_Settings::get_request_var( '_wpcm_lastname' );
 				if ( $lastname ) {
 					$last_name = sanitize_text_field( $lastname );
 				} else {
@@ -316,12 +308,12 @@ if ( ! class_exists( 'WPCM_Admin_Post_Types' ) ) :
 			if ( 'wpcm_staff' === $data['post_type'] ) :
 
 				$firstname  = '';
-				$first_name = filter_input( INPUT_POST, '_wpcm_firstname', FILTER_UNSAFE_RAW );
+				$first_name = WPCM_Admin_Settings::get_request_var( '_wpcm_firstname' );
 				if ( $first_name ) {
 					$firstname = sanitize_text_field( $first_name );
 				}
 				$lastname  = '';
-				$last_name = filter_input( INPUT_POST, '_wpcm_lastname', FILTER_UNSAFE_RAW );
+				$last_name = WPCM_Admin_Settings::get_request_var( '_wpcm_lastname' );
 				if ( $last_name ) {
 					$lastname = sanitize_text_field( $last_name );
 				}
@@ -636,10 +628,10 @@ if ( ! class_exists( 'WPCM_Admin_Post_Types' ) ) :
 					} elseif ( get_post_status( $post->ID ) === 'publish' ) {
 						$played    = get_post_meta( $post->ID, 'wpcm_played', true );
 						$postponed = get_post_meta( $post->ID, '_wpcm_postponed', true );
-						if ( empty( $played ) ) {
+						if ( $postponed ) {
+							$date = '<span>' . __( 'Postponed', 'wp-club-manager' ) . '</span>';
+						} elseif ( empty( $played ) ) {
 							$date = '<span class="red">' . __( 'Awaiting result', 'wp-club-manager' ) . '</span>';
-						} elseif ( $postponed ) {
-								$date = '<span>' . __( 'Postponed', 'wp-club-manager' ) . '</span>';
 						} else {
 							$date = '<span class="green">' . __( 'Played', 'wp-club-manager' ) . '</span>';
 						}
@@ -677,14 +669,14 @@ if ( ! class_exists( 'WPCM_Admin_Post_Types' ) ) :
 
 			switch ( $column ) {
 				case 'image':
-					echo esc_url( $defaults['badge'] );
+					echo wp_kses_post( $defaults['badge'] );
 					break;
 				case 'name':
 					$edit_link    = get_edit_post_link( $post->ID );
 					$title        = _draft_or_post_title();
 					$default_club = get_default_club();
 
-					echo '<strong>' . ( $post->ID === $default_club ? '<span class="list-table-club-default">' . esc_html__( 'Default', 'wp-club-manager' ) . '</span>' : '' ) . '<a class="row-title" href="' . esc_url( $edit_link ) . '">' . ( $post->post_parent > 0 ? '&mdash;' : '' ) . ' ' . esc_html( $title ) . '</a>';
+					echo '<strong>' . ( (int) $default_club === (int) $post->ID ? '<span class="list-table-club-default">' . esc_html__( 'Default', 'wp-club-manager' ) . '</span>' : '' ) . '<a class="row-title" href="' . esc_url( $edit_link ) . '">' . ( $post->post_parent > 0 ? '&mdash;' : '' ) . ' ' . esc_html( $title ) . '</a>';
 
 					_post_states( $post );
 
@@ -804,7 +796,8 @@ if ( ! class_exists( 'WPCM_Admin_Post_Types' ) ) :
 					if ( empty( $dob ) ) {
 						echo '';
 					} else {
-						echo esc_html( get_age( $dob ) );
+						// get_age() warns on an empty or malformed date of birth.
+						echo esc_html( preg_match( '/^\d{4}-\d{1,2}-\d{1,2}/', (string) $dob ) ? get_age( $dob ) : '' );
 					}
 					break;
 			}
@@ -889,7 +882,8 @@ if ( ! class_exists( 'WPCM_Admin_Post_Types' ) ) :
 					break;
 				case 'age':
 					$dob = get_post_meta( $post->ID, 'wpcm_dob', true );
-					echo esc_html( get_age( $dob ) );
+					// get_age() warns on an empty or malformed date of birth.
+					echo esc_html( preg_match( '/^\d{4}-\d{1,2}-\d{1,2}/', (string) $dob ) ? get_age( $dob ) : '' );
 					break;
 			}
 		}
@@ -1135,18 +1129,18 @@ if ( ! class_exists( 'WPCM_Admin_Post_Types' ) ) :
 			}
 
 			// Check nonces
-			$nonce = filter_input( INPUT_POST, 'wpclubmanager_quick_edit_nonce', FILTER_UNSAFE_RAW );
+			$nonce = WPCM_Admin_Settings::get_request_var( 'wpclubmanager_quick_edit_nonce' );
 			if ( ! $nonce ) {
 				return $post_id;
 			}
-			if ( $nonce && ! wp_verify_nonce( $nonce, 'wpclubmanager_quick_edit_nonce' ) ) {
+			if ( ! wp_verify_nonce( sanitize_text_field( $nonce ), 'wpclubmanager_quick_edit_nonce' ) ) {
 				return $post_id;
 			}
 
 			// Get the post and save
 			$post = get_post( $post );
 
-			$edit = filter_input( INPUT_POST, 'wpclubmanager_quick_edit', FILTER_UNSAFE_RAW );
+			$edit = WPCM_Admin_Settings::get_request_var( 'wpclubmanager_quick_edit' );
 			if ( $edit ) {
 				$this->quick_edit_save( $post_id, $post );
 			}
@@ -1158,91 +1152,114 @@ if ( ! class_exists( 'WPCM_Admin_Post_Types' ) ) :
 		}
 
 		/**
+		 * Turn a posted club value into a club post ID.
+		 *
+		 * The quick edit club dropdown posts the club slug, but the meta box and every reader store
+		 * and expect the club post ID.
+		 *
+		 * @param string $club Club ID or slug.
+		 * @return int Club ID, or 0 if no such club.
+		 */
+		public static function resolve_club_id( $club ) {
+			if ( is_numeric( $club ) ) {
+				$post = get_post( (int) $club );
+			} else {
+				// Not get_page_by_path(): clubs are hierarchical and a child club's slug alone is not its path.
+				$posts = get_posts( array(
+					'name'           => $club,
+					'post_type'      => 'wpcm_club',
+					'post_status'    => 'any',
+					'posts_per_page' => 1,
+				) );
+				$post  = $posts ? $posts[0] : null;
+			}
+
+			return ( $post && 'wpcm_club' === $post->post_type ) ? (int) $post->ID : 0;
+		}
+
+		/**
 		 * Quick edit.
 		 *
 		 * @param int     $post_id
 		 * @param WP_Post $post
 		 */
 		private function quick_edit_save( $post_id, $post ) {
-			global $wpdb;
 
 			if ( 'wpcm_match' === $post->post_type ) {
 				// Save fields
-				$team = filter_input( INPUT_POST, 'wpcm_team', FILTER_UNSAFE_RAW );
-				if ( $team ) {
-					$team = wpcm_clean( $team );
-					wp_set_object_terms( $post_id, $team, 'wpcm_team' );
+				foreach ( array( 'wpcm_team', 'wpcm_comp', 'wpcm_season', 'wpcm_venue' ) as $taxonomy ) {
+					$term = WPCM_Admin_Settings::get_request_var( $taxonomy );
+					if ( $term ) {
+						wp_set_object_terms( $post_id, wpcm_clean( $term ), $taxonomy );
+					}
 				}
 
-				$comp = filter_input( INPUT_POST, 'wpcm_comp', FILTER_UNSAFE_RAW );
-				if ( $comp ) {
-					$comp = wpcm_clean( $comp );
-					wp_set_object_terms( $post_id, $comp, 'wpcm_comp' );
-				}
-
-				$season = filter_input( INPUT_POST, 'wpcm_season', FILTER_UNSAFE_RAW );
-				if ( $season ) {
-					$season = wpcm_clean( $season );
-					wp_set_object_terms( $post_id, $season, 'wpcm_season' );
-				}
-
-				$venue = filter_input( INPUT_POST, 'wpcm_venue', FILTER_UNSAFE_RAW );
-				if ( $venue ) {
-					$venue = wpcm_clean( $venue );
-					wp_set_object_terms( $post_id, $venue, 'wpcm_venue' );
-				}
-
-				$referee = filter_input( INPUT_POST, 'wpcm_referee', FILTER_UNSAFE_RAW );
+				$referee = WPCM_Admin_Settings::get_request_var( 'wpcm_referee' );
 				if ( $referee ) {
 					$referee = wpcm_clean( $referee );
 					update_post_meta( $post_id, 'wpcm_referee', $referee );
-					$options = get_option( 'wpcm_referee_list', array() );
+					$options = (array) get_option( 'wpcm_referee_list', array() );
 					if ( ! in_array( $referee, $options, true ) ) {
 						$options[] = $referee;
 						update_option( 'wpcm_referee_list', $options );
 					}
 				}
 
-				$attendance = filter_input( INPUT_POST, 'wpcm_attendance', FILTER_UNSAFE_RAW );
+				$attendance = WPCM_Admin_Settings::get_request_var( 'wpcm_attendance' );
 				if ( $attendance ) {
 					update_post_meta( $post_id, 'wpcm_attendance', wpcm_clean( $attendance ) );
 				}
 
-				$friendly = filter_input( INPUT_POST, 'wpcm_friendly', FILTER_UNSAFE_RAW );
+				$friendly = WPCM_Admin_Settings::get_request_var( 'wpcm_friendly' );
 				if ( $friendly ) {
 					update_post_meta( $post_id, 'wpcm_friendly', wpcm_clean( $friendly ) );
 				} else {
 					update_post_meta( $post_id, 'wpcm_friendly', '' );
 				}
 
-				$played = filter_input( INPUT_POST, 'wpcm_played', FILTER_UNSAFE_RAW );
+				// The quick edit form always contains the "played" checkbox, so a missing value means it was unticked.
+				$played = WPCM_Admin_Settings::get_request_var( 'wpcm_played' );
 				if ( $played ) {
 					update_post_meta( $post_id, 'wpcm_played', wpcm_clean( $played ) );
+				} else {
+					update_post_meta( $post_id, 'wpcm_played', '' );
 				}
 
-				$goals = filter_input( INPUT_POST, 'wpcm_goals', FILTER_DEFAULT, FILTER_REQUIRE_ARRAY );
-				if ( $goals ) {
-					update_post_meta( $post_id, 'wpcm_goals', maybe_serialize( $goals ) );
-					update_post_meta( $post_id, 'wpcm_home_goals', $goals['total']['home'] );
-					update_post_meta( $post_id, 'wpcm_away_goals', $goals['total']['away'] );
+				$goals = WPCM_Admin_Settings::get_request_var( 'wpcm_goals', true );
+				if ( $goals && isset( $goals['total'] ) && is_array( $goals['total'] ) ) {
+					$existing = (array) maybe_unserialize( get_post_meta( $post_id, 'wpcm_goals', true ) );
+					$home     = isset( $goals['total']['home'] ) && is_scalar( $goals['total']['home'] ) ? wpcm_clean( $goals['total']['home'] ) : '';
+					$away     = isset( $goals['total']['away'] ) && is_scalar( $goals['total']['away'] ) ? wpcm_clean( $goals['total']['away'] ) : '';
+
+					$existing['total'] = array(
+						'home' => $home,
+						'away' => $away,
+					);
+					update_post_meta( $post_id, 'wpcm_goals', maybe_serialize( $existing ) );
+					update_post_meta( $post_id, 'wpcm_home_goals', $home );
+					update_post_meta( $post_id, 'wpcm_away_goals', $away );
 				}
 			}
 
-			if ( 'wpcm_player' === $post->post_type ) {
+			if ( in_array( $post->post_type, array( 'wpcm_player', 'wpcm_staff' ), true ) ) {
 
-				$firstname = filter_input( INPUT_POST, '_wpcm_firstname', FILTER_UNSAFE_RAW );
+				$firstname = WPCM_Admin_Settings::get_request_var( '_wpcm_firstname' );
 				if ( $firstname ) {
 					update_post_meta( $post_id, '_wpcm_firstname', wpcm_clean( $firstname ) );
 				}
 
-				$lastname = filter_input( INPUT_POST, '_wpcm_lastname', FILTER_UNSAFE_RAW );
+				$lastname = WPCM_Admin_Settings::get_request_var( '_wpcm_lastname' );
 				if ( $lastname ) {
 					update_post_meta( $post_id, '_wpcm_lastname', wpcm_clean( $lastname ) );
 				}
 
-				$club = filter_input( INPUT_POST, '_wpcm_player_club', FILTER_UNSAFE_RAW );
+				$club_key = 'wpcm_player' === $post->post_type ? '_wpcm_player_club' : '_wpcm_staff_club';
+				$club     = WPCM_Admin_Settings::get_request_var( $club_key );
 				if ( $club ) {
-					update_post_meta( $post_id, '_wpcm_player_club', wpcm_clean( $club ) );
+					$club_id = self::resolve_club_id( wpcm_clean( $club ) );
+					if ( $club_id ) {
+						update_post_meta( $post_id, $club_key, $club_id );
+					}
 				}
 			}
 
@@ -1260,7 +1277,7 @@ if ( ! class_exists( 'WPCM_Admin_Post_Types' ) ) :
 
 			if ( 'wpcm_match' === $typenow ) {
 				// comp dropdown
-				$selected = filter_input( INPUT_GET, 'wpcm_comp', FILTER_UNSAFE_RAW );
+				$selected = WPCM_Admin_Settings::get_request_var( 'wpcm_comp', false, 'get' );
 				$selected = $selected ? sanitize_text_field( $selected ) : null;
 				$args     = array(
 					'show_option_all' => __( 'Show all competitions', 'wp-club-manager' ),
@@ -1271,7 +1288,7 @@ if ( ! class_exists( 'WPCM_Admin_Post_Types' ) ) :
 				wpcm_dropdown_taxonomies( $args );
 				echo PHP_EOL;
 				// season dropdown
-				$selected = filter_input( INPUT_GET, 'wpcm_season', FILTER_UNSAFE_RAW );
+				$selected = WPCM_Admin_Settings::get_request_var( 'wpcm_season', false, 'get' );
 				$selected = $selected ? sanitize_text_field( $selected ) : null;
 				$args     = array(
 					'show_option_all' => __( 'Show all seasons', 'wp-club-manager' ),
@@ -1283,7 +1300,7 @@ if ( ! class_exists( 'WPCM_Admin_Post_Types' ) ) :
 				echo PHP_EOL;
 				// team dropdown
 				if ( is_club_mode() ) {
-					$selected = filter_input( INPUT_GET, 'wpcm_team', FILTER_UNSAFE_RAW );
+					$selected = WPCM_Admin_Settings::get_request_var( 'wpcm_team', false, 'get' );
 					$selected = $selected ? sanitize_text_field( $selected ) : null;
 					$args     = array(
 						'show_option_all' => __( 'Show all teams', 'wp-club-manager' ),
@@ -1298,7 +1315,7 @@ if ( ! class_exists( 'WPCM_Admin_Post_Types' ) ) :
 
 			if ( 'wpcm_club' === $typenow ) {
 				// comp dropdown
-				$selected = filter_input( INPUT_GET, 'wpcm_comp', FILTER_UNSAFE_RAW );
+				$selected = WPCM_Admin_Settings::get_request_var( 'wpcm_comp', false, 'get' );
 				$selected = $selected ? sanitize_text_field( $selected ) : null;
 				$args     = array(
 					'show_option_all' => __( 'Show all competitions', 'wp-club-manager' ),
@@ -1309,7 +1326,7 @@ if ( ! class_exists( 'WPCM_Admin_Post_Types' ) ) :
 				wpcm_dropdown_taxonomies( $args );
 				echo PHP_EOL;
 				// season dropdown
-				$selected = filter_input( INPUT_GET, 'wpcm_season', FILTER_UNSAFE_RAW );
+				$selected = WPCM_Admin_Settings::get_request_var( 'wpcm_season', false, 'get' );
 				$selected = $selected ? sanitize_text_field( $selected ) : null;
 				$args     = array(
 					'show_option_all' => __( 'Show all seasons', 'wp-club-manager' ),
@@ -1322,7 +1339,7 @@ if ( ! class_exists( 'WPCM_Admin_Post_Types' ) ) :
 
 			if ( 'wpcm_player' === $typenow ) {
 				// position dropdown
-				$selected = filter_input( INPUT_GET, 'wpcm_position', FILTER_UNSAFE_RAW );
+				$selected = WPCM_Admin_Settings::get_request_var( 'wpcm_position', false, 'get' );
 				$selected = $selected ? sanitize_text_field( $selected ) : null;
 				$args     = array(
 					'show_option_all' => __( 'Show all positions', 'wp-club-manager' ),
@@ -1334,7 +1351,7 @@ if ( ! class_exists( 'WPCM_Admin_Post_Types' ) ) :
 				echo PHP_EOL;
 				// team dropdown
 				if ( is_club_mode() ) {
-					$selected = filter_input( INPUT_GET, 'wpcm_team', FILTER_UNSAFE_RAW );
+					$selected = WPCM_Admin_Settings::get_request_var( 'wpcm_team', false, 'get' );
 					$selected = $selected ? sanitize_text_field( $selected ) : null;
 					$args     = array(
 						'show_option_all' => __( 'Show all teams', 'wp-club-manager' ),
@@ -1347,7 +1364,7 @@ if ( ! class_exists( 'WPCM_Admin_Post_Types' ) ) :
 					echo PHP_EOL;
 				}
 				// season dropdown
-				$selected = filter_input( INPUT_GET, 'wpcm_season', FILTER_UNSAFE_RAW );
+				$selected = WPCM_Admin_Settings::get_request_var( 'wpcm_season', false, 'get' );
 				$selected = $selected ? sanitize_text_field( $selected ) : null;
 				$args     = array(
 					'show_option_all' => __( 'Show all seasons', 'wp-club-manager' ),
@@ -1360,7 +1377,7 @@ if ( ! class_exists( 'WPCM_Admin_Post_Types' ) ) :
 
 			if ( 'wpcm_roster' === $typenow ) {
 				// season dropdown
-				$selected = filter_input( INPUT_GET, 'wpcm_season', FILTER_UNSAFE_RAW );
+				$selected = WPCM_Admin_Settings::get_request_var( 'wpcm_season', false, 'get' );
 				$selected = $selected ? sanitize_text_field( $selected ) : null;
 				$args     = array(
 					'show_option_all' => __( 'Show all seasons', 'wp-club-manager' ),
@@ -1371,7 +1388,7 @@ if ( ! class_exists( 'WPCM_Admin_Post_Types' ) ) :
 				wpcm_dropdown_taxonomies( $args );
 				echo PHP_EOL;
 				// team dropdown
-				$selected = filter_input( INPUT_GET, 'wpcm_team', FILTER_UNSAFE_RAW );
+				$selected = WPCM_Admin_Settings::get_request_var( 'wpcm_team', false, 'get' );
 				$selected = $selected ? sanitize_text_field( $selected ) : null;
 				$args     = array(
 					'show_option_all' => __( 'Show all teams', 'wp-club-manager' ),
@@ -1385,7 +1402,7 @@ if ( ! class_exists( 'WPCM_Admin_Post_Types' ) ) :
 
 			if ( 'wpcm_table' === $typenow ) {
 				// comp dropdown
-				$comp     = filter_input( INPUT_GET, 'wpcm_comp', FILTER_UNSAFE_RAW );
+				$comp     = WPCM_Admin_Settings::get_request_var( 'wpcm_comp', false, 'get' );
 				$selected = $comp ? sanitize_text_field( $comp ) : null;
 				$args     = array(
 					'show_option_all' => __( 'Show all competitions', 'wp-club-manager' ),
@@ -1396,7 +1413,7 @@ if ( ! class_exists( 'WPCM_Admin_Post_Types' ) ) :
 				wpcm_dropdown_taxonomies( $args );
 				echo PHP_EOL;
 				// season dropdown
-				$season   = filter_input( INPUT_GET, 'wpcm_season', FILTER_UNSAFE_RAW );
+				$season   = WPCM_Admin_Settings::get_request_var( 'wpcm_season', false, 'get' );
 				$selected = $season ? sanitize_text_field( $season ) : null;
 				$args     = array(
 					'show_option_all' => __( 'Show all seasons', 'wp-club-manager' ),
@@ -1408,7 +1425,7 @@ if ( ! class_exists( 'WPCM_Admin_Post_Types' ) ) :
 				echo PHP_EOL;
 				// team dropdown
 				if ( is_club_mode() ) {
-					$selected = filter_input( INPUT_GET, 'wpcm_team', FILTER_UNSAFE_RAW );
+					$selected = WPCM_Admin_Settings::get_request_var( 'wpcm_team', false, 'get' );
 					$selected = $selected ? sanitize_text_field( $selected ) : null;
 					$args     = array(
 						'show_option_all' => __( 'Show all teams', 'wp-club-manager' ),
@@ -1476,10 +1493,10 @@ if ( ! class_exists( 'WPCM_Admin_Post_Types' ) ) :
 				case 'wpcm_roster':
 					$text = __( 'Enter roster name', 'wp-club-manager' );
 					break;
-				case 'wpcm-table':
+				case 'wpcm_table':
 					$text = __( 'Enter table name', 'wp-club-manager' );
 					break;
-				case 'wpcm-sponsor':
+				case 'wpcm_sponsor':
 					$text = __( 'Enter sponsor name', 'wp-club-manager' );
 					break;
 			}
@@ -1490,24 +1507,29 @@ if ( ! class_exists( 'WPCM_Admin_Post_Types' ) ) :
 		/**
 		 * Custom HTML for post thumbnail metabox
 		 *
-		 * @param string $content
+		 * @param string   $content
+		 * @param int|null $post_id
 		 *
 		 * @return string
 		 */
-		public function custom_admin_post_thumbnail_html( $content ) {
+		public function custom_admin_post_thumbnail_html( $content, $post_id = null ) {
 
-			global $current_screen;
+			$post_type = $post_id ? get_post_type( $post_id ) : '';
+			if ( ! $post_type ) {
+				$screen    = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+				$post_type = $screen ? $screen->post_type : '';
+			}
 
-			if ( 'wpcm_club' === $current_screen->post_type ) {
+			if ( 'wpcm_club' === $post_type ) {
 				$content = str_replace( __( 'Set featured image' ), __( 'Set club badge', 'wp-club-manager' ), $content );
 				$content = str_replace( __( 'Remove featured image' ), __( 'Remove club badge', 'wp-club-manager' ), $content );
-			} elseif ( 'wpcm_player' === $current_screen->post_type ) {
+			} elseif ( 'wpcm_player' === $post_type ) {
 				$content = str_replace( __( 'Set featured image' ), __( 'Set player image', 'wp-club-manager' ), $content );
 				$content = str_replace( __( 'Remove featured image' ), __( 'Remove player image', 'wp-club-manager' ), $content );
-			} elseif ( 'wpcm_staff' === $current_screen->post_type ) {
+			} elseif ( 'wpcm_staff' === $post_type ) {
 				$content = str_replace( __( 'Set featured image' ), __( 'Set staff image', 'wp-club-manager' ), $content );
 				$content = str_replace( __( 'Remove featured image' ), __( 'Remove staff image', 'wp-club-manager' ), $content );
-			} elseif ( 'wpcm_sponsor' === $current_screen->post_type ) {
+			} elseif ( 'wpcm_sponsor' === $post_type ) {
 				$content = str_replace( __( 'Set featured image' ), __( 'Set sponsor logo', 'wp-club-manager' ), $content );
 				$content = str_replace( __( 'Remove featured image' ), __( 'Remove sponsor logo', 'wp-club-manager' ), $content );
 			}
@@ -1556,28 +1578,27 @@ if ( ! class_exists( 'WPCM_Admin_Post_Types' ) ) :
 
 			global $typenow;
 
-			if ( is_admin() && 'wpcm_player' === $typenow ) {
-				if ( 'Scheduled for: <b>%1$s</b>' === $translated_text ) {
+			if ( 'default' !== $domain || ! is_admin() || ! in_array( $typenow, array( 'wpcm_player', 'wpcm_staff' ), true ) ) {
+				return $translated_text;
+			}
+
+			switch ( $text ) {
+				// WordPress 5.x+ strings.
+				case 'Scheduled for: %s':
+				case 'Schedule for: %s':
+					/* translators: %s: joined date */
+					return __( 'Joins on: %s', 'wp-club-manager' );
+				case 'Published on: %s':
+					/* translators: %s: joined date */
+					return __( 'Joined on: %s', 'wp-club-manager' );
+				// Older WordPress strings.
+				case 'Scheduled for: <b>%1$s</b>':
 					/* translators: 1: joined date */
-					$translated_text = __( 'Joins on: <b>%1$s</b>', 'wp-club-manager' );
-				} elseif ( 'Published on: <b>%1$s</b>' === $translated_text ) {
+					return __( 'Joins on: <b>%1$s</b>', 'wp-club-manager' );
+				case 'Published on: <b>%1$s</b>':
+				case 'Publish <b>immediately</b>':
 					/* translators: 1: joined date */
-					$translated_text = __( 'Joined on: <b>%1$s</b>', 'wp-club-manager' );
-				} elseif ( 'Publish <b>immediately</b>' === $translated_text ) {
-					/* translators: 1: joined date */
-					$translated_text = __( 'Joined on: <b>%1$s</b>', 'wp-club-manager' );
-				}
-			} elseif ( is_admin() && 'wpcm_staff' === $typenow ) {
-				if ( 'Scheduled for: <b>%1$s</b>' === $translated_text ) {
-					/* translators: 1: joined date */
-					$translated_text = __( 'Joins on: <b>%1$s</b>', 'wp-club-manager' );
-				} elseif ( 'Published on: <b>%1$s</b>' === $translated_text ) {
-					/* translators: 1: joined date */
-					$translated_text = __( 'Joined on: <b>%1$s</b>', 'wp-club-manager' );
-				} elseif ( 'Publish <b>immediately</b>' === $translated_text ) {
-					/* translators: 1: joined date */
-					$translated_text = __( 'Joined on: <b>%1$s</b>', 'wp-club-manager' );
-				}
+					return __( 'Joined on: <b>%1$s</b>', 'wp-club-manager' );
 			}
 
 			return $translated_text;
