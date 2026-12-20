@@ -323,6 +323,18 @@ class StandingsLeagueTableShortcodeTest extends StandingsTestCase {
 		$this->assertSame( 'Alpha Reserves', $rows[0]['name'] );
 	}
 
+	public function test_league_mode_has_no_highlight_and_limit_starts_at_top() {
+		update_option( 'wpcm_mode', 'league' );
+
+		$rows = $this->parse_rows( $this->render_league_table( array(
+			'id'    => $this->table,
+			'limit' => '2',
+		) ) );
+
+		$this->assertSame( array( 'Alpha', 'Bravo' ), wp_list_pluck( $rows, 'name' ) );
+		$this->assertStringNotContainsString( 'highlighted', implode( ' ', wp_list_pluck( $rows, 'class' ) ) );
+	}
+
 	// -------------------------------------------------------------------
 	// Other attributes
 	// -------------------------------------------------------------------

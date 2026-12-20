@@ -148,6 +148,15 @@ class StandingsPlayerStatsTest extends StandingsTestCase {
 	}
 
 	/**
+	 * In league mode there is no default club, so only the "wpcm_friendly IN ('')"
+	 * arm of the meta query matches. Matches created by the CSV importer have
+	 * no wpcm_friendly meta at all and are left out of every player's stats.
+	 */
+	public function test_league_mode_counts_imported_matches_without_friendly_meta() {
+		$this->markTestSkipped( 'Proposed: rewrite the player stats meta query (see findings/standings.md).' );
+	}
+
+	/**
 	 * Appearances are counted from the line-up meta, played or not, so a
 	 * squad picked in advance shows as appearances before kick off.
 	 */
