@@ -99,6 +99,18 @@ export class Rest {
 		}
 	}
 
+	/** Everything tracked so far, oldest first (for the shared dataset's state file). */
+	tracked(): Created[] {
+		return [ ...this.created ];
+	}
+
+	/** Track a list saved by another process, e.g. the shared dataset. */
+	adopt( list: Created[] ) {
+		for ( const c of list ) {
+			this.track( c.kind, c.route, c.id );
+		}
+	}
+
 	/** Find posts of a type by search string (any status). */
 	async findPosts( route: string, search: string ): Promise<any[]> {
 		return this.get( `wp/v2/${ route }?search=${ encodeURIComponent( search ) }&status=any&per_page=100&context=edit` );

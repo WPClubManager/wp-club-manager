@@ -451,8 +451,15 @@ export async function createTable( page: Page, rest: Rest, t: GroupInput, clubs:
 	}
 	const id = await publish( page );
 	rest.track( 'post', 'wpcm_table', id );
-	if ( clubs.length ) {
-		await choose( page, '#wpcm-table-stats select#id', clubs.map( String ) );
+	// A new table already lists the default club.
+	const missing: number[] = [];
+	for ( const club of clubs ) {
+		if ( ! ( await page.locator( `#wpcm-table-stats input[name="wpcm_table_clubs[]"][value="${ club }"]` ).count() ) ) {
+			missing.push( club );
+		}
+	}
+	if ( missing.length ) {
+		await choose( page, '.wpcm-table-stats-footer select#id', missing.map( String ) );
 		await page.locator( '.wpcm-table-add-row' ).click();
 		await publish( page );
 	}
