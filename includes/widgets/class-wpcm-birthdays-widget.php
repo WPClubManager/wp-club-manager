@@ -102,7 +102,7 @@ class WPCM_Birthdays_Widget extends WPCM_Widget {
 			'posts_per_page'   => -1,
 			'order'            => 'ASC',
 			'post_type'        => $post_types,
-			'suppress_filters' => 0,
+			'suppress_filters' => false,
 			'post__in'         => $selected,
 		);
 

@@ -63,7 +63,7 @@ class RosterSelectionTest extends WPCMTestCase {
 	public function test_staff_list_for_empty_roster_shows_no_staff() {
 		update_post_meta( $this->roster_id, '_wpcm_roster_staff', maybe_serialize( array() ) );
 
-		$output = do_shortcode( '[staff_list id="' . $this->roster_id . '"]' );
+		$output = do_shortcode( '[staff_list id="' . $this->roster_id . '" columns="name"]' );
 
 		$this->assertStringNotContainsString( 'Alphacoach', $output );
 		$this->assertStringNotContainsString( 'Bravocoach', $output );
@@ -72,7 +72,7 @@ class RosterSelectionTest extends WPCMTestCase {
 	public function test_staff_list_shows_only_selected_staff() {
 		update_post_meta( $this->roster_id, '_wpcm_roster_staff', maybe_serialize( array( $this->staff_ids[0] ) ) );
 
-		$output = do_shortcode( '[staff_list id="' . $this->roster_id . '"]' );
+		$output = do_shortcode( '[staff_list id="' . $this->roster_id . '" columns="name"]' );
 
 		$this->assertStringContainsString( 'Alphacoach', $output );
 		$this->assertStringNotContainsString( 'Bravocoach', $output );

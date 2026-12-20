@@ -99,7 +99,7 @@ class WPCM_Shortcode_Staff_List {
 				'posts_per_page'   => $limit,
 				'order'            => $order,
 				'orderby'          => $orderby,
-				'suppress_filters' => 0,
+				'suppress_filters' => false,
 				'post__in'         => $selected_staff,
 			);
 			if ( $job ) {

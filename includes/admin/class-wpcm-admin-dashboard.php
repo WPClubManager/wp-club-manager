@@ -256,7 +256,7 @@ class WPCM_Admin_Dashboard {
 							// 'meta_key' => 'wpcm_number',
 							'order'            => 'ASC',
 							'posts_per_page'   => -1,
-							'suppress_filters' => 0,
+							'suppress_filters' => false,
 							'post__in'         => $selected_players,
 						);
 
@@ -268,7 +268,7 @@ class WPCM_Admin_Dashboard {
 							'post_type'        => 'wpcm_staff',
 							'order'            => 'ASC',
 							'posts_per_page'   => -1,
-							'suppress_filters' => 0,
+							'suppress_filters' => false,
 							'post__in'         => $selected_staff,
 						);
 
