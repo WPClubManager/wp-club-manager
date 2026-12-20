@@ -138,12 +138,14 @@ class WPCM_Results_Widget extends WPCM_Widget {
 	 * @return WP_Query
 	 */
 	public function get_results( $args, $instance ) {
-		$limit  = absint( $instance['limit'] );
-		$comp   = isset( $instance['comp'] ) ? $instance['comp'] : null;
-		$season = isset( $instance['season'] ) ? $instance['season'] : null;
-		$team   = isset( $instance['team'] ) ? $instance['team'] : null;
+		$instance = $this->parse_instance( $instance );
+		$limit    = absint( $instance['limit'] );
+		// Term IDs; "All" is saved as -1, and the std value is the word 'All'.
+		$comp   = (int) $instance['comp'];
+		$season = (int) $instance['season'];
+		$team   = (int) $instance['team'];
 		$club   = get_option( 'wpcm_default_club' );
-		$venue  = isset( $instance['venue'] ) ? $instance['venue'] : 'all';
+		$venue  = $instance['venue'];
 		if ( 0 === $limit ) {
 			$limit = -1;
 		}
@@ -162,7 +164,8 @@ class WPCM_Results_Widget extends WPCM_Widget {
 			'order'          => 'DESC',
 			'orderby'        => 'post_date',
 			'post_type'      => 'wpcm_match',
-			'meta_query'     => array(
+			'meta_query'     => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
+				'relation' => 'AND',
 				array(
 					'key'   => 'wpcm_played',
 					'value' => true,
@@ -171,40 +174,11 @@ class WPCM_Results_Widget extends WPCM_Widget {
 			'posts_per_page' => $limit,
 		);
 
-		if ( isset( $venue ) && 'home' === $venue ) {
-			$query_args['meta_query'] = array(
-				array(
-					'key'   => 'wpcm_home_club',
-					'value' => $club,
-				),
-			);
-		} elseif ( isset( $venue ) && 'away' === $venue ) {
-			$query_args['meta_query'] = array(
-				array(
-					'key'   => 'wpcm_away_club',
-					'value' => $club,
-				),
-			);
-		} else {
-			$query_args['meta_query'] = array(
-				'relation' => 'OR',
-				array(
-					'key'   => 'wpcm_home_club',
-					'value' => $club,
-				),
-				array(
-					'key'   => 'wpcm_away_club',
-					'value' => $club,
-				),
-			);
+		// Played matches of the default club (all clubs when none is set).
+		$club_query = WPCM_Fixtures_Widget::club_meta_query( $club, $venue );
+		if ( $club_query ) {
+			$query_args['meta_query'][] = $club_query;
 		}
-
-		$query_args['meta_query'] = array(
-			array(
-				'key'   => 'wpcm_played',
-				'value' => true,
-			),
-		);
 
 		if ( isset( $comp ) ) {
 			$query_args['tax_query'][] = array(
@@ -249,6 +223,7 @@ class WPCM_Results_Widget extends WPCM_Widget {
 
 		ob_start();
 
+		$instance = $this->parse_instance( $instance );
 		$this->widget_start( $args, $instance );
 
 		$results = $this->get_results( $args, $instance );
@@ -301,7 +276,7 @@ class WPCM_Results_Widget extends WPCM_Widget {
 		wp_reset_postdata();
 
 		$linktext = $instance['linktext'];
-		$linkpage = $instance['linkpage'];
+		$linkpage = (int) $instance['linkpage'];
 		if ( $linkpage <= 0 ) {
 			$linkpage = null;
 		}
@@ -313,5 +288,21 @@ class WPCM_Results_Widget extends WPCM_Widget {
 		$this->widget_end( $args );
 
 		echo wp_kses_post( $this->cache_widget( $args, ob_get_clean() ) );
+	}
+
+	/**
+	 * Fill in missing settings with their defaults.
+	 *
+	 * @param array $instance Widget settings.
+	 *
+	 * @return array
+	 */
+	private function parse_instance( $instance ) {
+		$defaults = array();
+		foreach ( $this->settings as $key => $setting ) {
+			$defaults[ $key ] = $setting['std'];
+		}
+
+		return wp_parse_args( (array) $instance, $defaults );
 	}
 }
