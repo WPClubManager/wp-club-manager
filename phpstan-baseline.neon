@@ -1431,11 +1431,6 @@ parameters:
 			path: includes/widgets/class-wpcm-birthdays-widget.php
 
 		-
-			message: "#^Variable \\$posts might not be defined\\.$#"
-			count: 1
-			path: includes/widgets/class-wpcm-birthdays-widget.php
-
-		-
 			message: "#^Left side of && is always true\\.$#"
 			count: 1
 			path: includes/widgets/class-wpcm-fixtures-widget.php
