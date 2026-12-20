@@ -63,13 +63,16 @@ class WPCM_Sponsors_Widget extends WPCM_Widget {
 	 */
 	public function widget( $args, $instance ) {
 
+		if ( empty( $instance['id'] ) ) {
+			return;
+		}
+
 		$this->widget_start( $args, $instance );
 
 		$link_url        = get_post_meta( $instance['id'], 'wpcm_link_url', true );
-		$link_new_window = get_post_meta( $instance['id'], 'wpcm_link_nw', true );
-		$nw              = ( $link_new_window ) ? ' target="_blank"' : ''; ?>
+		$link_new_window = get_post_meta( $instance['id'], 'wpcm_link_nw', true ); ?>
 
-		<a href="<?php echo esc_url( $link_url ); ?>"<?php echo esc_html( $nw ); ?>>
+		<a href="<?php echo esc_url( $link_url ); ?>"<?php echo $link_new_window ? ' target="_blank"' : ''; ?>>
 			<?php echo get_the_post_thumbnail( $instance['id'] ); ?>
 		</a>
 

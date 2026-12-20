@@ -107,37 +107,55 @@ class WPCM_Birthdays_Widget extends WPCM_Widget {
 		);
 
 		$players = get_posts( $query_args );
-		$posts   = array();
+
+		// Work in the site's time zone, so "today" matches the club's calendar.
+		$now   = ( new DateTimeImmutable( '@' . $this->now() ) )->setTimezone( wp_timezone() );
+		$today = $now->format( 'Y-m-d' );
+		$end   = $now->modify( $date );
+		$end   = $end ? $end->format( 'Y-m-d' ) : $today;
+		$year  = (int) $now->format( 'Y' );
+
+		$posts = array();
 
 		foreach ( $players as $player ) :
 
 			$dob = get_post_meta( $player->ID, 'wpcm_dob', true );
-			if ( $dob ) {
-				list( $y, $m, $d )    = explode( '-', $dob );
-				$month_day            = gmdate( 'Y-' . $m . '-' . $d );
-				$posts[ $player->ID ] = $month_day;
+			if ( ! $dob || ! preg_match( '/^\d{4}-(\d{2})-(\d{2})/', $dob, $parts ) ) {
+				continue;
+			}
+
+			// Next birthday, this year or next. In other years a 29 February birthday falls on 1 March.
+			$next = gmdate( 'Y-m-d', gmmktime( 0, 0, 0, (int) $parts[1], (int) $parts[2], $year ) );
+			if ( $next < $today ) {
+				$next = gmdate( 'Y-m-d', gmmktime( 0, 0, 0, (int) $parts[1], (int) $parts[2], $year + 1 ) );
+			}
+
+			// Compare full dates so a range that crosses New Year still works.
+			if ( $next <= $end ) {
+				$posts[ $player->ID ] = $next;
 			}
 
 		endforeach;
 
-		uasort( $posts, 'compare_dates' );
+		asort( $posts );
 
 		$new_posts = array();
-
-		foreach ( $posts as $post => $value ) {
-
-			list( $y, $m, $d ) = explode( '-', $value );
-			$month_day         = gmdate( $m . '-' . $d );
-			$timespan          = gmdate( 'm-d', strtotime( $date ) );
-			if ( $month_day <= $timespan && $month_day >= gmdate( 'm-d' ) ) {
-
-				$new_posts[ $post ] = $month_day;
-			}
+		foreach ( $posts as $post => $next ) {
+			$new_posts[ $post ] = substr( $next, 5 );
 		}
 
 		if ( ! empty( $new_posts ) ) {
 			return $new_posts;
 		}
+	}
+
+	/**
+	 * Current Unix timestamp. Separate so tests can fix the date.
+	 *
+	 * @return int
+	 */
+	protected function now() {
+		return time();
 	}
 
 	/**
