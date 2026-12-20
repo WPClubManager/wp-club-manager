@@ -82,7 +82,8 @@ class WPCM_Shortcode_League_Table {
 			$seasons        = get_the_terms( $id, 'wpcm_season' );
 			$season         = is_array( $seasons ) ? $seasons[0]->term_id : null;
 			$manual_stats   = (array) maybe_unserialize( get_post_meta( $id, '_wpcm_table_stats', true ) );
-			$selected_clubs = (array) maybe_unserialize( get_post_meta( $id, '_wpcm_table_clubs', true ) );
+			$saved_clubs    = maybe_unserialize( get_post_meta( $id, '_wpcm_table_clubs', true ) );
+			$selected_clubs = (array) $saved_clubs;
 
 			$stats_labels = wpcm_get_preset_labels( 'standings', 'label' );
 
@@ -104,7 +105,7 @@ class WPCM_Shortcode_League_Table {
 			// A table saved with no clubs stores an empty array. WP_Query ignores an
 			// empty post__in and would list every club on the site, so list the
 			// competition and season's clubs instead, as the admin screen does.
-			if ( ! array_filter( $selected_clubs ) && is_array( $comps ) ) {
+			if ( array() === $saved_clubs && is_array( $comps ) ) {
 				unset( $args['post__in'] );
 				$args['tax_query'][] = array(
 					'taxonomy' => 'wpcm_comp',
