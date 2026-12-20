@@ -600,4 +600,80 @@ class MatchesFunctionsTest extends MatchesTestCase {
 		$this->assertFalse( wpcm_match_post_input( 'arr', FILTER_UNSAFE_RAW ), 'Arrays fail scalar filters.' );
 		$this->assertFalse( wpcm_match_post_input( 'text', FILTER_DEFAULT, FILTER_REQUIRE_ARRAY ), 'Scalars fail array filters.' );
 	}
+
+	/**
+	 * Run the player sort AJAX handler, turning wp_die() into an exception.
+	 *
+	 * @param string $order Comma separated IDs.
+	 *
+	 * @return string The wp_die() message.
+	 */
+	private function run_item_order( $order ) {
+		$this->set_meta_box_request( array( 'order' => $order ) );
+		$_POST['wpcm_nonce'] = $_POST['wpclubmanager_meta_nonce'];
+
+		$handler = function () {
+			return function ( $message ) {
+				throw new RuntimeException( (string) $message );
+			};
+		};
+		add_filter( 'wp_die_handler', $handler );
+		try {
+			wpcm_match_players_item_order();
+			$message = 'no wp_die';
+		} catch ( RuntimeException $e ) {
+			$message = $e->getMessage();
+		}
+		remove_filter( 'wp_die_handler', $handler );
+
+		return $message;
+	}
+
+	public function test_player_sort_sets_menu_order_of_players() {
+		$first  = self::factory()->post->create( array( 'post_type' => 'wpcm_player' ) );
+		$second = self::factory()->post->create( array( 'post_type' => 'wpcm_player' ) );
+
+		$this->assertSame( '1', $this->run_item_order( $second . ',' . $first ) );
+
+		$this->assertSame( 0, get_post( $second )->menu_order );
+		$this->assertSame( 1, get_post( $first )->menu_order );
+	}
+
+	public function test_player_sort_leaves_other_post_types_alone() {
+		$page   = self::factory()->post->create( array(
+			'post_type'  => 'page',
+			'menu_order' => 7,
+		) );
+		$player = self::factory()->post->create( array( 'post_type' => 'wpcm_player' ) );
+
+		$this->run_item_order( $page . ',' . $player );
+
+		$this->assertSame( 7, get_post( $page )->menu_order, 'A match editor could reorder any post.' );
+		$this->assertSame( 0, get_post( $player )->menu_order );
+	}
+
+	public function test_player_sort_requires_nonce() {
+		$player = self::factory()->post->create( array(
+			'post_type'  => 'wpcm_player',
+			'menu_order' => 3,
+		) );
+		$this->set_meta_box_request( array( 'order' => (string) $player ) );
+		$_POST['wpcm_nonce'] = 'bad';
+
+		$handler = function () {
+			return function ( $message ) {
+				throw new RuntimeException( (string) $message );
+			};
+		};
+		add_filter( 'wp_die_handler', $handler );
+		try {
+			wpcm_match_players_item_order();
+			$this->fail( 'wp_die() was not called.' );
+		} catch ( RuntimeException $e ) {
+			$this->assertSame( 'Permissions check failed', $e->getMessage() );
+		}
+		remove_filter( 'wp_die_handler', $handler );
+
+		$this->assertSame( 3, get_post( $player )->menu_order );
+	}
 }
