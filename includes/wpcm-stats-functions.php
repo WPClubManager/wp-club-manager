@@ -167,7 +167,7 @@ if ( ! function_exists( 'get_wpcm_player_total_stats' ) ) {
 		$manualstats = get_wpcm_player_manual_stats( $post_id, $team, $season );
 
 		foreach ( $output as $key => $val ) {
-			$output[ $key ] = $autostats[ $key ] + $manualstats[ $key ];
+			$output[ $key ] = wpcm_combined_stat( $autostats, is_array( $manualstats ) ? $manualstats : array(), $key );
 		}
 
 		return $output;
@@ -366,8 +366,8 @@ if ( ! function_exists( 'get_wpcm_player_auto_stats' ) ) {
 
 						foreach ( $stats as $key => $value ) {
 							if ( array_key_exists( $key, $stats_labels ) ) {
-								if ( isset( $stats[ $key ] ) ) {
-									$output[ $key ] += $stats[ $key ]; }
+								// Cleared inputs save '', a TypeError in PHP 8 arithmetic.
+								$output[ $key ] += wpcm_stat_number( $value );
 							}
 						}
 					}
@@ -622,7 +622,7 @@ if ( ! function_exists( 'get_wpcm_player_stats' ) ) {
 
 					foreach ( $team_val as $season_key => $season_val ) {
 
-						if ( array_key_exists( $season_key, $output[ $team_key ] ) ) {
+						if ( is_array( $season_val ) && array_key_exists( $season_key, $output[ $team_key ] ) ) {
 
 							$output[ $team_key ][ $season_key ]['manual'] = $season_val;
 
@@ -630,7 +630,7 @@ if ( ! function_exists( 'get_wpcm_player_stats' ) ) {
 
 								if ( array_key_exists( $index_key, $season_val ) ) {
 
-									$index_val += $season_val[ $index_key ];
+									$index_val += wpcm_stat_number( $season_val[ $index_key ] );
 								}
 							}
 						}
@@ -720,7 +720,7 @@ if ( ! function_exists( 'get_wpcm_club_stats' ) ) {
 
 					foreach ( $comp_val as $season_key => $season_val ) {
 
-						if ( array_key_exists( $season_key, $output[ $comp_key ] ) ) {
+						if ( is_array( $season_val ) && array_key_exists( $season_key, $output[ $comp_key ] ) ) {
 
 							$output[ $comp_key ][ $season_key ]['manual'] = $season_val;
 
@@ -728,7 +728,7 @@ if ( ! function_exists( 'get_wpcm_club_stats' ) ) {
 
 								if ( array_key_exists( $index_key, $season_val ) ) {
 
-									$index_val += $season_val[ $index_key ];
+									$index_val += wpcm_stat_number( $season_val[ $index_key ] );
 								}
 							}
 						}
@@ -837,7 +837,7 @@ if ( ! function_exists( 'get_wpcm_stats_value' ) ) {
 
 		if ( is_array( $stats ) ) {
 
-			if ( array_key_exists( $type, $stats ) ) {
+			if ( array_key_exists( $type, $stats ) && is_array( $stats[ $type ] ) ) {
 
 				if ( array_key_exists( $index, $stats[ $type ] ) ) {
 
