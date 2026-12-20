@@ -391,7 +391,7 @@ if ( ! class_exists( 'WPCM_Install' ) ) :
 				if ( preg_match( $regexp, $response['body'], $matches ) ) {
 					$changelog = (array) preg_split( '~[\r\n]+~', trim( $matches[2] ) );
 
-					esc_html_e( 'What\'s new:', 'wp-club-manager' ) . '<div style="font-weight: normal;">';
+					echo esc_html__( 'What\'s new:', 'wp-club-manager' ) . '<div style="font-weight: normal;">';
 
 					$ul = false;
 
@@ -402,7 +402,7 @@ if ( ! class_exists( 'WPCM_Install' ) ) :
 								$ul = true;
 							}
 
-							$line = preg_replace( '~^\s*\*\s*~', '', htmlspecialchars( $line ) );
+							$line = preg_replace( '~^\s*\*\s*~', '', $line );
 
 							echo '<li style="width: 50%; margin: 0; float: left; ' . ( 0 === $index % 2 ? 'clear: left;' : '' ) . '">' . esc_html( $line ) . '</li>';
 						} else {
@@ -418,7 +418,7 @@ if ( ! class_exists( 'WPCM_Install' ) ) :
 								$ul = false;
 							}
 
-							echo '<p style="margin: 9px 0;">' . esc_html( htmlspecialchars( $line ) ) . '</p>';
+							echo '<p style="margin: 9px 0;">' . esc_html( $line ) . '</p>';
 						}
 					}
 

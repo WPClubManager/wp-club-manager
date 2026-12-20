@@ -1,0 +1,372 @@
+<?php
+/**
+ * WPCM_Install, update routines, WPCM_Reset_Database and uninstall.php.
+ */
+
+require_once __DIR__ . '/AdminTestHelpers.php';
+
+class AdminInstallTest extends WPCMTestCase {
+
+	use AdminTestHelpersTrait;
+
+	/** @var mixed Saved roles option. */
+	private $saved_roles;
+
+	/** @var array Saved taxonomy objects. */
+	private $saved_taxonomies = array();
+
+	public function _setUp() {
+		parent::_setUp();
+		$this->admin_set_up();
+		$this->load_admin_functions();
+		global $wpdb;
+		$this->saved_roles = get_option( $wpdb->prefix . 'user_roles' );
+	}
+
+	public function _tearDown() {
+		global $wpdb;
+		update_option( $wpdb->prefix . 'user_roles', $this->saved_roles );
+		foreach ( $this->saved_taxonomies as $name => $object ) {
+			$GLOBALS['wp_taxonomies'][ $name ] = $object;
+		}
+		$this->admin_tear_down();
+		parent::_tearDown();
+		// Reload roles from the rolled back database so later tests see the real roles.
+		wp_cache_delete( 'alloptions', 'options' );
+		wp_cache_delete( $wpdb->prefix . 'user_roles', 'options' );
+		wp_roles()->for_site();
+	}
+
+	private function installer() {
+		return new WPCM_Install();
+	}
+
+	// ---------------------------------------------------------------------
+	// Options and roles
+	// ---------------------------------------------------------------------
+
+	public function test_create_options_sets_defaults_on_first_install() {
+		foreach ( array( 'wpclubmanager_installed', 'wpcm_mode', 'wpcm_sport', 'wpcm_default_country', 'wpcm_match_goals_delimiter' ) as $option ) {
+			delete_option( $option );
+		}
+
+		$this->installer()->create_options();
+
+		$this->assertSame( 'club', get_option( 'wpcm_mode' ) );
+		$this->assertSame( 'soccer', get_option( 'wpcm_sport' ) );
+		// The settings default ('us') is added first, so the later add_option( 'EN' ) never applies.
+		$this->assertSame( 'us', get_option( 'wpcm_default_country' ) );
+		$this->assertEquals( 1, get_option( 'wpclubmanager_installed' ) );
+		$this->assertNotFalse( get_option( 'wpcm_match_goals_delimiter' ), 'Settings page defaults are added.' );
+	}
+
+	public function test_create_options_keeps_existing_values() {
+		update_option( 'wpcm_mode', 'league' );
+		update_option( 'wpcm_match_goals_delimiter', '~' );
+
+		$this->installer()->create_options();
+
+		$this->assertSame( 'league', get_option( 'wpcm_mode' ) );
+		$this->assertSame( '~', get_option( 'wpcm_match_goals_delimiter' ) );
+	}
+
+	public function test_create_roles_adds_player_staff_and_caps() {
+		$installer = $this->installer();
+		$installer->remove_roles();
+		$this->assertNull( get_role( 'staff' ) );
+
+		$installer->create_roles();
+
+		// WP_Roles::add_cap() does not refresh role objects, so read the roles array.
+		$roles = wp_roles()->roles;
+		$this->assertSame( array( 'read' => true ), $roles['player']['capabilities'] );
+		$this->assertArrayHasKey( 'manage_wpclubmanager', $roles['staff']['capabilities'] );
+		$this->assertArrayHasKey( 'edit_wpcm_matchs', $roles['administrator']['capabilities'] );
+		$this->assertArrayHasKey( 'assign_wpcm_club_terms', $roles['administrator']['capabilities'] );
+	}
+
+	public function test_remove_roles_strips_caps_from_administrator() {
+		$this->installer()->remove_roles();
+
+		$this->assertNull( get_role( 'player' ) );
+		$this->assertArrayNotHasKey( 'manage_wpclubmanager', wp_roles()->roles['administrator']['capabilities'] );
+	}
+
+	public function test_core_capabilities_cover_every_post_type() {
+		$caps = $this->installer()->get_core_capabilities();
+
+		$this->assertSame( array( 'manage_wpclubmanager' ), $caps['core'] );
+		foreach ( array( 'wpcm_club', 'wpcm_player', 'wpcm_staff', 'wpcm_match', 'wpcm_table', 'wpcm_sponsor', 'wpcm_roster' ) as $type ) {
+			$this->assertContains( 'edit_' . $type . 's', $caps[ $type ] );
+		}
+	}
+
+	/**
+	 * Characterisation (see findings): the Staff role carries edit_users, list_users and
+	 * unfiltered_html. wpcm_modify_map_meta_cap() stops Staff editing administrators, but
+	 * Staff can still edit every other account, including editors.
+	 */
+	public function test_staff_role_user_editing_scope() {
+		$admin_id  = self::factory()->user->create( array( 'role' => 'administrator' ) );
+		$editor_id = self::factory()->user->create( array( 'role' => 'editor' ) );
+		$staff_id  = self::factory()->user->create( array( 'role' => 'staff' ) );
+		wp_set_current_user( $staff_id );
+
+		$this->assertFalse( current_user_can( 'edit_user', $admin_id ) );
+		$this->assertTrue( current_user_can( 'edit_user', $editor_id ), 'Proposed: drop edit_users/list_users/level_9 from the Staff role.' );
+	}
+
+	// ---------------------------------------------------------------------
+	// install() and updates()
+	// ---------------------------------------------------------------------
+
+	public function test_install_records_previous_version_and_bumps_version() {
+		update_option( 'wpclubmanager_version', '2.3.0' );
+		delete_option( 'wpcm_version_upgraded_from' );
+
+		$fired = did_action( 'wpclubmanager_installed' );
+		$this->installer()->install();
+
+		$this->assertSame( '2.3.0', get_option( 'wpcm_version_upgraded_from' ) );
+		$this->assertSame( WPCM()->version, get_option( 'wpclubmanager_version' ) );
+		$this->assertSame( $fired + 1, did_action( 'wpclubmanager_installed' ) );
+		$this->assertNotNull( get_role( 'staff' ), 'Roles are recreated.' );
+	}
+
+	public function test_install_on_fresh_site_queues_wizard() {
+		delete_option( 'wpclubmanager_version' );
+		delete_transient( '_wpcm_activation_redirect' );
+		update_option( 'wpclubmanager_admin_notices', array() );
+
+		$this->installer()->install();
+
+		$this->assertEquals( 1, get_transient( '_wpcm_activation_redirect' ) );
+		$this->assertContains( 'install', get_option( 'wpclubmanager_admin_notices' ) );
+	}
+
+	public function test_updates_without_version_does_nothing() {
+		delete_option( 'wpcm_match_time' );
+		$this->installer()->updates( null );
+		$this->assertFalse( get_option( 'wpcm_match_time' ) );
+	}
+
+	public function test_updates_from_1_9_runs_2_0_routine() {
+		delete_option( 'wpcm_match_time' );
+		$this->installer()->updates( '1.9.0' );
+		$this->assertSame( '15:00', get_option( 'wpcm_match_time' ) );
+	}
+
+	public function test_check_version_runs_install_when_behind() {
+		update_option( 'wpclubmanager_version', '0.1.0' );
+		$fired = did_action( 'wpclubmanager_updated' );
+
+		$this->installer()->check_version();
+
+		$this->assertSame( $fired + 1, did_action( 'wpclubmanager_updated' ) );
+		$this->assertSame( WPCM()->version, get_option( 'wpclubmanager_version' ) );
+	}
+
+	public function test_force_update_redirects_to_settings() {
+		$this->catch_redirects();
+		$this->set_get( array( 'force_update_wpclubmanager' => '1' ) );
+
+		list( , $caught ) = $this->run_capturing( array( $this->installer(), 'install_actions' ) );
+
+		$this->assertInstanceOf( AdminRedirectException::class, $caught );
+		$this->assertStringContainsString( 'page=wpcm-settings', $caught->location );
+	}
+
+	// ---------------------------------------------------------------------
+	// Update routines on old data
+	// ---------------------------------------------------------------------
+
+	public function test_update_2_0_0_builds_referee_list_without_blanks() {
+		update_option( 'wpcm_referee_list', '' );
+		$with_ref    = self::factory()->post->create( array( 'post_type' => 'wpcm_match' ) );
+		$without_ref = self::factory()->post->create( array( 'post_type' => 'wpcm_match' ) );
+		update_post_meta( $with_ref, 'wpcm_referee', 'Mike Dean' );
+		unset( $without_ref );
+
+		// A non-array stored list used to fatal in in_array(), and matches without a referee added ''.
+		include WPCM()->plugin_path() . '/includes/updates/wpclubmanager-update-2-0-0.php';
+
+		$this->assertSame( array( 'Mike Dean' ), array_values( array_filter( (array) get_option( 'wpcm_referee_list' ) ) ) );
+		$this->assertNotContains( '', (array) get_option( 'wpcm_referee_list' ) );
+	}
+
+	public function test_update_2_0_0_splits_player_names() {
+		$single = self::factory()->post->create(
+			array(
+				'post_type'  => 'wpcm_player',
+				'post_title' => 'Pele',
+			)
+		);
+		$double = self::factory()->post->create(
+			array(
+				'post_type'  => 'wpcm_staff',
+				'post_title' => 'Jose Mourinho',
+			)
+		);
+		$triple = self::factory()->post->create(
+			array(
+				'post_type'  => 'wpcm_player',
+				'post_title' => 'Lionel Andres Messi',
+			)
+		);
+
+		include WPCM()->plugin_path() . '/includes/updates/wpclubmanager-update-2-0-0.php';
+
+		$this->assertSame( '', get_post_meta( $single, '_wpcm_firstname', true ) );
+		$this->assertSame( 'Pele', get_post_meta( $single, '_wpcm_lastname', true ) );
+		$this->assertSame( 'Jose', get_post_meta( $double, '_wpcm_firstname', true ) );
+		$this->assertSame( 'Mourinho', get_post_meta( $double, '_wpcm_lastname', true ) );
+		// Characterisation (proposed): middle names are dropped.
+		$this->assertSame( 'Lionel', get_post_meta( $triple, '_wpcm_firstname', true ) );
+		$this->assertSame( 'Messi', get_post_meta( $triple, '_wpcm_lastname', true ) );
+	}
+
+	public function test_update_1_5_5_uses_24_hour_install_date() {
+		$club = self::factory()->post->create(
+			array(
+				'post_type' => 'wpcm_club',
+				'post_date' => '2020-05-01 15:30:00',
+			)
+		);
+		update_option( 'wpcm_default_club', $club );
+		delete_option( 'wpcm_install_date' );
+
+		include WPCM()->plugin_path() . '/includes/updates/wpclubmanager-update-1-5-5.php';
+
+		// "h" stored 03:30:00 for an afternoon date.
+		$this->assertSame( '2020-05-01 15:30:00', get_option( 'wpcm_install_date' ) );
+		$this->assertSame( 'no', get_option( 'wpcm_rating' ) );
+	}
+
+	public function test_update_1_5_0_copies_visible_stats_to_players() {
+		$player = self::factory()->post->create( array( 'post_type' => 'wpcm_player' ) );
+		update_option( 'wpcm_show_stats_goals', 'yes' );
+
+		include WPCM()->plugin_path() . '/includes/updates/wpclubmanager-update-1-5-0.php';
+
+		$stats = get_post_meta( $player, '_wpcm_custom_player_stats', true );
+		$this->assertIsArray( $stats );
+		$this->assertSame( '', $stats['goals'] );
+		$this->assertSame( 'yes', get_option( 'wpcm_match_show_stats_goals' ) );
+	}
+
+	public function test_update_1_1_0_removes_old_profile_options() {
+		update_option( 'wpcm_player_profile_show_goals', 'yes' );
+		include WPCM()->plugin_path() . '/includes/updates/wpclubmanager-update-1-1-0.php';
+		$this->assertFalse( get_option( 'wpcm_player_profile_show_goals' ) );
+	}
+
+	// ---------------------------------------------------------------------
+	// Plugin update message
+	// ---------------------------------------------------------------------
+
+	public function test_update_message_prints_changelog_once_escaped() {
+		$readme = "== Changelog ==\n\n= 99.0.0 - 2030-01-01 =\n* Fix: A & B\n\n= " . WPCM_VERSION . " - 2020-01-01 =\n* Old\n";
+		$this->stub_http( $this->http_json( $readme ) );
+
+		ob_start();
+		$this->installer()->in_plugin_update_message();
+		$html = ob_get_clean();
+
+		// The heading and opening div used to be dropped, leaving a stray </div>.
+		$this->assertStringContainsString( "What's new:", html_entity_decode( $html, ENT_QUOTES ) );
+		$this->assertSame( substr_count( $html, '<div' ), substr_count( $html, '</div>' ) );
+		$this->assertStringContainsString( 'Fix: A &amp; B', $html );
+		$this->assertStringNotContainsString( '&amp;amp;', $html );
+	}
+
+	public function test_update_message_silent_on_http_error() {
+		$this->stub_http( new WP_Error( 'down', 'down' ) );
+		ob_start();
+		$this->installer()->in_plugin_update_message();
+		$this->assertSame( '', ob_get_clean() );
+	}
+
+	// ---------------------------------------------------------------------
+	// Reset database and uninstall
+	// ---------------------------------------------------------------------
+
+	private function seed_plugin_data() {
+		$club  = self::factory()->post->create( array( 'post_type' => 'wpcm_club' ) );
+		$match = self::factory()->post->create( array( 'post_type' => 'wpcm_match' ) );
+		$page  = self::factory()->post->create( array( 'post_type' => 'page' ) );
+		update_post_meta( $club, 'wpcm_admin_test_meta', 'x' );
+		$season = self::factory()->term->create(
+			array(
+				'taxonomy' => 'wpcm_season',
+				'name'     => 'Admin Test Season',
+			)
+		);
+		$venue  = self::factory()->term->create(
+			array(
+				'taxonomy' => 'wpcm_venue',
+				'name'     => 'Admin Test Venue',
+			)
+		);
+		update_option( 'taxonomy_term_' . $venue, array( 'wpcm_address' => 'Somewhere' ) );
+		wp_set_object_terms( $match, array( $season ), 'wpcm_season' );
+		update_option( 'wpcm_admin_test_option', 'x' );
+		update_option( 'wpcmadmintest', 'not ours' );
+		get_option( 'wpcm_admin_test_option' ); // Prime the cache.
+
+		return compact( 'club', 'match', 'page', 'season', 'venue' );
+	}
+
+	public function test_reset_removes_plugin_data_only() {
+		global $wpdb;
+		$ids = $this->seed_plugin_data();
+
+		( new WPCM_Reset_Database() )->reset();
+
+		$this->assertNull( get_post( $ids['club'] ) );
+		$this->assertNull( get_post( $ids['match'] ) );
+		$this->assertNotNull( get_post( $ids['page'] ), 'Pages are not plugin data.' );
+		$this->assertSame( '', get_post_meta( $ids['club'], 'wpcm_admin_test_meta', true ) );
+		$this->assertFalse( get_option( 'wpcm_admin_test_option' ), 'Options are gone, including from the cache.' );
+		$this->assertSame( 'not ours', get_option( 'wpcmadmintest' ), '"_" in the LIKE pattern used to match any character.' );
+		$this->assertNull( get_term( $ids['season'], 'wpcm_season' ) );
+		$this->assertFalse( get_option( 'taxonomy_term_' . $ids['venue'] ), 'Legacy venue meta options are removed.' );
+
+		$orphans = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->term_relationships} WHERE object_id = %d", $ids['match'] ) );
+		$this->assertSame( 0, $orphans, 'Term relationships of deleted posts are removed.' );
+	}
+
+	public function test_reset_deletes_terms_when_taxonomy_not_registered() {
+		$venue = self::factory()->term->create(
+			array(
+				'taxonomy' => 'wpcm_venue',
+				'name'     => 'Unregistered Venue',
+			)
+		);
+		// During uninstall the plugin is not loaded, so its taxonomies are not registered.
+		$this->saved_taxonomies['wpcm_venue'] = $GLOBALS['wp_taxonomies']['wpcm_venue'];
+		unregister_taxonomy( 'wpcm_venue' );
+
+		( new WPCM_Reset_Database() )->reset();
+
+		$this->assertFalse( taxonomy_exists( 'wpcm_venue' ), 'The temporary registration is undone.' );
+		$GLOBALS['wp_taxonomies']['wpcm_venue'] = $this->saved_taxonomies['wpcm_venue'];
+		$this->assertNull( get_term( $venue, 'wpcm_venue' ) );
+	}
+
+	/**
+	 * Characterisation: uninstall.php always removes all data. Proposed: make this opt-in.
+	 */
+	public function test_uninstall_removes_roles_and_data() {
+		$ids = $this->seed_plugin_data();
+		if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
+			define( 'WP_UNINSTALL_PLUGIN', 'wp-club-manager/wpclubmanager.php' );
+		}
+
+		include WPCM()->plugin_path() . '/uninstall.php';
+
+		$this->assertNull( get_role( 'staff' ) );
+		$this->assertNull( get_role( 'player' ) );
+		$this->assertNull( get_post( $ids['club'] ) );
+		$this->assertFalse( get_option( 'wpclubmanager_installed' ) );
+	}
+}
