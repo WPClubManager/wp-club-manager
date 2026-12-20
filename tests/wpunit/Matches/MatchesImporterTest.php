@@ -135,7 +135,12 @@ class MatchesImporterTest extends MatchesTestCase {
 
 		$this->assertCount( 2, $this->imported_matches() );
 		$this->assertStringContainsString( 'imported <strong>2</strong>', $output );
-		$this->assertCount( 2, get_posts( array( 'post_type' => 'wpcm_club' ) ), 'Clubs are not duplicated.' );
+		$clubs = wp_list_pluck( get_posts( array(
+			'post_type'   => 'wpcm_club',
+			'numberposts' => -1,
+		) ), 'post_title' );
+		$this->assertCount( 1, array_keys( $clubs, 'Arsenal', true ), 'Clubs are not duplicated.' );
+		$this->assertCount( 1, array_keys( $clubs, 'Chelsea', true ), 'Clubs are not duplicated.' );
 	}
 
 	public function test_import_skips_blank_rows() {
