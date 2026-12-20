@@ -45,7 +45,7 @@ class WPCM_Meta_Box_Table_Details {
 		}
 
 		$default_club = get_default_club();
-		if ( null !== $default_club && has_teams() ) {
+		if ( $default_club && has_teams() ) {
 			$teams = get_the_terms( $post->ID, 'wpcm_team' );
 			if ( is_array( $teams ) ) {
 				$team = $teams[0]->term_id;
@@ -85,7 +85,7 @@ class WPCM_Meta_Box_Table_Details {
 			?>
 		</p>
 		<?php
-		if ( null !== $default_club && has_teams() ) {
+		if ( $default_club && has_teams() ) {
 			?>
 			<p>
 				<label><?php esc_html_e( 'Team', 'wp-club-manager' ); ?></label>
@@ -121,19 +121,16 @@ class WPCM_Meta_Box_Table_Details {
 			return;
 		}
 
-		$table_id = filter_input( INPUT_POST, 'wpcm_table_comp', FILTER_VALIDATE_INT );
-		if ( $table_id ) {
-			wp_set_post_terms( $post_id, $table_id, 'wpcm_comp' );
-		}
-
-		$season_id = filter_input( INPUT_POST, 'wpcm_table_season', FILTER_VALIDATE_INT );
-		if ( $season_id ) {
-			wp_set_post_terms( $post_id, $season_id, 'wpcm_season' );
-		}
-
-		$team_id = filter_input( INPUT_POST, 'wpcm_table_team', FILTER_VALIDATE_INT );
-		if ( $team_id ) {
-			wp_set_post_terms( $post_id, $team_id, 'wpcm_team' );
+		$taxonomies = array(
+			'wpcm_table_comp'   => 'wpcm_comp',
+			'wpcm_table_season' => 'wpcm_season',
+			'wpcm_table_team'   => 'wpcm_team',
+		);
+		foreach ( $taxonomies as $field => $taxonomy ) {
+			$term_id = isset( $_POST[ $field ] ) ? filter_var( wp_unslash( $_POST[ $field ] ), FILTER_VALIDATE_INT ) : false; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- validated as an integer.
+			if ( $term_id ) {
+				wp_set_post_terms( $post_id, $term_id, $taxonomy );
+			}
 		}
 
 		do_action( 'delete_plugin_transients' );

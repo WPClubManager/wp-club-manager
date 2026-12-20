@@ -33,14 +33,17 @@ class WPCM_Meta_Box_Table_Stats {
 		if ( is_club_mode() ) {
 			$team_label = wpcm_get_team_name( $default_club, $post->ID );
 		}
-		$comps          = get_the_terms( $post->ID, 'wpcm_comp' );
-		$comp           = $comps[0]->term_id;
-		$seasons        = get_the_terms( $post->ID, 'wpcm_season' );
-		$season         = $seasons[0]->term_id;
-		$stats          = get_option( 'wpcm_standings_columns_display' );
-		$stats          = explode( ',', $stats );
-		$order          = get_option( 'wpcm_standings_order' );
-		$stats_labels   = wpcm_get_preset_labels( 'standings', 'label' );
+		// Options are strings: compare the default club as an integer.
+		$default_club = $default_club ? (int) $default_club : $default_club;
+		// A new table has no competition or season yet.
+		$comps        = get_the_terms( $post->ID, 'wpcm_comp' );
+		$comp         = is_array( $comps ) ? $comps[0]->term_id : null;
+		$seasons      = get_the_terms( $post->ID, 'wpcm_season' );
+		$season       = is_array( $seasons ) ? $seasons[0]->term_id : null;
+		$order        = get_option( 'wpcm_standings_order' );
+		$stats_labels = wpcm_get_preset_labels( 'standings', 'label' );
+		// Skip columns the current sport does not have (the setting survives a sport switch).
+		$stats          = array_values( array_intersect( array_map( 'trim', explode( ',', (string) get_option( 'wpcm_standings_columns_display' ) ) ), array_keys( $stats_labels ) ) );
 		$stats_rows     = count( $stats_labels );
 		$manual_stats   = (array) maybe_unserialize( get_post_meta( $post->ID, '_wpcm_table_stats', true ) );
 		$selected_clubs = (array) maybe_unserialize( get_post_meta( $post->ID, '_wpcm_table_clubs', true ) );
@@ -107,13 +110,11 @@ class WPCM_Meta_Box_Table_Stats {
 				$club->wpcm_stats        = $club_stats;
 
 			} else {
-				$auto_stats = get_wpcm_club_auto_stats( $club->ID, $comp, $season );
-				if ( array_key_exists( $club->ID, $manual_stats ) ) {
-					$club->wpcm_manual_stats = $manual_stats[ $club->ID ];
-					$club->wpcm_auto_stats   = $auto_stats;
-					$total_stats             = get_wpcm_table_total_stats( $club->ID, $comp, $season, $manual_stats[ $club->ID ] );
-					$club->wpcm_stats        = $total_stats;
-				}
+				// Clubs added from the club screen have no manual row yet.
+				$club_manual             = array_key_exists( $club->ID, $manual_stats ) && is_array( $manual_stats[ $club->ID ] ) ? $manual_stats[ $club->ID ] : array();
+				$club->wpcm_manual_stats = $club_manual;
+				$club->wpcm_auto_stats   = get_wpcm_club_auto_stats( $club->ID, $comp, $season );
+				$club->wpcm_stats        = get_wpcm_table_total_stats( $club->ID, $comp, $season, $club_manual );
 			}
 		}
 
@@ -260,24 +261,14 @@ class WPCM_Meta_Box_Table_Stats {
 			return;
 		}
 
-		$clubs_data = filter_input( INPUT_POST, 'wpcm_table_clubs', FILTER_DEFAULT, FILTER_REQUIRE_ARRAY );
-		if ( $clubs_data ) {
-			$clubs = $clubs_data;
-		} else {
-			$clubs = array();
-		}
+		$clubs = isset( $_POST['wpcm_table_clubs'] ) && is_array( $_POST['wpcm_table_clubs'] ) ? wp_unslash( $_POST['wpcm_table_clubs'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- cast to int below.
 		if ( is_array( $clubs ) ) {
 			array_walk_recursive( $clubs, 'wpcm_array_values_to_int' );
 		}
 
 		update_post_meta( $post_id, '_wpcm_table_clubs', maybe_serialize( $clubs ) );
 
-		$stats_data = filter_input( INPUT_POST, 'wpcm_table_stats', FILTER_DEFAULT, FILTER_REQUIRE_ARRAY );
-		if ( $stats_data ) {
-			$stats = $stats_data;
-		} else {
-			$stats = array();
-		}
+		$stats = isset( $_POST['wpcm_table_stats'] ) && is_array( $_POST['wpcm_table_stats'] ) ? wp_unslash( $_POST['wpcm_table_stats'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- cast to int below.
 		if ( is_array( $stats ) ) {
 			array_walk_recursive( $stats, 'wpcm_array_values_to_int' );
 		}

@@ -50,7 +50,9 @@ class WPCM_Shortcode_Standings {
 
 		if ( false === $output ) {
 
-			if ( 0 === $limit ) {
+			// Attributes are strings: limit="0" and limit="-1" both mean "all clubs".
+			$limit = (int) $limit;
+			if ( $limit <= 0 ) {
 				$limit = -1;
 			}
 			if ( $comp <= 0 ) {
@@ -60,9 +62,14 @@ class WPCM_Shortcode_Standings {
 				$season = null;
 			}
 
-			$center       = get_default_club();
+			// The option is a string; compare it as an integer to find the club.
+			$center       = get_default_club() ? (int) get_default_club() : null;
 			$stats_labels = wpcm_get_preset_labels( 'standings', 'label' );
-			$stats        = explode( ',', $stats );
+
+			// Trim hand typed lists and drop columns the sport does not have (e.g. 'd' in hockey).
+			$stats = array_values( array_filter( array_map( 'trim', explode( ',', (string) $stats ) ), function ( $stat ) use ( $stats_labels ) {
+				return array_key_exists( $stat, $stats_labels );
+			} ) );
 
 			$args = array(
 				'post_type'      => 'wpcm_club',
