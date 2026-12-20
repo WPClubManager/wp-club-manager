@@ -87,7 +87,8 @@ abstract class MatchesTestCase extends WPCMTestCase {
 			'post_status' => 'publish',
 			'meta'        => array(),
 			'terms'       => array(),
-			'post_title'  => 'Match',
+			// Unique, so one permalink is never a prefix of another.
+			'post_title'  => 'Match ' . wp_generate_password( 8, false ),
 		), $args );
 
 		$id = self::factory()->post->create( array(
