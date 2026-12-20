@@ -38,17 +38,30 @@ class WPCM_Shortcode_Map_Venue {
 			$height = '320';
 		}
 
-		$term_meta = get_option( "taxonomy_term_$id" );
-		$address   = $term_meta['wpcm_address'];
+		$id        = (int) $id;
+		$term_meta = $id > 0 ? get_option( 'taxonomy_term_' . $id ) : array();
+		if ( ! is_array( $term_meta ) ) {
+			$term_meta = array();
+		}
+		$address = ( isset( $term_meta['wpcm_address'] ) ? (string) $term_meta['wpcm_address'] : '' );
 
 		$latitude  = ( isset( $term_meta['wpcm_latitude'] ) ? $term_meta['wpcm_latitude'] : null );
 		$longitude = ( isset( $term_meta['wpcm_longitude'] ) ? $term_meta['wpcm_longitude'] : null );
 
-		if ( ! $latitude && ! $longitude ) {
+		if ( ! $latitude && ! $longitude && '' !== $address ) {
 			$coordinates = new WPCM_Geocoder( $address );
 			$latitude    = $coordinates->lat;
 			$longitude   = $coordinates->lng;
 		}
+
+		// Nothing to show without a location (unknown venue or failed lookup).
+		if ( ! $latitude && ! $longitude ) {
+			return;
+		}
+
+		// The template prints these inside a script block: force numbers.
+		$latitude  = (float) $latitude;
+		$longitude = (float) $longitude;
 
 		$service = get_option( 'wpcm_map_select', 'google' );
 		$zoom    = get_option( 'wpcm_map_zoom', 15 );

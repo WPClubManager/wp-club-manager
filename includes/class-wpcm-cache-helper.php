@@ -35,8 +35,11 @@ class WPCM_Cache_Helper {
 	 */
 	public static function create_plugin_transient_name( $atts, $type = 'players' ) {
 
-		$names          = implode( '-', $atts );
-		$transient_name = 'wpcm_' . $type . '_' . md5( $names );
+		// Hash keys as well as values so [x limit="5"] and [x comp="5"] get
+		// separate entries. Before WordPress 6.5 a shortcode without
+		// attributes passes '' rather than an array.
+		$names          = wp_json_encode( (array) $atts );
+		$transient_name = 'wpcm_' . $type . '_' . md5( (string) $names );
 
 		return $transient_name;
 	}
@@ -46,7 +49,15 @@ class WPCM_Cache_Helper {
 	 */
 	public static function update_plugin_transient_keys( $key ) {
 
-		$transient_keys   = get_option( 'wpcm_transient_keys' );
+		$transient_keys = get_option( 'wpcm_transient_keys' );
+		if ( ! is_array( $transient_keys ) ) {
+			$transient_keys = array();
+		}
+
+		if ( in_array( $key, $transient_keys, true ) ) {
+			return;
+		}
+
 		$transient_keys[] = $key;
 
 		update_option( 'wpcm_transient_keys', $transient_keys );
@@ -60,7 +71,7 @@ class WPCM_Cache_Helper {
 		$transient_keys = get_option( 'wpcm_transient_keys' );
 
 		if ( ! empty( $transient_keys ) ) {
-			foreach ( $transient_keys as $t ) {
+			foreach ( (array) $transient_keys as $t ) {
 				delete_transient( $t );
 			}
 			update_option( 'wpcm_transient_keys', array() );
@@ -70,15 +81,15 @@ class WPCM_Cache_Helper {
 	/**
 	 * Clear transients ajax
 	 */
-	public function wpcm_clear_transients() {
-		$nonce = filter_input( INPUT_POST, 'wpcm_nonce', FILTER_UNSAFE_RAW );
-		if ( ! isset( $nonce ) || ! wp_verify_nonce( sanitize_text_field( $nonce ), 'wpcm-nonce' ) ) {
-			die( 'Permissions check failed' );
+	public static function wpcm_clear_transients() {
+		$nonce = isset( $_POST['wpcm_nonce'] ) ? sanitize_text_field( wp_unslash( $_POST['wpcm_nonce'] ) ) : '';
+		if ( ! $nonce || ! wp_verify_nonce( $nonce, 'wpcm-nonce' ) || ! current_user_can( 'manage_wpclubmanager' ) ) { // phpcs:ignore WordPress.WP.Capabilities.Unknown
+			wp_die( 'Permissions check failed' );
 		}
 
 		do_action( 'delete_plugin_transients' );
 
-		exit();
+		wp_die();
 	}
 }
 

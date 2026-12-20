@@ -272,16 +272,22 @@ class WPCM_Shortcodes {
 			'infowindow' => false,
 		), $atts );
 
-		if ( $atts['address'] ) {
-			$coordinates = wpcm_decode_address( $atts['address'] );
-			if ( is_array( $coordinates ) ) {
-				$latitude  = $coordinates['lat'];
-				$longitude = $coordinates['lng'];
+		$api_key   = get_option( 'wpcm_google_map_api' );
+		$latitude  = null;
+		$longitude = null;
+
+		if ( false !== $atts['lat'] && false !== $atts['lng'] && '' !== $atts['lat'] && '' !== $atts['lng'] ) {
+			$latitude  = (float) $atts['lat'];
+			$longitude = (float) $atts['lng'];
+		} elseif ( $atts['address'] && ! empty( $api_key ) ) {
+			// Only the keyed embed needs coordinates; the basic embed searches by address.
+			$coordinates = new WPCM_Geocoder( $atts['address'] );
+			if ( $coordinates->lat || $coordinates->lng ) {
+				$latitude  = $coordinates->lat;
+				$longitude = $coordinates->lng;
 			}
 		}
-		$address = $atts['address'];
-
-		$api_key = get_option( 'wpcm_google_map_api' );
+		$address = $atts['address'] ? rawurlencode( $atts['address'] ) : '';
 		$zoom    = get_option( 'wpcm_map_zoom', 15 );
 		$maptype = get_option( 'wpcm_map_type', 'roadmap' );
 		$maptype = strtolower( $maptype );
@@ -321,7 +327,7 @@ class WPCM_Shortcodes {
 		}
 
 		ob_start();
-		if ( null !== $latitude && null !== $longitude ) :
+		if ( ( null !== $latitude && null !== $longitude ) || ( empty( $api_key ) && $atts['address'] ) ) :
 			?>
 			<iframe
 			class="wpcm-google-map <?php echo esc_attr( $class ); ?>"
