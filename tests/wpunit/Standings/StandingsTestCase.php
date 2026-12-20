@@ -60,6 +60,8 @@ abstract class StandingsTestCase extends WPCMTestCase {
 	 */
 	protected function make_term( $name, $taxonomy ) {
 		$term = wp_insert_term( $name . ' ' . wp_generate_password( 6, false ), $taxonomy );
+		// The admin sets tax_position on new terms; term dropdowns order (and filter) by it.
+		update_term_meta( $term['term_id'], 'tax_position', 1 );
 		return (int) $term['term_id'];
 	}
 
