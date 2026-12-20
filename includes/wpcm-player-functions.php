@@ -45,7 +45,7 @@ function get_player_title( $post, $format = 'full' ) {
 	} elseif ( 'last' === $format ) {
 		$name = ( $lastname ? '<span class="last-name">' . $lastname . '</span>' : '<span class="last-name">' . $last . '</span>' );
 	} elseif ( 'initial' === $format ) {
-		$name = ( $firstname ? '<span class="first-name">' . substr( $firstname, 0, 1 ) . '.</span> ' : '<span class="first-name">' . substr( $first, 0, 1 ) . '.</span>' ) . ( $lastname ? '<span class="last-name">' . $lastname . '</span>' : '<span class="last-name">' . $last . '</span>' );
+		$name = '<span class="first-name">' . mb_substr( $firstname ? $firstname : $first, 0, 1 ) . '.</span> ' . ( $lastname ? '<span class="last-name">' . $lastname . '</span>' : '<span class="last-name">' . $last . '</span>' );
 	} else {
 		$name = ( $firstname ? '<span class="first-name">' . $firstname . '</span>' : '<span class="first-name">' . $first . '</span>' ) . ' ' . ( $lastname ? '<span class="last-name">' . $lastname . '</span>' : '<span class="last-name">' . $last . '</span>' );
 	}
@@ -214,11 +214,7 @@ function wpcm_get_player_all_labels() {
 			$output[ $label ] = $value;
 		}
 	}
-	if ( ! empty( $output ) ) {
-		$stats_labels = array_merge( wpcm_player_labels(), $appearance_labels, $output );
-	} else {
-		$stats_labels = $appearance_labels;
-	}
+	$stats_labels = array_merge( wpcm_player_labels(), $appearance_labels, $output );
 
 	return $stats_labels;
 }
@@ -465,7 +461,7 @@ function wpcm_get_player_appearances( $player_detail ) {
 function wpcm_get_player_stat( $player_detail, $stat ) {
 
 	if ( 'rating' === $stat ) {
-		$stat = wpcm_get_player_average_rating( $player_detail['rating'], $player_detail['appearances'] );
+		$stat = wpcm_get_player_average_rating( $player_detail['rating'] ?? 0, $player_detail['appearances'] ?? 0 );
 	} elseif ( 'appearances' === $stat ) {
 		$stat = wpcm_get_player_appearances( $player_detail );
 	} else {
@@ -551,4 +547,23 @@ function wpcm_get_staff_jobs( $post ) {
 	}
 
 	return $job;
+}
+
+/**
+ * Get a staff member's birthplace.
+ *
+ * The staff details meta box saves it as _wpcm_staff_hometown; older data
+ * and the player fields use wpcm_hometown.
+ *
+ * @param int $post_id Staff post ID.
+ * @return string
+ */
+function wpcm_get_staff_hometown( $post_id ) {
+	$hometown = get_post_meta( $post_id, '_wpcm_staff_hometown', true );
+
+	if ( '' === $hometown || false === $hometown ) {
+		$hometown = get_post_meta( $post_id, 'wpcm_hometown', true );
+	}
+
+	return (string) $hometown;
 }

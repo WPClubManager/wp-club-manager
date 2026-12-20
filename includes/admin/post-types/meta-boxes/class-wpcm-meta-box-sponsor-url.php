@@ -58,13 +58,12 @@ class WPCM_Meta_Box_Sponsor_Url {
 			return;
 		}
 
-		$link_nw = filter_input( INPUT_POST, 'wpcm_link_nw', FILTER_UNSAFE_RAW );
-		if ( isset( $link_nw ) ) {
-			update_post_meta( $post_id, 'wpcm_link_nw', sanitize_text_field( $link_nw ) );
-		}
-		$link_url = filter_input( INPUT_POST, 'wpcm_link_url', FILTER_UNSAFE_RAW );
-		if ( isset( $link_url ) ) {
-			update_post_meta( $post_id, 'wpcm_link_url', sanitize_text_field( $link_url ) );
+		if ( isset( $_POST['wpcm_link_url'] ) ) {
+			update_post_meta( $post_id, 'wpcm_link_url', sanitize_text_field( wp_unslash( $_POST['wpcm_link_url'] ) ) );
+
+			// An unticked checkbox is not posted, so when the box was on the form a missing value means off.
+			$link_nw = isset( $_POST['wpcm_link_nw'] ) ? sanitize_text_field( wp_unslash( $_POST['wpcm_link_nw'] ) ) : '';
+			update_post_meta( $post_id, 'wpcm_link_nw', $link_nw );
 		}
 
 		do_action( 'wpclubmanager_after_admin_sponsors_save', $post_id );

@@ -169,11 +169,11 @@ if ( class_exists( 'WP_Importer' ) ) {
 			if ( ! is_file( $file ) ) :
 
 				echo '<p><strong>' . esc_html__( 'Sorry, there has been an error.', 'wp-club-manager' ) . '</strong><br />';
-				esc_html_e( 'The file does not exist, please try again.', 'wp-club-manager' ) . '</p>';
+				esc_html_e( 'The file does not exist, please try again.', 'wp-club-manager' );
+				echo '</p>';
 
-				$this->footer();
-
-				die();
+				// dispatch() closes the page with footer().
+				return;
 
 			endif;
 
@@ -183,7 +183,8 @@ if ( class_exists( 'WP_Importer' ) ) {
 
 				$header = fgetcsv( $handle, 0, $this->delimiter );
 
-				if ( count( $header ) >= 1 ) :
+				// An empty file gives false rather than a header row.
+				if ( is_array( $header ) && count( $header ) >= 1 ) :
 
 					$action = 'admin.php?import=' . $this->import_page . '&step=2';
 					?>
@@ -204,7 +205,7 @@ if ( class_exists( 'WP_Importer' ) ) {
 										<?php
 										$index = 0;
 										foreach ( $this->columns as $key => $label ) :
-											$value = wpcm_array_value( $row, $index );
+											$value = $this->to_utf8( (string) wpcm_array_value( $row, $index, '' ) );
 											?>
 											<td>
 												<input type="text" class="widefat" value="<?php echo esc_html( $value ); ?>" name="wpcm_import[]">
@@ -241,9 +242,12 @@ endwhile;
 				else :
 
 					echo '<p><strong>' . esc_html__( 'Sorry, there has been an error.', 'wp-club-manager' ) . '</strong><br />';
-					esc_html_e( 'The CSV is invalid.', 'wp-club-manager' ) . '</p>';
-					$this->footer();
-					die();
+					esc_html_e( 'The CSV is invalid.', 'wp-club-manager' );
+					echo '</p>';
+					fclose( $handle ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
+
+					// dispatch() closes the page with footer().
+					return;
 
 				endif;
 
@@ -262,6 +266,33 @@ endwhile;
 		 */
 		public function format_data_from_csv( $data, $enc ) {
 			return ( 'UTF-8' === $enc ) ? $data : mb_convert_encoding( $data, 'UTF-8', 'ISO-8859-1' );
+		}
+
+		/**
+		 * Convert a CSV value to UTF-8.
+		 *
+		 * Spreadsheets often save CSV files as Latin-1, and invalid UTF-8 is
+		 * blanked by esc_html(), which lost accented names.
+		 *
+		 * @param string $data CSV value.
+		 * @return string
+		 */
+		public function to_utf8( $data ) {
+			if ( '' === $data || '' !== wp_check_invalid_utf8( $data ) || ! function_exists( 'mb_convert_encoding' ) ) {
+				return $data;
+			}
+
+			return $this->format_data_from_csv( $data, 'ISO-8859-1' );
+		}
+
+		/**
+		 * Whether a CSV cell has a value. Used to drop empty cells while keeping "0".
+		 *
+		 * @param mixed $value Cell value.
+		 * @return bool
+		 */
+		public function has_value( $value ) {
+			return '' !== trim( (string) $value );
 		}
 
 		/**

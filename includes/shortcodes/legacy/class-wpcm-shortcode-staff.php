@@ -135,7 +135,8 @@ class WPCM_Shortcode_Staff {
 							$staff_details[ $employee->ID ][ $stat ] = wpcm_get_player_seasons( $employee->ID );
 							break;
 						case 'age':
-							$staff_details[ $employee->ID ][ $stat ] = get_age( get_post_meta( $employee->ID, 'wpcm_dob', true ) );
+							$dob                                     = get_post_meta( $employee->ID, 'wpcm_dob', true );
+							$staff_details[ $employee->ID ][ $stat ] = $dob ? get_age( $dob ) : '';
 							break;
 						case 'joined':
 							$staff_details[ $employee->ID ][ $stat ] = date_i18n( get_option( 'date_format' ), strtotime( $employee->post_date ) );

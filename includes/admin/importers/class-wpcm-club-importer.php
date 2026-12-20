@@ -50,7 +50,8 @@ if ( class_exists( 'WP_Importer' ) ) {
 
 			foreach ( $rows as $row ) :
 
-				$row = array_filter( $row );
+				// Drop empty cells but keep "0", such as squad number 0.
+				$row = array_filter( $row, array( $this, 'has_value' ) );
 
 				if ( empty( $row ) ) {
 					continue;

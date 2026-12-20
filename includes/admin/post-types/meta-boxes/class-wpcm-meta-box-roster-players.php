@@ -29,9 +29,9 @@ class WPCM_Meta_Box_Roster_Players {
 		wp_nonce_field( 'wpclubmanager_save_data', 'wpclubmanager_meta_nonce' );
 
 		$seasons = get_the_terms( $post->ID, 'wpcm_season' );
-		$season  = $seasons[0]->term_id;
+		$season  = ( is_array( $seasons ) && $seasons ) ? $seasons[0]->term_id : 0;
 		$teams   = get_the_terms( $post->ID, 'wpcm_team' );
-		$team    = $teams[0]->term_id;
+		$team    = ( is_array( $teams ) && $teams ) ? $teams[0]->term_id : 0;
 		$players = maybe_unserialize( get_post_meta( $post->ID, '_wpcm_roster_players', true ) );
 
 		if ( empty( $players ) ) {
@@ -69,6 +69,8 @@ class WPCM_Meta_Box_Roster_Players {
 			$players = get_posts( $args );
 		}
 		?>
+
+		<input type="hidden" name="wpcm_roster_players_submitted" value="1" />
 
 		<div id="wpcm-player-roster-stats">
 			<table>
@@ -146,21 +148,34 @@ class WPCM_Meta_Box_Roster_Players {
 			return;
 		}
 
-		$players = filter_input( INPUT_POST, 'wpcm_roster_players', FILTER_DEFAULT, FILTER_REQUIRE_ARRAY );
-		if ( $players ) {
-			if ( is_array( $players ) ) {
-				$teams   = wp_get_post_terms( $post_id, 'wpcm_team' );
-				$team    = $teams[0]->term_id;
-				$seasons = wp_get_post_terms( $post_id, 'wpcm_season' );
-				$season  = $seasons[0]->term_id;
-				foreach ( $players as $player ) {
-					wp_set_post_terms( $player, $team, 'wpcm_team', true );
-					wp_set_post_terms( $player, $season, 'wpcm_season', true );
-				}
-			}
-
-			update_post_meta( $post_id, '_wpcm_roster_players', maybe_serialize( $players ) );
+		// The players box is only on published rosters. Without it, keep the saved list.
+		if ( ! isset( $_POST['wpcm_roster_players_submitted'] ) ) {
+			return;
 		}
+
+		// Removing every player posts no list at all, which means an empty roster.
+		$players = isset( $_POST['wpcm_roster_players'] ) && is_array( $_POST['wpcm_roster_players'] ) ? array_map( 'absint', wp_unslash( $_POST['wpcm_roster_players'] ) ) : array();
+
+		// Players imported from another roster in the details box are added to the list on screen.
+		$import_id = isset( $_POST['roster_players_import'] ) ? absint( wp_unslash( $_POST['roster_players_import'] ) ) : 0;
+		if ( $import_id ) {
+			$players = array_merge( $players, array_map( 'absint', (array) maybe_unserialize( get_post_meta( $import_id, '_wpcm_roster_players', true ) ) ) );
+		}
+
+		$players = array_map( 'strval', array_values( array_unique( array_filter( $players ) ) ) );
+
+		$teams   = wp_get_post_terms( $post_id, 'wpcm_team', array( 'fields' => 'ids' ) );
+		$seasons = wp_get_post_terms( $post_id, 'wpcm_season', array( 'fields' => 'ids' ) );
+		foreach ( $players as $player ) {
+			if ( ! empty( $teams ) && is_array( $teams ) ) {
+				wp_set_post_terms( $player, $teams[0], 'wpcm_team', true );
+			}
+			if ( ! empty( $seasons ) && is_array( $seasons ) ) {
+				wp_set_post_terms( $player, $seasons[0], 'wpcm_season', true );
+			}
+		}
+
+		update_post_meta( $post_id, '_wpcm_roster_players', maybe_serialize( $players ) );
 
 		do_action( 'delete_plugin_transients' );
 	}

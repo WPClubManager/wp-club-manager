@@ -93,6 +93,10 @@ function wpcm_create_new_user( $email, $username = '', $password = '' ) {
 
 	$created_user = wp_insert_user( $new_user_data );
 
+	if ( is_wp_error( $created_user ) ) {
+		return $created_user;
+	}
+
 	wp_new_user_notification( $created_user );
 
 	do_action( 'wpclubmanager_created_user', $created_user, $new_user_data, $password_generated );

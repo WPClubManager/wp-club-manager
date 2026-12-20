@@ -116,56 +116,52 @@ class WPCM_Meta_Box_Roster_Details {
 			return;
 		}
 
-		$season_id = filter_input( INPUT_POST, 'wpcm_roster_season', FILTER_VALIDATE_INT );
-		if ( $season_id ) {
+		$season_id = isset( $_POST['wpcm_roster_season'] ) ? absint( wp_unslash( $_POST['wpcm_roster_season'] ) ) : 0;
+		if ( $season_id > 0 ) {
 			wp_set_post_terms( $post_id, $season_id, 'wpcm_season' );
 		}
 
-		$team_id = filter_input( INPUT_POST, 'wpcm_roster_team', FILTER_VALIDATE_INT );
-		if ( $team_id ) {
+		$team_id = isset( $_POST['wpcm_roster_team'] ) ? absint( wp_unslash( $_POST['wpcm_roster_team'] ) ) : 0;
+		if ( $team_id > 0 ) {
 			wp_set_post_terms( $post_id, $team_id, 'wpcm_team' );
 		}
 
-		$player_team_import_id = filter_input( INPUT_POST, 'roster_players_import', FILTER_VALIDATE_INT );
+		// The import dropdowns are always posted, empty for "None".
+		$player_team_import_id = isset( $_POST['roster_players_import'] ) ? absint( wp_unslash( $_POST['roster_players_import'] ) ) : 0;
 		if ( $player_team_import_id ) {
-
-			$players = (array) maybe_unserialize( get_post_meta( $player_team_import_id, '_wpcm_roster_players', true ) );
-
-			update_post_meta( $post_id, '_wpcm_roster_players', maybe_serialize( $players ) );
-
-			if ( is_array( $players ) ) {
-
-				$teams   = wp_get_post_terms( $post_id, 'wpcm_team' );
-				$team    = $teams[0]->term_id;
-				$seasons = wp_get_post_terms( $post_id, 'wpcm_season' );
-				$season  = $seasons[0]->term_id;
-				foreach ( $players as $player ) {
-					wp_set_post_terms( $player, $season, 'wpcm_season', true );
-					wp_set_post_terms( $player, $team, 'wpcm_team', true );
-				}
-			}
+			self::import( $post_id, $player_team_import_id, '_wpcm_roster_players' );
 		}
 
-		$staff_team_import_id = filter_input( INPUT_POST, 'roster_staff_import', FILTER_VALIDATE_INT );
-		if ( isset( $_POST['roster_staff_import'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
-
-			$employees = (array) maybe_unserialize( get_post_meta( $staff_team_import_id, '_wpcm_roster_staff', true ) );
-
-			update_post_meta( $post_id, '_wpcm_roster_staff', maybe_serialize( $employees ) );
-
-			if ( is_array( $employees ) ) {
-
-				$teams   = wp_get_post_terms( $post_id, 'wpcm_team' );
-				$team    = $teams[0]->term_id;
-				$seasons = wp_get_post_terms( $post_id, 'wpcm_season' );
-				$season  = $seasons[0]->term_id;
-				foreach ( $employees as $employee ) {
-					wp_set_post_terms( $employee, $season, 'wpcm_season', true );
-					wp_set_post_terms( $employee, $team, 'wpcm_team', true );
-				}
-			}
+		$staff_team_import_id = isset( $_POST['roster_staff_import'] ) ? absint( wp_unslash( $_POST['roster_staff_import'] ) ) : 0;
+		if ( $staff_team_import_id ) {
+			self::import( $post_id, $staff_team_import_id, '_wpcm_roster_staff' );
 		}
 
 		do_action( 'delete_plugin_transients' );
+	}
+
+	/**
+	 * Copy the players or staff of another roster into this one, and give them
+	 * this roster's season and team.
+	 *
+	 * @param int    $post_id   Roster being saved.
+	 * @param int    $source_id Roster to copy from.
+	 * @param string $meta_key  '_wpcm_roster_players' or '_wpcm_roster_staff'.
+	 */
+	protected static function import( $post_id, $source_id, $meta_key ) {
+		$ids = array_values( array_filter( (array) maybe_unserialize( get_post_meta( $source_id, $meta_key, true ) ) ) );
+
+		update_post_meta( $post_id, $meta_key, maybe_serialize( $ids ) );
+
+		$seasons = wp_get_post_terms( $post_id, 'wpcm_season', array( 'fields' => 'ids' ) );
+		$teams   = wp_get_post_terms( $post_id, 'wpcm_team', array( 'fields' => 'ids' ) );
+		foreach ( $ids as $id ) {
+			if ( ! empty( $seasons ) && is_array( $seasons ) ) {
+				wp_set_post_terms( $id, $seasons[0], 'wpcm_season', true );
+			}
+			if ( ! empty( $teams ) && is_array( $teams ) ) {
+				wp_set_post_terms( $id, $teams[0], 'wpcm_team', true );
+			}
+		}
 	}
 }
