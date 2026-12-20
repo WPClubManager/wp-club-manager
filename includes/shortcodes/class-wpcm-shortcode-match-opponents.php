@@ -85,8 +85,11 @@ class WPCM_Shortcode_Match_Opponents {
 		}
 
 		$disable_cache = get_option( 'wpcm_disable_cache' );
-		if ( 'no' === $disable_cache || 'last_week' === $date_range || 'next_week' === $date_range ) {
-			$transient_name = WPCM_Cache_Helper::create_plugin_transient_name( $atts, 'match_opponents' );
+		$use_cache     = 'no' === $disable_cache;
+		// Relative ranges move every day, so only cache them briefly.
+		$cache_expiry = in_array( $date_range, array( 'last_week', 'next_week' ), true ) ? HOUR_IN_SECONDS : 4 * WEEK_IN_SECONDS;
+		if ( $use_cache ) {
+			$transient_name = WPCM_Cache_Helper::create_plugin_transient_name( (array) $atts, 'match_opponents' );
 			$output         = get_transient( $transient_name );
 		} else {
 			$output = false;
@@ -99,12 +102,11 @@ class WPCM_Shortcode_Match_Opponents {
 			} else {
 				$club = $id;
 			}
-			if ( '' === $format ) {
-				$format = array( 'publish', 'future' );
-			} elseif ( 'fixtures' === $format ) {
-				$format = 'future';
+			$post_status = array( 'publish', 'future' );
+			if ( 'fixtures' === $format ) {
+				$post_status = 'future';
 			} elseif ( 'results' === $format ) {
-				$format = 'publish';
+				$post_status = 'publish';
 			}
 
 			// get matches
@@ -114,35 +116,31 @@ class WPCM_Shortcode_Match_Opponents {
 				'order'          => $order,
 				'orderby'        => 'post_date',
 				'post_type'      => 'wpcm_match',
-				'post_status'    => $format,
+				'post_status'    => $post_status,
 				'posts_per_page' => $limit,
 			);
 
+			$meta_query = array( 'relation' => 'AND' );
+
 			if ( 'results' === $format ) {
-				$query_args['meta_query'] = array( // phpcs:ignore
-					array(
-						'key'   => 'wpcm_played',
-						'value' => false,
-					),
+				$meta_query[] = array(
+					'key'   => 'wpcm_played',
+					'value' => true,
 				);
 			}
 
 			if ( isset( $venue ) && 'home' === $venue ) {
-				$query_args['meta_query'] = array( // phpcs:ignore
-					array(
-						'key'   => 'wpcm_home_club',
-						'value' => $club,
-					),
+				$meta_query[] = array(
+					'key'   => 'wpcm_home_club',
+					'value' => $club,
 				);
 			} elseif ( isset( $venue ) && 'away' === $venue ) {
-				$query_args['meta_query'] = array( // phpcs:ignore
-					array(
-						'key'   => 'wpcm_away_club',
-						'value' => $club,
-					),
+				$meta_query[] = array(
+					'key'   => 'wpcm_away_club',
+					'value' => $club,
 				);
 			} else {
-				$query_args['meta_query'] = array( // phpcs:ignore
+				$meta_query[] = array(
 					'relation' => 'OR',
 					array(
 						'key'   => 'wpcm_home_club',
@@ -154,6 +152,8 @@ class WPCM_Shortcode_Match_Opponents {
 					),
 				);
 			}
+
+			$query_args['meta_query'] = $meta_query; // phpcs:ignore
 
 			if ( isset( $comp ) ) {
 				$query_args['tax_query'][] = array(
@@ -225,8 +225,8 @@ class WPCM_Shortcode_Match_Opponents {
 				$output = ob_get_clean();
 
 				wp_reset_postdata();
-				if ( 'no' === $disable_cache || 'last_week' === $date_range || 'next_week' === $date_range ) {
-					set_transient( $transient_name, $output, 4 * WEEK_IN_SECONDS );
+				if ( $use_cache ) {
+					set_transient( $transient_name, $output, $cache_expiry );
 					do_action( 'update_plugin_transient_keys', $transient_name );
 				}
 			}
