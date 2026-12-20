@@ -125,7 +125,7 @@ if ( ! function_exists( 'wpcm_club_standings_sort_by' ) ) {
 
 		foreach ( $a as $k => $v ) {
 
-			$b[ $k ] = (float) $v->wpcm_stats[ $subkey ];
+			$b[ $k ] = (float) wpcm_array_value( $v->wpcm_stats, $subkey, 0 );
 		}
 
 		if ( ! empty( $b ) ) {
