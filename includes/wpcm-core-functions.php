@@ -489,6 +489,26 @@ function has_teams() {
 }
 
 /**
+ * Get the player or staff IDs selected for a roster, ready for a post__in query.
+ *
+ * WP_Query ignores an empty post__in, so a roster with nobody selected would
+ * list every player or staff member. An empty selection returns array( 0 ),
+ * which matches no posts.
+ *
+ * @since  2.4.2
+ * @param  int    $roster_id Roster post ID.
+ * @param  string $meta_key  '_wpcm_roster_players' or '_wpcm_roster_staff'.
+ * @return int[]
+ */
+function wpcm_get_roster_post_ids( $roster_id, $meta_key ) {
+
+	$ids = (array) maybe_unserialize( get_post_meta( (int) $roster_id, $meta_key, true ) );
+	$ids = array_values( array_filter( array_map( 'absint', $ids ) ) );
+
+	return empty( $ids ) ? array( 0 ) : $ids;
+}
+
+/**
  * Get array of teams.
  *
  * @param int|WP_Post $post
