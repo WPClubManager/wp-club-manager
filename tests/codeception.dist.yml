@@ -12,3 +12,12 @@ extensions:
         - Codeception\Command\GenerateWPUnit
 params:
     - .env
+coverage:
+    enabled: true
+    include:
+        - ../includes/*
+        - ../templates/*
+        - ../wpclubmanager.php
+        - ../uninstall.php
+    exclude:
+        - ../includes/libraries/*
