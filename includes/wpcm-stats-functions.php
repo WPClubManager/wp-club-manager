@@ -69,6 +69,43 @@ function wpcm_get_section_stats( $section = 'batting' ) {
 	return $output;
 }
 
+if ( ! function_exists( 'wpcm_stat_number' ) ) {
+	/**
+	 * Convert a stored stat value to a number.
+	 *
+	 * Stats are saved as typed in admin forms, so they can be blank or
+	 * non-numeric. Adding those to a number is a TypeError in PHP 8.
+	 *
+	 * @param mixed $value Stored value.
+	 *
+	 * @return int|float
+	 */
+	function wpcm_stat_number( $value ) {
+		if ( is_int( $value ) || is_float( $value ) ) {
+			return $value;
+		}
+		if ( is_numeric( $value ) ) {
+			return $value + 0;
+		}
+		return 0;
+	}
+}
+
+if ( ! function_exists( 'wpcm_combined_stat' ) ) {
+	/**
+	 * Sum of an auto stat and its manual adjustment, missing keys count as zero.
+	 *
+	 * @param array  $autostats   Stats calculated from match results.
+	 * @param array  $manualstats Manual adjustments.
+	 * @param string $key         Stat key.
+	 *
+	 * @return int|float
+	 */
+	function wpcm_combined_stat( $autostats, $manualstats, $key ) {
+		return wpcm_stat_number( wpcm_array_value( $autostats, $key, 0 ) ) + wpcm_stat_number( wpcm_array_value( $manualstats, $key, 0 ) );
+	}
+}
+
 if ( ! function_exists( 'get_wpcm_player_stats_empty_row' ) ) {
 	/**
 	 * Get empty player stats row.
@@ -154,27 +191,23 @@ if ( ! function_exists( 'get_wpcm_club_total_stats' ) ) {
 		$output      = get_wpcm_club_stats_empty_row();
 		$autostats   = get_wpcm_club_auto_stats( $post_id, $comp, $season );
 		$manualstats = get_wpcm_club_manual_stats( $post_id, $comp, $season );
+		if ( ! is_array( $manualstats ) ) {
+			$manualstats = array();
+		}
 
 		foreach ( $output as $key => $val ) {
 
 			if ( 'pct' === $key ) {
 
-				$combined_win    = $autostats['w'] + $manualstats['w'];
-				$combined_played = $autostats['p'] + $manualstats['p'];
-				if ( $combined_win > 0 || $combined_played > 0 ) {
-					$wpct = $combined_win / $combined_played;
-				} else {
-					$wpct = '0';
-				}
+				$combined_win    = wpcm_combined_stat( $autostats, $manualstats, 'w' );
+				$combined_played = wpcm_combined_stat( $autostats, $manualstats, 'p' );
+				$wpct            = $combined_played > 0 ? $combined_win / $combined_played : 0;
 
 				$output[ $key ] = round( $wpct, 3 );
 
 			} else {
 
-				$output[ $key ] = $autostats[ $key ];
-				if ( array_key_exists( $key, $manualstats ) ) {
-					$output[ $key ] += $manualstats[ $key ];
-				}
+				$output[ $key ] = wpcm_combined_stat( $autostats, $manualstats, $key );
 			}
 		}
 

@@ -168,38 +168,38 @@ if ( ! function_exists( 'get_wpcm_table_total_stats' ) ) {
 		$output    = get_wpcm_club_stats_empty_row();
 		$autostats = get_wpcm_club_auto_stats( $post_id, $comp, $season, $team );
 
+		// Manual stats are only stored for the displayed columns, and may be null.
+		if ( ! is_array( $manualstats ) ) {
+			$manualstats = array();
+		}
+
 		foreach ( $output as $key => $val ) {
 
 			if ( 'pct' === $key ) {
 
-				$combined_win    = $autostats['w'] + $manualstats['w'];
-				$combined_played = $autostats['p'] + $manualstats['p'];
-				if ( $combined_win > 0 || $combined_played > 0 ) {
-					$wpct = $combined_win / $combined_played;
-				} else {
-					$wpct = '0';
-				}
+				$combined_win    = wpcm_combined_stat( $autostats, $manualstats, 'w' );
+				$combined_played = wpcm_combined_stat( $autostats, $manualstats, 'p' );
+				$wpct            = $combined_played > 0 ? $combined_win / $combined_played : 0;
 
 				$output[ $key ] = round( $wpct, 3 );
 
 			} elseif ( 'footy' === $sport && 'gd' === $key ) {
 
-				$combined_for     = $autostats['f'] + $manualstats['f'];
-				$combined_against = $autostats['a'] + $manualstats['a'];
-				if ( $combined_for > 0 || $combined_against > 0 ) {
-					$gdpct = ( $combined_for / $combined_against ) * 100;
-				} else {
-					$gdpct = '0';
-				}
+				$combined_for     = wpcm_combined_stat( $autostats, $manualstats, 'f' );
+				$combined_against = wpcm_combined_stat( $autostats, $manualstats, 'a' );
+				$gdpct            = $combined_against > 0 ? ( $combined_for / $combined_against ) * 100 : 0;
 
 				$output[ $key ] = round( $gdpct, 2 );
 
+			} elseif ( 'gd' === $key && array_key_exists( 'f', $output ) && array_key_exists( 'a', $output ) ) {
+
+				// GD is not stored when the column is hidden, so derive it from
+				// the adjusted F and A rather than trusting the auto GD alone.
+				$output[ $key ] = wpcm_combined_stat( $autostats, $manualstats, 'f' ) - wpcm_combined_stat( $autostats, $manualstats, 'a' );
+
 			} else {
 
-				$output[ $key ] = $autostats[ $key ];
-				if ( array_key_exists( $key, $manualstats ) ) {
-					$output[ $key ] += $manualstats[ $key ];
-				}
+				$output[ $key ] = wpcm_combined_stat( $autostats, $manualstats, $key );
 			}
 		}
 
