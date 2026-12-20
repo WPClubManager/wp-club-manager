@@ -92,7 +92,7 @@ function wpcm_head_to_head_count( $matches ) {
 				++$draws;
 			}
 
-			if ( $club === $home_club ) {
+			if ( (int) $club === (int) $home_club ) {
 				if ( $home_goals > $away_goals ) {
 					++$wins;
 				}
