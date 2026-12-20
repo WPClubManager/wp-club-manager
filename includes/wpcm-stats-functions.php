@@ -372,7 +372,7 @@ if ( ! function_exists( 'get_wpcm_club_auto_stats' ) ) {
 
 		$output = get_wpcm_club_stats_empty_row();
 
-		// get all home matches
+		// Home matches first, then away matches (meta_key is switched below).
 		$args = array(
 			'post_type'  => 'wpcm_match',
 			'meta_key'   => 'wpcm_home_club',
@@ -405,135 +405,102 @@ if ( ! function_exists( 'get_wpcm_club_auto_stats' ) ) {
 			);
 		}
 
-		$matches = get_posts( $args );
+		$sport     = get_option( 'wpcm_sport' );
+		$win_pts   = (int) get_option( 'wpcm_standings_win_points', 3 );
+		$draw_pts  = (int) get_option( 'wpcm_standings_draw_points', 1 );
+		$loss_pts  = (int) get_option( 'wpcm_standings_loss_points', 0 );
+		$otw_pts   = (int) get_option( 'wpcm_standings_otw_points', 0 );
+		$otl_pts   = (int) get_option( 'wpcm_standings_otl_points', 1 );
+		$sides     = array(
+			'home' => 'away',
+			'away' => 'home',
+		);
+		$has_draws = array_key_exists( 'd', $output );
+		$has_otw   = array_key_exists( 'otw', $output );
+		$has_otl   = array_key_exists( 'otl', $output );
+		$has_bonus = array_key_exists( 'b', $output );
+		$has_gd    = array_key_exists( 'gd', $output );
 
-		foreach ( $matches as $match ) {
+		foreach ( $sides as $side => $opponent ) {
 
-			$played    = (int) get_post_meta( $match->ID, 'wpcm_played', true );
-			$friendly  = (int) get_post_meta( $match->ID, 'wpcm_friendly', true );
-			$postponed = (int) get_post_meta( $match->ID, '_wpcm_postponed', true );
-			$overtime  = (int) get_post_meta( $match->ID, 'wpcm_overtime', true );
-			$walkover  = get_post_meta( $match->ID, '_wpcm_walkover', true );
+			$args['meta_key'] = 'wpcm_' . $side . '_club'; // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
 
-			if ( $played && ! $friendly && ! $postponed ) {
+			$matches = get_posts( $args );
 
-				if ( get_option( 'wpcm_sport' ) === 'cricket' ) {
-					$runs   = maybe_unserialize( get_post_meta( $match->ID, '_wpcm_match_runs', true ) );
-					$extras = maybe_unserialize( get_post_meta( $match->ID, '_wpcm_match_extras', true ) );
-					$f      = $runs['home'] + $extras['home'];
-					$a      = $runs['away'] + $extras['away'];
-				} else {
-					$f = get_post_meta( $match->ID, 'wpcm_home_goals', true );
-					$a = get_post_meta( $match->ID, 'wpcm_away_goals', true );
-				}
-				$hb   = get_post_meta( $match->ID, 'wpcm_home_bonus', true );
-				$won  = 0 === $overtime && (int) ( $f > $a );
-				$draw = (int) ( $f === $a );
-				$lost = 0 === $overtime && (int) ( $f < $a );
-				$otw  = 1 === $overtime && (int) ( $f > $a );
-				$otl  = 1 === $overtime && (int) ( $f < $a );
-				++$output['p'];
-				$output['w'] += $won;
-				if ( array_key_exists( 'd', $output ) ) {
-					$output['d']   += $draw;
-					$output['pts'] += $draw * (int) get_option( 'wpcm_standings_draw_points', 1 );
-				}
-				$output['l'] += $lost;
-				if ( array_key_exists( 'otw', $output ) ) {
-					$output['otw'] += $otw;
-					$output['pts'] += $otw * (int) get_option( 'wpcm_standings_otw_points', 0 );
-				}
-				if ( array_key_exists( 'otl', $output ) ) {
-					$output['otl'] += $otl;
-					$output['pts'] += $otl * (int) get_option( 'wpcm_standings_otl_points', 1 );
-				}
-				$output['f'] += $f;
-				$output['a'] += $a;
-				if ( array_key_exists( 'gd', $output ) ) {
-					$output['gd'] += $f - $a;
-				}
-				if ( array_key_exists( 'b', $output ) ) {
-					$output['b']   += $hb;
-					$output['pts'] += $hb;
-				}
-				$output['pts'] += $won * (int) get_option( 'wpcm_standings_win_points', 3 ) + $lost * (int) get_option( 'wpcm_standings_loss_points', 0 );
-			}
-			if ( $postponed && 'home_win' === $walkover ) {
-				++$output['p'];
-				$output['w']   += 1;
-				$output['pts'] += (int) get_option( 'wpcm_standings_win_points', 3 );
-			} elseif ( $postponed && 'away_win' === $walkover ) {
-				++$output['p'];
-				$output['l']   += 1;
-				$output['pts'] += (int) get_option( 'wpcm_standings_loss_points', 0 );
-			}
-		}
+			foreach ( $matches as $match ) {
 
-		$args['meta_key'] = 'wpcm_away_club';
+				$played    = (int) get_post_meta( $match->ID, 'wpcm_played', true );
+				$friendly  = (int) get_post_meta( $match->ID, 'wpcm_friendly', true );
+				$postponed = (int) get_post_meta( $match->ID, '_wpcm_postponed', true );
+				$overtime  = (int) get_post_meta( $match->ID, 'wpcm_overtime', true );
+				$walkover  = get_post_meta( $match->ID, '_wpcm_walkover', true );
 
-		$matches = get_posts( $args );
-
-		foreach ( $matches as $match ) {
-
-			$played    = (int) get_post_meta( $match->ID, 'wpcm_played', true );
-			$friendly  = (int) get_post_meta( $match->ID, 'wpcm_friendly', true );
-			$postponed = (int) get_post_meta( $match->ID, '_wpcm_postponed', true );
-			$overtime  = (int) get_post_meta( $match->ID, 'wpcm_overtime', true );
-			$walkover  = get_post_meta( $match->ID, '_wpcm_walkover', true );
-
-			if ( $played && ! $friendly && ! $postponed ) {
-
-				if ( get_option( 'wpcm_sport' ) === 'cricket' ) {
-					$runs   = maybe_unserialize( get_post_meta( $match->ID, '_wpcm_match_runs', true ) );
-					$extras = maybe_unserialize( get_post_meta( $match->ID, '_wpcm_match_extras', true ) );
-					$f      = (int) $runs['away'] + (int) $extras['away'];
-					$a      = (int) $runs['home'] + (int) $extras['home'];
-				} else {
-					$f = (int) get_post_meta( $match->ID, 'wpcm_away_goals', true );
-					$a = (int) get_post_meta( $match->ID, 'wpcm_home_goals', true );
-				}
-				$ab   = (int) get_post_meta( $match->ID, 'wpcm_away_bonus', true );
-				$won  = 0 === $overtime && ( $f > $a ) ? 1 : 0;
-				$draw = ( $f === $a ) ? 1 : 0;
-				$lost = 0 === $overtime && ( $f < $a ) ? 1 : 0;
-				$otw  = 1 === $overtime && ( $f > $a ) ? 1 : 0;
-				$otl  = 1 === $overtime && ( $f < $a ) ? 1 : 0;
-				++$output['p'];
-				$output['w'] += $won;
-
-				if ( array_key_exists( 'd', $output ) ) {
-					$output['d']   += $draw;
-					$output['pts'] += $draw * (int) get_option( 'wpcm_standings_draw_points', 1 );
-				}
-				$output['l'] += $lost;
-				if ( array_key_exists( 'otw', $output ) ) {
-					$output['otw'] += $otw;
-					$output['pts'] += $otw * (int) get_option( 'wpcm_standings_otw_points', 0 );
-				}
-				if ( array_key_exists( 'otl', $output ) ) {
-					$output['otl'] += $otl;
-					$output['pts'] += $otl * (int) get_option( 'wpcm_standings_otl_points', 1 );
-				}
-				$output['f'] += $f;
-				$output['a'] += $a;
-				if ( array_key_exists( 'gd', $output ) ) {
-					$output['gd'] += $f - $a;
-				}
-				if ( array_key_exists( 'b', $output ) ) {
-					$output['b']   += $ab;
-					$output['pts'] += $ab;
+				// Friendlies never count in a league table, walkover or not.
+				if ( $friendly ) {
+					continue;
 				}
 
-				$output['pts'] += $won * (int) get_option( 'wpcm_standings_win_points', 3 ) + $lost * (int) get_option( 'wpcm_standings_loss_points', 0 );
-			}
-			if ( $postponed && 'away_win' === $walkover ) {
-				++$output['p'];
-				$output['w']   += 1;
-				$output['pts'] += (int) get_option( 'wpcm_standings_win_points', 3 );
-			} elseif ( $postponed && 'home_win' === $walkover ) {
-				++$output['p'];
-				$output['l']   += 1;
-				$output['pts'] += (int) get_option( 'wpcm_standings_loss_points', 0 );
+				if ( $played && ! $postponed ) {
+
+					// Meta values are stored as typed in the result form, so cast
+					// them: blank values are a TypeError in PHP 8 arithmetic.
+					if ( 'cricket' === $sport ) {
+						$runs   = maybe_unserialize( get_post_meta( $match->ID, '_wpcm_match_runs', true ) );
+						$extras = maybe_unserialize( get_post_meta( $match->ID, '_wpcm_match_extras', true ) );
+						$runs   = is_array( $runs ) ? $runs : array();
+						$extras = is_array( $extras ) ? $extras : array();
+						$f      = (int) wpcm_array_value( $runs, $side, 0 ) + (int) wpcm_array_value( $extras, $side, 0 );
+						$a      = (int) wpcm_array_value( $runs, $opponent, 0 ) + (int) wpcm_array_value( $extras, $opponent, 0 );
+					} else {
+						$f = (int) get_post_meta( $match->ID, 'wpcm_' . $side . '_goals', true );
+						$a = (int) get_post_meta( $match->ID, 'wpcm_' . $opponent . '_goals', true );
+					}
+
+					++$output['p'];
+
+					if ( $f > $a ) {
+						// Overtime results only go in OT columns when the sport has them.
+						if ( $overtime && $has_otw ) {
+							++$output['otw'];
+							$output['pts'] += $otw_pts;
+						} else {
+							++$output['w'];
+							$output['pts'] += $win_pts;
+						}
+					} elseif ( $f < $a ) {
+						if ( $overtime && $has_otl ) {
+							++$output['otl'];
+							$output['pts'] += $otl_pts;
+						} else {
+							++$output['l'];
+							$output['pts'] += $loss_pts;
+						}
+					} elseif ( $has_draws ) {
+						++$output['d'];
+						$output['pts'] += $draw_pts;
+					}
+
+					$output['f'] += $f;
+					$output['a'] += $a;
+					if ( $has_gd ) {
+						$output['gd'] += $f - $a;
+					}
+					if ( $has_bonus ) {
+						$bonus          = (int) get_post_meta( $match->ID, 'wpcm_' . $side . '_bonus', true );
+						$output['b']   += $bonus;
+						$output['pts'] += $bonus;
+					}
+				}
+
+				if ( $postponed && $side . '_win' === $walkover ) {
+					++$output['p'];
+					++$output['w'];
+					$output['pts'] += $win_pts;
+				} elseif ( $postponed && $opponent . '_win' === $walkover ) {
+					++$output['p'];
+					++$output['l'];
+					$output['pts'] += $loss_pts;
+				}
 			}
 		}
 

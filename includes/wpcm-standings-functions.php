@@ -385,6 +385,11 @@ if ( ! function_exists( 'wpcm_get_h2h_points' ) ) {
 			// Determine which club is "a" and which is "b" in this match.
 			$a_is_home = ( $home_id === $club_a_id );
 
+			// Friendlies never count, walkover or not.
+			if ( $friendly ) {
+				continue;
+			}
+
 			// Handle walkover outcomes for postponed matches.
 			if ( $postponed ) {
 				if ( 'home_win' === $walkover ) {
@@ -407,7 +412,7 @@ if ( ! function_exists( 'wpcm_get_h2h_points' ) ) {
 				continue;
 			}
 
-			if ( ! $played || $friendly ) {
+			if ( ! $played ) {
 				continue;
 			}
 
