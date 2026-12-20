@@ -17,10 +17,25 @@ $played                   = get_post_meta( $post->ID, 'wpcm_played', true );
 $players                  = maybe_unserialize( get_post_meta( $post->ID, 'wpcm_players', true ) );
 $wpcm_player_stats_labels = wpcm_get_preset_labels();
 $subs_not_used            = get_post_meta( $post->ID, '_wpcm_match_subs_not_used', true );
+$count                    = 0;
 
-if ( $played && $players ) {
+if ( $played && is_array( $players ) ) {
 
-	if ( array_key_exists( 'lineup', $players ) && is_array( $players['lineup'] ) ) { ?>
+	$players = wp_parse_args(
+		$players,
+		array(
+			'lineup' => array(),
+			'subs'   => array(),
+		)
+	);
+	if ( ! is_array( $players['subs'] ) ) {
+		$players['subs'] = array();
+	}
+	if ( ! is_array( $subs_not_used ) ) {
+		$subs_not_used = array();
+	}
+
+	if ( is_array( $players['lineup'] ) && $players['lineup'] ) { ?>
 
 		<div class="wpcm-match-stats-start">
 
@@ -60,7 +75,6 @@ if ( $played && $players ) {
 				<tbody>
 
 					<?php
-					$count = 0;
 					foreach ( $players['lineup'] as $key => $value ) {
 						++$count;
 
@@ -78,7 +92,7 @@ if ( $played && $players ) {
 
 		<?php
 	}
-	if ( ( array_key_exists( 'subs', $players ) && is_array( $players['subs'] ) ) || is_array( $subs_not_used ) ) {
+	if ( $players['subs'] || $subs_not_used ) {
 		?>
 
 		<div class="wpcm-match-stats-subs">
@@ -129,17 +143,14 @@ if ( $played && $players ) {
 						) );
 					}
 
-					if ( is_array( $subs_not_used ) ) {
+					foreach ( $subs_not_used as $key => $value ) {
+						++$count;
 
-						foreach ( $subs_not_used as $key => $value ) {
-							++$count;
-
-							wpclubmanager_get_template( 'single-match/lineup-row.php', array(
-								'key'   => $key,
-								'value' => array(),
-								'count' => $count,
-							) );
-						}
+						wpclubmanager_get_template( 'single-match/lineup-row.php', array(
+							'key'   => $key,
+							'value' => array(),
+							'count' => $count,
+						) );
 					}
 					?>
 
