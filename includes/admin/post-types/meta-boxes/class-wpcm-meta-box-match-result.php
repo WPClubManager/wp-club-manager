@@ -566,26 +566,28 @@ class WPCM_Meta_Box_Match_Result {
 			update_post_meta( $post_id, '_wpcm_postponed', '' );
 		}
 
+		// "To be rescheduled" submits an empty value, which must clear a previous walkover.
 		$walkover = wpcm_match_post_input( '_wpcm_walkover', FILTER_UNSAFE_RAW );
-		if ( $walkover ) {
+		if ( is_string( $walkover ) ) {
+			$walkover = in_array( $walkover, array( 'home_win', 'away_win' ), true ) ? $walkover : '';
 			update_post_meta( $post_id, '_wpcm_walkover', $walkover );
 		}
 
 		if ( 'cricket' === $sport ) {
 
-			$wpcm_match_runs = wpcm_match_post_input( 'wpcm_match_runs', FILTER_DEFAULT, FILTER_REQUIRE_ARRAY );
+			$wpcm_match_runs = self::sanitize_scores( wpcm_match_post_input( 'wpcm_match_runs', FILTER_DEFAULT, FILTER_REQUIRE_ARRAY ) );
 			if ( $wpcm_match_runs ) {
 				update_post_meta( $post_id, '_wpcm_match_runs', maybe_serialize( $wpcm_match_runs ) );
 			}
-			$wpcm_match_extras = wpcm_match_post_input( 'wpcm_match_extras', FILTER_DEFAULT, FILTER_REQUIRE_ARRAY );
+			$wpcm_match_extras = self::sanitize_scores( wpcm_match_post_input( 'wpcm_match_extras', FILTER_DEFAULT, FILTER_REQUIRE_ARRAY ) );
 			if ( isset( $_POST['wpcm_match_extras'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
 				update_post_meta( $post_id, '_wpcm_match_extras', maybe_serialize( $wpcm_match_extras ) );
 			}
-			$wpcm_match_wickets = wpcm_match_post_input( 'wpcm_match_wickets', FILTER_DEFAULT, FILTER_REQUIRE_ARRAY );
+			$wpcm_match_wickets = self::sanitize_scores( wpcm_match_post_input( 'wpcm_match_wickets', FILTER_DEFAULT, FILTER_REQUIRE_ARRAY ) );
 			if ( isset( $_POST['wpcm_match_wickets'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
 				update_post_meta( $post_id, '_wpcm_match_wickets', maybe_serialize( $wpcm_match_wickets ) );
 			}
-			$wpcm_match_overs = wpcm_match_post_input( 'wpcm_match_overs', FILTER_DEFAULT, FILTER_REQUIRE_ARRAY );
+			$wpcm_match_overs = self::sanitize_scores( wpcm_match_post_input( 'wpcm_match_overs', FILTER_DEFAULT, FILTER_REQUIRE_ARRAY ) );
 			if ( isset( $_POST['wpcm_match_overs'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
 				update_post_meta( $post_id, '_wpcm_match_overs', maybe_serialize( $wpcm_match_overs ) );
 			}
@@ -601,19 +603,21 @@ class WPCM_Meta_Box_Match_Result {
 				update_post_meta( $post_id, '_wpcm_cricket_outcome', $cricket_outcome );
 			}
 		} else {
-			$goals = wpcm_match_post_input( 'wpcm_goals', FILTER_DEFAULT, FILTER_REQUIRE_ARRAY );
+			$goals = self::sanitize_scores( wpcm_match_post_input( 'wpcm_goals', FILTER_DEFAULT, FILTER_REQUIRE_ARRAY ) );
 			if ( $goals ) {
 				update_post_meta( $post_id, 'wpcm_goals', maybe_serialize( $goals ) );
-				update_post_meta( $post_id, 'wpcm_home_goals', $goals['total']['home'] );
-				update_post_meta( $post_id, 'wpcm_away_goals', $goals['total']['away'] );
+				if ( isset( $goals['total'] ) && is_array( $goals['total'] ) ) {
+					update_post_meta( $post_id, 'wpcm_home_goals', wpcm_array_value( $goals['total'], 'home', '' ) );
+					update_post_meta( $post_id, 'wpcm_away_goals', wpcm_array_value( $goals['total'], 'away', '' ) );
+				}
 			}
 		}
 
-		$bonus = wpcm_match_post_input( 'wpcm_bonus', FILTER_DEFAULT, FILTER_REQUIRE_ARRAY );
+		$bonus = self::sanitize_scores( wpcm_match_post_input( 'wpcm_bonus', FILTER_DEFAULT, FILTER_REQUIRE_ARRAY ) );
 		if ( 'rugby' === $sport && $bonus ) {
 			update_post_meta( $post_id, 'wpcm_bonus', maybe_serialize( $bonus ) );
-			update_post_meta( $post_id, 'wpcm_home_bonus', $bonus['home'] );
-			update_post_meta( $post_id, 'wpcm_away_bonus', $bonus['away'] );
+			update_post_meta( $post_id, 'wpcm_home_bonus', wpcm_array_value( $bonus, 'home', '' ) );
+			update_post_meta( $post_id, 'wpcm_away_bonus', wpcm_array_value( $bonus, 'away', '' ) );
 		}
 
 		$overtime = wpcm_match_post_input( 'wpcm_overtime', FILTER_UNSAFE_RAW );
@@ -632,10 +636,12 @@ class WPCM_Meta_Box_Match_Result {
 
 		if ( 'soccer' === $sport && $shootout ) {
 			update_post_meta( $post_id, 'wpcm_shootout', sanitize_text_field( $shootout ) );
-			$shootout_score = wpcm_match_post_input( 'wpcm_shootout_score', FILTER_DEFAULT, FILTER_REQUIRE_ARRAY );
-			update_post_meta( $post_id, '_wpcm_shootout_score', maybe_serialize( $shootout_score ) );
-			update_post_meta( $post_id, '_wpcm_home_shootout_goals', $shootout_score['home'] );
-			update_post_meta( $post_id, '_wpcm_away_shootout_goals', $shootout_score['away'] );
+			$shootout_score = self::sanitize_scores( wpcm_match_post_input( 'wpcm_shootout_score', FILTER_DEFAULT, FILTER_REQUIRE_ARRAY ) );
+			if ( $shootout_score ) {
+				update_post_meta( $post_id, '_wpcm_shootout_score', maybe_serialize( $shootout_score ) );
+				update_post_meta( $post_id, '_wpcm_home_shootout_goals', wpcm_array_value( $shootout_score, 'home', '' ) );
+				update_post_meta( $post_id, '_wpcm_away_shootout_goals', wpcm_array_value( $shootout_score, 'away', '' ) );
+			}
 		}
 
 		if ( ! $shootout && in_array( $sport, array( 'soccer', 'hockey', 'handball' ), true ) ) {
@@ -649,20 +655,35 @@ class WPCM_Meta_Box_Match_Result {
 		}
 
 		if ( 'gaelic' === $sport ) {
-			$gaa_goals = wpcm_match_post_input( 'wpcm_gaa_goals', FILTER_DEFAULT, FILTER_REQUIRE_ARRAY );
+			$gaa_goals = self::sanitize_scores( wpcm_match_post_input( 'wpcm_gaa_goals', FILTER_DEFAULT, FILTER_REQUIRE_ARRAY ) );
 			if ( $gaa_goals ) {
 				update_post_meta( $post_id, 'wpcm_gaa_goals', maybe_serialize( $gaa_goals ) );
-				update_post_meta( $post_id, 'wpcm_home_gaa_goals', $gaa_goals['home'] );
-				update_post_meta( $post_id, 'wpcm_away_gaa_goals', $gaa_goals['away'] );
+				update_post_meta( $post_id, 'wpcm_home_gaa_goals', wpcm_array_value( $gaa_goals, 'home', '' ) );
+				update_post_meta( $post_id, 'wpcm_away_gaa_goals', wpcm_array_value( $gaa_goals, 'away', '' ) );
 			}
-			$gaa_points = wpcm_match_post_input( 'wpcm_gaa_points', FILTER_DEFAULT, FILTER_REQUIRE_ARRAY );
+			$gaa_points = self::sanitize_scores( wpcm_match_post_input( 'wpcm_gaa_points', FILTER_DEFAULT, FILTER_REQUIRE_ARRAY ) );
 			if ( $gaa_points ) {
 				update_post_meta( $post_id, 'wpcm_gaa_points', maybe_serialize( $gaa_points ) );
-				update_post_meta( $post_id, 'wpcm_home_gaa_points', $gaa_points['home'] );
-				update_post_meta( $post_id, 'wpcm_away_gaa_points', $gaa_points['away'] );
+				update_post_meta( $post_id, 'wpcm_home_gaa_points', wpcm_array_value( $gaa_points, 'home', '' ) );
+				update_post_meta( $post_id, 'wpcm_away_gaa_points', wpcm_array_value( $gaa_points, 'away', '' ) );
 			}
 		}
 
 		do_action( 'delete_plugin_transients' );
+	}
+
+	/**
+	 * Sanitize a submitted score array (any depth) as plain text.
+	 *
+	 * @param mixed $scores Submitted value: an array, or null/false when missing or invalid.
+	 *
+	 * @return mixed Sanitized array, or the original non-array value.
+	 */
+	private static function sanitize_scores( $scores ) {
+		if ( ! is_array( $scores ) ) {
+			return $scores;
+		}
+
+		return map_deep( $scores, 'sanitize_text_field' );
 	}
 }
