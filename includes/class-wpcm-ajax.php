@@ -1120,7 +1120,7 @@ class WPCM_AJAX {
 	 */
 	private static function check_dialog_permission() {
 		if ( ! current_user_can( 'edit_posts' ) ) {
-			wp_die( -1 );
+			wp_die( '-1' );
 		}
 	}
 
@@ -1278,7 +1278,7 @@ class WPCM_AJAX {
 	public static function rated() {
 
 		if ( ! current_user_can( 'manage_wpclubmanager' ) ) { // phpcs:ignore WordPress.WP.Capabilities.Unknown
-			wp_die( -1 );
+			wp_die( '-1' );
 		}
 		update_option( 'wpclubmanager_admin_footer_text_rated', 1 );
 

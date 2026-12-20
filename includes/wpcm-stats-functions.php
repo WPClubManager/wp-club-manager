@@ -180,9 +180,9 @@ if ( ! function_exists( 'get_wpcm_club_total_stats' ) ) {
 	 *
 	 * @access public
 	 *
-	 * @param string $post_id
-	 * @param string $comp
-	 * @param string $season
+	 * @param int|string|null $post_id Club ID.
+	 * @param int|string|null $comp    Competition term ID.
+	 * @param int|string|null $season  Season term ID.
 	 *
 	 * @return mixed $output
 	 */
@@ -258,9 +258,9 @@ if ( ! function_exists( 'get_wpcm_club_manual_stats' ) ) {
 	 *
 	 * @access public
 	 *
-	 * @param string $post_id
-	 * @param string $comp
-	 * @param string $season
+	 * @param int|string|null $post_id Club ID.
+	 * @param int|string|null $comp    Competition term ID.
+	 * @param int|string|null $season  Season term ID.
 	 *
 	 * @return mixed $output
 	 */

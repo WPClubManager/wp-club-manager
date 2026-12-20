@@ -72,7 +72,7 @@ class WPCM_Admin_Taxonomies {
 		$terms = get_terms( array(
 			'taxonomy'   => $taxonomy,
 			'hide_empty' => false,
-			'exclude'    => $term_id,
+			'exclude'    => array( (int) $term_id ),
 		) );
 
 		if ( is_array( $terms ) ) {

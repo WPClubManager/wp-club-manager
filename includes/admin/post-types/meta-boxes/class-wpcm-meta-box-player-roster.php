@@ -70,12 +70,12 @@ class WPCM_Meta_Box_Player_Roster {
 
 				$seasons = wp_get_post_terms( $player_id, 'wpcm_season', array( 'fields' => 'ids' ) );
 				if ( ! empty( $seasons ) && is_array( $seasons ) ) {
-					wp_set_post_terms( $post_id, $seasons[0], 'wpcm_season', true );
+					wp_set_post_terms( $post_id, array( $seasons[0] ), 'wpcm_season', true );
 				}
 
 				$teams = wp_get_post_terms( $player_id, 'wpcm_team', array( 'fields' => 'ids' ) );
 				if ( ! empty( $teams ) && is_array( $teams ) ) {
-					wp_set_post_terms( $post_id, $teams[0], 'wpcm_team', true );
+					wp_set_post_terms( $post_id, array( $teams[0] ), 'wpcm_team', true );
 				}
 			}
 		}

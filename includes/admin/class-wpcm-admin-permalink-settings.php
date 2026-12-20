@@ -98,7 +98,12 @@ if ( ! class_exists( 'WPCM_Admin_Permalink_Settings' ) ) :
 		 */
 		public static function sanitize_slug( $value ) {
 			$value = wp_strip_all_tags( (string) $value );
-			$parts = array_filter( array_map( 'sanitize_title', explode( '/', trim( $value, " \t\n\r\0\x0B/" ) ) ), 'strlen' );
+			$parts = array_filter(
+				array_map( 'sanitize_title', explode( '/', trim( $value, " \t\n\r\0\x0B/" ) ) ),
+				static function ( $part ) {
+					return '' !== $part;
+				}
+			);
 
 			return implode( '/', $parts );
 		}

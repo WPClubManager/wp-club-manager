@@ -118,12 +118,12 @@ class WPCM_Meta_Box_Roster_Details {
 
 		$season_id = isset( $_POST['wpcm_roster_season'] ) ? absint( wp_unslash( $_POST['wpcm_roster_season'] ) ) : 0;
 		if ( $season_id > 0 ) {
-			wp_set_post_terms( $post_id, $season_id, 'wpcm_season' );
+			wp_set_post_terms( $post_id, array( $season_id ), 'wpcm_season' );
 		}
 
 		$team_id = isset( $_POST['wpcm_roster_team'] ) ? absint( wp_unslash( $_POST['wpcm_roster_team'] ) ) : 0;
 		if ( $team_id > 0 ) {
-			wp_set_post_terms( $post_id, $team_id, 'wpcm_team' );
+			wp_set_post_terms( $post_id, array( $team_id ), 'wpcm_team' );
 		}
 
 		// The import dropdowns are always posted, empty for "None".
@@ -157,10 +157,10 @@ class WPCM_Meta_Box_Roster_Details {
 		$teams   = wp_get_post_terms( $post_id, 'wpcm_team', array( 'fields' => 'ids' ) );
 		foreach ( $ids as $id ) {
 			if ( ! empty( $seasons ) && is_array( $seasons ) ) {
-				wp_set_post_terms( $id, $seasons[0], 'wpcm_season', true );
+				wp_set_post_terms( $id, array( $seasons[0] ), 'wpcm_season', true );
 			}
 			if ( ! empty( $teams ) && is_array( $teams ) ) {
-				wp_set_post_terms( $id, $teams[0], 'wpcm_team', true );
+				wp_set_post_terms( $id, array( $teams[0] ), 'wpcm_team', true );
 			}
 		}
 	}

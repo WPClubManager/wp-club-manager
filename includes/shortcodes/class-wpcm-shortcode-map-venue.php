@@ -85,22 +85,18 @@ class WPCM_Shortcode_Map_Venue {
 
 		}
 
-		if ( null !== $latitude && null !== $longitude ) {
-
-			wpclubmanager_get_template( 'shortcodes/map-venue.php', array(
-				'title'     => $title,
-				'width'     => $width,
-				'height'    => $height,
-				'address'   => $address,
-				'longitude' => $longitude,
-				'latitude'  => $latitude,
-				'zoom'      => $zoom,
-				'maptype'   => $maptype,
-				'api_key'   => $api_key,
-				'service'   => $service,
-				'layers'    => $layers,
-			) );
-
-		}
+		wpclubmanager_get_template( 'shortcodes/map-venue.php', array(
+			'title'     => $title,
+			'width'     => $width,
+			'height'    => $height,
+			'address'   => $address,
+			'longitude' => $longitude,
+			'latitude'  => $latitude,
+			'zoom'      => $zoom,
+			'maptype'   => $maptype,
+			'api_key'   => $api_key,
+			'service'   => $service,
+			'layers'    => $layers,
+		) );
 	}
 }

@@ -360,26 +360,14 @@ function wpcm_get_ordered_post_terms( $post, $taxonomy ) {
 		foreach ( $terms as $term ) {
 			$term_ids[] = $term->term_id;
 		}
-		if ( ! empty( $term_ids ) ) {
 
-			return get_terms( array(
-				'taxonomy'     => $taxonomy,
-				'include'      => $term_ids,
-				'meta_key'     => 'tax_position',
-				'meta_compare' => 'NUMERIC',
-				'orderby'      => 'meta_value_num',
-			) );
-
-		} else {
-
-			return wp_get_object_terms( $post, $taxonomy, array(
-				'meta_key'     => 'tax_position',
-				'meta_compare' => 'NUMERIC',
-				'orderby'      => 'meta_value_num',
-				'order'        => 'DESC',
-			) );
-
-		}
+		return get_terms( array(
+			'taxonomy'     => $taxonomy,
+			'include'      => $term_ids,
+			'meta_key'     => 'tax_position',
+			'meta_compare' => 'NUMERIC',
+			'orderby'      => 'meta_value_num',
+		) );
 	}
 }
 

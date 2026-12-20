@@ -242,7 +242,7 @@ if ( ! class_exists( 'WPCM_License' ) ) :
 
 			update_option( $this->item_shortname . '_license_active', sanitize_key( $license_data->license ) );
 
-			if ( ! (bool) $license_data->success ) {
+			if ( empty( $license_data->success ) ) {
 				set_transient( 'wpclubmanager_license_error', $license_data, 1000 );
 			} else {
 				delete_transient( 'wpclubmanager_license_error' );

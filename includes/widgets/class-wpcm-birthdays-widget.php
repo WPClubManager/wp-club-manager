@@ -112,7 +112,8 @@ class WPCM_Birthdays_Widget extends WPCM_Widget {
 		$now   = ( new DateTimeImmutable( '@' . $this->now() ) )->setTimezone( wp_timezone() );
 		$today = $now->format( 'Y-m-d' );
 		$end   = $now->modify( $date );
-		$end   = $end ? $end->format( 'Y-m-d' ) : $today;
+		// modify() returns false for an invalid interval on PHP 7.4 to 8.2.
+		$end = $end ? $end->format( 'Y-m-d' ) : $today; // @phpstan-ignore-line
 		$year  = (int) $now->format( 'Y' );
 
 		$posts = array();

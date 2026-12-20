@@ -172,6 +172,8 @@ class WPCM_Taxonomy_Order {
 
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing,WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
 		$raw_data               = isset( $_POST['taxonomy_ordering_data'] ) ? wp_unslash( $_POST['taxonomy_ordering_data'] ) : array();
+		// filter_var_array() keeps nested arrays: each row stays array( 'term_id' => ..., 'order' => ... ).
+		/** @var array<int|string, mixed> $taxonomy_ordering_data */
 		$taxonomy_ordering_data = is_array( $raw_data ) ? filter_var_array( $raw_data, FILTER_SANITIZE_NUMBER_INT ) : array();
 		$base_index             = isset( $_POST['base_index'] ) ? (int) $_POST['base_index'] : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing
 

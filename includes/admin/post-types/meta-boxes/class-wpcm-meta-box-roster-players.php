@@ -168,10 +168,10 @@ class WPCM_Meta_Box_Roster_Players {
 		$seasons = wp_get_post_terms( $post_id, 'wpcm_season', array( 'fields' => 'ids' ) );
 		foreach ( $players as $player ) {
 			if ( ! empty( $teams ) && is_array( $teams ) ) {
-				wp_set_post_terms( $player, $teams[0], 'wpcm_team', true );
+				wp_set_post_terms( $player, array( $teams[0] ), 'wpcm_team', true );
 			}
 			if ( ! empty( $seasons ) && is_array( $seasons ) ) {
-				wp_set_post_terms( $player, $seasons[0], 'wpcm_season', true );
+				wp_set_post_terms( $player, array( $seasons[0] ), 'wpcm_season', true );
 			}
 		}
 

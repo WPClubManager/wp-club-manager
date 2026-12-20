@@ -265,7 +265,14 @@ class WPCM_Meta_Box_Match_Details {
 			$wpcm_referee = sanitize_text_field( $wpcm_referee );
 			update_post_meta( $post_id, 'wpcm_referee', $wpcm_referee );
 			$options = (array) get_option( 'wpcm_referee_list', array() );
-			$options = array_values( array_filter( $options, 'strlen' ) );
+			$options = array_values(
+				array_filter(
+					$options,
+					static function ( $option ) {
+						return is_scalar( $option ) && '' !== (string) $option;
+					}
+				)
+			);
 			if ( '' !== $wpcm_referee && ! in_array( $wpcm_referee, $options, true ) ) {
 				$options[] = $wpcm_referee;
 				update_option( 'wpcm_referee_list', $options );

@@ -98,7 +98,7 @@ class WPCM_Admin_Setup_Wizard {
 		wp_register_script( 'wpcm-setup-js', WPCM()->plugin_url() . '/assets/js/admin/wpcm-setup.min.js', array( 'jquery-locationpicker' ), WPCM_VERSION, false );
 
 		$step = WPCM_Admin_Settings::get_request_var( 'save_step' );
-		if ( $step && ! empty( $this->steps[ $this->step ]['handler'] ) && is_callable( $this->steps[ $this->step ]['handler'] ) ) {
+		if ( $step && ! empty( $this->steps[ $this->step ]['handler'] ) ) {
 			call_user_func( $this->steps[ $this->step ]['handler'] );
 		}
 
@@ -406,7 +406,7 @@ class WPCM_Admin_Setup_Wizard {
 						'post_status' => 'publish',
 					)
 				);
-				if ( $table_id && ! is_wp_error( $table_id ) ) {
+				if ( $table_id ) {
 					wp_set_object_terms( $table_id, array( $season_id ), 'wpcm_season' );
 					wp_set_object_terms( $table_id, array( $comp_id ), 'wpcm_comp' );
 					if ( $team_id ) {
@@ -424,7 +424,7 @@ class WPCM_Admin_Setup_Wizard {
 						'post_status' => 'publish',
 					)
 				);
-				if ( $roster_id && ! is_wp_error( $roster_id ) ) {
+				if ( $roster_id ) {
 					wp_set_object_terms( $roster_id, array( $season_id ), 'wpcm_season' );
 					if ( $team_id ) {
 						wp_set_object_terms( $roster_id, array( $team_id ), 'wpcm_team' );
@@ -527,7 +527,7 @@ class WPCM_Admin_Setup_Wizard {
 			if ( 'term_exists' === $result->get_error_code() ) {
 				$term_id = (int) $result->get_error_data();
 			}
-		} elseif ( isset( $result['term_id'] ) ) {
+		} else {
 			$term_id = (int) $result['term_id'];
 		}
 

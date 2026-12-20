@@ -137,7 +137,7 @@ function wpcm_match_players_item_order() {
 		clean_post_cache( $item_id );
 		++$counter;
 	}
-	wp_die( 1 );
+	wp_die( '1' );
 }
 add_action( 'wp_ajax_item_sort', 'wpcm_match_players_item_order' );
 

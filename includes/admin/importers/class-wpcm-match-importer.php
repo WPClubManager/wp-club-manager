@@ -167,7 +167,7 @@ if ( class_exists( 'WP_Importer' ) ) {
 				);
 				$id   = wp_insert_post( $args );
 
-				if ( ! $id || is_wp_error( $id ) ) {
+				if ( ! $id ) {
 					++$this->skipped;
 					continue;
 				}
