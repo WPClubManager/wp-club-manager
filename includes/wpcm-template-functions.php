@@ -282,9 +282,8 @@ if ( ! function_exists( 'wpclubmanager_template_single_player_dropdown' ) ) {
 		$teams  = wp_get_object_terms( $post->ID, 'wpcm_team' );
 		$season = get_current_season();
 
+		$player_teams = array();
 		if ( is_array( $teams ) ) {
-
-			$player_teams = array();
 
 			foreach ( $teams as $team ) {
 
@@ -301,7 +300,7 @@ if ( ! function_exists( 'wpclubmanager_template_single_player_dropdown' ) ) {
 			'meta_key'    => 'wpcm_number',
 		);
 
-		if ( is_array( $teams ) ) {
+		if ( ! empty( $player_teams ) ) {
 			$args['tax_query'][] = array(
 				'taxonomy' => 'wpcm_team',
 				'field'    => 'term_id',
@@ -309,7 +308,8 @@ if ( ! function_exists( 'wpclubmanager_template_single_player_dropdown' ) ) {
 			);
 		}
 
-		if ( is_array( $season ) ) {
+		// No seasons yet: a null season id would match no players at all.
+		if ( is_array( $season ) && ! empty( $season['id'] ) ) {
 			$args['tax_query'][] = array(
 				'taxonomy' => 'wpcm_season',
 				'field'    => 'term_id',
@@ -322,20 +322,10 @@ if ( ! function_exists( 'wpclubmanager_template_single_player_dropdown' ) ) {
 
 		foreach ( $player_posts as $player_post ) :
 
-			$custom = get_post_custom( $player_post->ID );
+			$number = get_post_meta( $player_post->ID, 'wpcm_number', true );
 
-			$players[ get_permalink( $player_post->ID ) ] = ( null === $custom['wpcm_number'][0] ? '' : $custom['wpcm_number'][0] . '. ' ) . get_the_title( $player_post->ID );
+			$players[ get_permalink( $player_post->ID ) ] = ( '' === (string) $number ? '' : $number . '. ' ) . get_the_title( $player_post->ID );
 		endforeach;
-
-		$custom = get_post_custom();
-
-		if ( null === $custom['wpcm_number'][0] ) {
-			$number = '-';
-			$name   = get_the_title( $post->ID );
-		} else {
-			$number = $custom['wpcm_number'][0];
-			$name   = $number . '. ' . get_the_title( $post->ID );
-		}
 
 		echo wpcm_form_dropdown( 'switch-player-profile', $players, get_permalink(), array( 'onchange' => 'window.location = this.value;' ) ); // phpcs:ignore
 	}
@@ -356,9 +346,8 @@ if ( ! function_exists( 'wpclubmanager_template_single_staff_dropdown' ) ) {
 
 		$teams = wp_get_object_terms( $post->ID, 'wpcm_team' );
 
+		$staff_teams = array();
 		if ( is_array( $teams ) ) {
-
-			$staff_teams = array();
 
 			foreach ( $teams as $team ) {
 
@@ -366,16 +355,16 @@ if ( ! function_exists( 'wpclubmanager_template_single_staff_dropdown' ) ) {
 			}
 		}
 
+		// Staff have no shirt numbers, so list them by name.
 		$args = array(
-			'post_type'   => 'wpcm_player',
+			'post_type'   => 'wpcm_staff',
 			'tax_query'   => array(),
 			'numberposts' => -1,
-			'orderby'     => 'meta_value_num',
+			'orderby'     => 'title',
 			'order'       => 'ASC',
-			'meta_key'    => 'wpcm_number',
 		);
 
-		if ( is_array( $teams ) ) {
+		if ( ! empty( $staff_teams ) ) {
 			$args['tax_query'][] = array(
 				'taxonomy' => 'wpcm_team',
 				'field'    => 'term_id',
@@ -387,8 +376,6 @@ if ( ! function_exists( 'wpclubmanager_template_single_staff_dropdown' ) ) {
 		$players      = array();
 
 		foreach ( $player_posts as $player_post ) :
-
-			$custom = get_post_custom( $player_post->ID );
 
 			$players[ get_permalink( $player_post->ID ) ] = get_the_title( $player_post->ID );
 		endforeach;
