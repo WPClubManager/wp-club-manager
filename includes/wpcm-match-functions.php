@@ -112,30 +112,32 @@ if ( ! function_exists( 'wpcm_match_post_input' ) ) {
  * @since 1.1.9
  */
 function wpcm_match_players_item_order() {
-	$nonce = filter_input( INPUT_POST, 'wpcm_nonce', FILTER_UNSAFE_RAW );
+	$nonce = wpcm_match_post_input( 'wpcm_nonce', FILTER_UNSAFE_RAW );
 	if ( ! isset( $nonce ) || ! wp_verify_nonce( sanitize_text_field( $nonce ), 'wpclubmanager_save_data' ) ) {
-		die( 'Permissions check failed' );
+		wp_die( 'Permissions check failed' );
 	}
 
 	if ( ! current_user_can( 'edit_wpcm_matchs' ) ) { // phpcs:ignore WordPress.WP.Capabilities.Unknown
-		die( 'Permissions check failed' );
+		wp_die( 'Permissions check failed' );
 	}
 
 	global $wpdb;
 
-	$ids = filter_input( INPUT_POST, 'order', FILTER_UNSAFE_RAW );
-	$ids = sanitize_text_field( $ids );
+	$ids = wpcm_match_post_input( 'order', FILTER_UNSAFE_RAW );
+	$ids = sanitize_text_field( (string) $ids );
 
 	$order   = array_map( 'intval', explode( ',', $ids ) );
 	$counter = 0;
 	foreach ( $order as $item_id ) {
-		if ( ! is_int( $item_id ) ) {
+		// Only players are sorted from the match screen; leave every other post alone.
+		if ( $item_id <= 0 || 'wpcm_player' !== get_post_type( $item_id ) ) {
 			continue;
 		}
-		$wpdb->update( $wpdb->posts, array( 'menu_order' => $counter ), array( 'ID' => $item_id ) );
+		$wpdb->update( $wpdb->posts, array( 'menu_order' => $counter ), array( 'ID' => $item_id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		clean_post_cache( $item_id );
 		++$counter;
 	}
-	die( 1 );
+	wp_die( 1 );
 }
 add_action( 'wp_ajax_item_sort', 'wpcm_match_players_item_order' );
 
