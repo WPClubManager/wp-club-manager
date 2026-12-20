@@ -5,7 +5,7 @@
  */
 
 import { test, expect } from './helpers/fixtures';
-import { cell, editPost, listScreen, publish, row, selectedValues } from './helpers/admin';
+import { cell, editPost, listScreen, publish, row, selectedValues, visit } from './helpers/admin';
 import { addTerm, createPlayer, createRoster, updatePlayer } from './helpers/wpcm';
 import { uid } from './helpers/env';
 
@@ -73,7 +73,7 @@ test.describe( 'Admin: players', () => {
 		await publish( page );
 
 		const player = await rest.get( `wp/v2/wpcm_player/${ id }` );
-		await page.goto( player.link );
+		await visit( page, player.link );
 		const meta = page.locator( '.wpcm-profile-meta, .wpcm-player-info, article' ).first();
 		await expect( page.getByRole( 'heading', { name: `Marcus Profile${ u }` } ).first() ).toBeVisible();
 		await expect( meta.locator( 'tr', { hasText: 'Squad No.' } ) ).toContainText( '9' );
@@ -140,7 +140,7 @@ test.describe( 'Admin: players', () => {
 		await expect( box.locator( '#wpcm_team-0_season-0 input.player-stats-total-goals' ) ).toHaveValue( '4' );
 
 		const player = await rest.get( `wp/v2/wpcm_player/${ id }` );
-		await page.goto( player.link );
+		await visit( page, player.link );
 		const stats = page.locator( '.wpcm-profile-stats, .wpcm-player-stats' ).first();
 		await expect( stats.locator( 'span[data-index="goals"]' ).first() ).toHaveText( '4' );
 		await expect( stats.locator( 'span[data-index="assists"]' ).first() ).toHaveText( '2' );
@@ -165,7 +165,7 @@ test.describe( 'Admin: players', () => {
 		await expect( page.locator( '#wpclubmanager-player-display input#goals' ) ).toBeChecked();
 
 		const player = await rest.get( `wp/v2/wpcm_player/${ id }` );
-		await page.goto( player.link );
+		await visit( page, player.link );
 		await expect( page.locator( 'span[data-index="goals"]' ).first() ).toBeAttached();
 		await expect( page.locator( 'span[data-index="redcards"]' ) ).toHaveCount( 0 );
 		await expect( page.locator( 'span[data-index="og"]' ) ).toHaveCount( 0 );
@@ -195,7 +195,7 @@ test.describe( 'Admin: players', () => {
 		const roster = await createRoster( page, rest, { title: `New Signing Roster ${ u }`, season, team } );
 		const id = await createPlayer( page, rest, { first: 'New', last: `Signing${ u }`, roster } );
 		const player = await rest.get( `wp/v2/wpcm_player/${ id }` );
-		await page.goto( player.link );
+		await visit( page, player.link );
 		await expect( page.locator( 'span[data-index="rating"]' ).first() ).toHaveText( '0.00' );
 		await expect( page.locator( 'span[data-index="appearances"]' ).first() ).toHaveText( '0' );
 	} );
@@ -216,7 +216,7 @@ test.describe( 'Admin: players', () => {
 	test.fixme( 'the profile shows the nationality flag image', async ( { page, rest } ) => {
 		const id = await createPlayer( page, rest, { first: 'Flag', last: `Bearer${ uid() }`, natl: 'fr' } );
 		const player = await rest.get( `wp/v2/wpcm_player/${ id }` );
-		await page.goto( player.link );
+		await visit( page, player.link );
 		const flag = page.locator( 'tr', { hasText: 'Birthplace' } ).locator( 'img.flag' );
 		await expect( flag ).toHaveAttribute( 'src', /assets\/images\/flags\/fr\.png$/ );
 		expect( await flag.evaluate( ( img: HTMLImageElement ) => img.naturalWidth ) ).toBeGreaterThan( 0 );
@@ -242,7 +242,7 @@ test.describe( 'Admin: players', () => {
 		const u = uid();
 		const season = await rest.createTerm( 'wpcm_season', { name: `Rest Season ${ u }` } );
 		const player = await rest.createPost( 'wpcm_player', { title: `Rest Player ${ u }`, wpcm_season: [ season.id ] } );
-		const res = await page.goto( player.link );
+		const res = await visit( page, player.link );
 		expect( res?.status() ).toBe( 200 );
 		await expect( page.getByText( 'Fatal error' ) ).toHaveCount( 0 );
 		await expect( page.locator( 'span[data-index="goals"]' ).first() ).toBeVisible();

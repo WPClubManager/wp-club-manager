@@ -4,7 +4,7 @@
  */
 
 import { test, expect } from './helpers/fixtures';
-import { cell, editPost, listScreen, newPost, publish, row, saveDraft } from './helpers/admin';
+import { cell, editPost, listScreen, newPost, publish, row, saveDraft, visit } from './helpers/admin';
 import { PNG_1PX } from './helpers/rest';
 import { addTerm, addVenue, createClub, createTable, updateClub, venueCheckbox } from './helpers/wpcm';
 import { uid } from './helpers/env';
@@ -42,7 +42,7 @@ test.describe( 'Admin: clubs', () => {
 		expect( await cell( page, id, 'venue' ) ).toBe( `Club Park ${ u }` );
 
 		const club = await rest.get( `wp/v2/wpcm_club/${ id }` );
-		await page.goto( club.link );
+		await visit( page, club.link );
 		const details = page.locator( '.wpcm-club-details' );
 		await expect( details.locator( 'h2.entry-title' ) ).toContainText( `Detail Town ${ u }` );
 		await expect( details.locator( 'tr', { hasText: 'Formed' } ) ).toContainText( '1888' );
@@ -82,7 +82,7 @@ test.describe( 'Admin: clubs', () => {
 		const parent = await createClub( page, rest, { title: `Heritage ${ u }`, formed: '1875', honours: 'Old Cup 1901', venue } );
 		const child = await createClub( page, rest, { title: `Heritage Ladies ${ u }`, parent } );
 		const club = await rest.get( `wp/v2/wpcm_club/${ child }` );
-		await page.goto( club.link );
+		await visit( page, club.link );
 		await expect( page.locator( '.wpcm-club-details tr', { hasText: 'Formed' } ) ).toContainText( '1875' );
 		await expect( page.locator( '.wpcm-club-details tr', { hasText: 'Honours' } ) ).toContainText( 'Old Cup 1901' );
 		await expect( page.locator( '.wpcm-club-details tr', { hasText: 'Ground' } ).first() ).toContainText( `Heritage Ground ${ u }` );
@@ -117,7 +117,7 @@ test.describe( 'Admin: clubs', () => {
 		await editPost( page, id );
 		await expect( page.locator( '#_wpcm_club_honours' ) ).toHaveValue( 'FA Cup 1999\nLeague 2001' );
 		const club = await rest.get( `wp/v2/wpcm_club/${ id }` );
-		await page.goto( club.link );
+		await visit( page, club.link );
 		const honours = page.locator( '.wpcm-club-details tr', { hasText: 'Honours' } ).locator( 'td' );
 		await expect( honours ).not.toContainText( '<br' );
 		expect( await honours.innerText() ).toMatch( /FA Cup 1999\s*\n\s*League 2001/ );
@@ -152,7 +152,7 @@ test.describe( 'Admin: clubs', () => {
 	test.fixme( 'a club without a home venue renders its page without PHP warnings', async ( { page, rest, guard } ) => {
 		const id = await createClub( page, rest, { title: `Nomads ${ uid() }` } );
 		const club = await rest.get( `wp/v2/wpcm_club/${ id }` );
-		await page.goto( club.link );
+		await visit( page, club.link );
 		await guard.settle();
 		expect( guard.php ).toEqual( [] );
 		await expect( page.locator( '.wpcm-club-details tr', { hasText: 'Ground' } ) ).toHaveCount( 0 );

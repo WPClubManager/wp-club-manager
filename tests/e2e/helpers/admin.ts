@@ -117,3 +117,13 @@ export function row( page: Page, id: number ): Locator {
 export async function cell( page: Page, id: number, column: string ): Promise<string> {
 	return ( await row( page, id ).locator( `td.column-${ column }` ).innerText() ).trim();
 }
+
+/**
+ * Open a front-end URL and expect a 200. Waits for DOMContentLoaded only:
+ * venue maps pull in third-party scripts that can delay the load event.
+ */
+export async function visit( page: Page, url: string ) {
+	const res = await page.goto( url, { waitUntil: 'domcontentloaded' } );
+	expect( res?.status(), `HTTP status of ${ url }` ).toBe( 200 );
+	return res;
+}

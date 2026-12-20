@@ -320,7 +320,18 @@ async function fillMatch( page: Page, m: Partial<MatchInput> ) {
 		await page.locator( '#wpcm_neutral' ).setChecked( m.neutral );
 	}
 	if ( m.referee !== undefined ) {
-		await page.locator( '#wpcm_referee' ).fill( m.referee );
+		// With a saved referee list the field is combified: a hidden input
+		// keeps the id and name, and a visible text input drives it.
+		const combo = page.locator( '#wpclubmanager-match-details .ui-combobox-input' );
+		if ( await combo.count() ) {
+			await combo.fill( m.referee );
+			await combo.blur();
+			await page.locator( '#wpcm_referee' ).evaluate( ( el, v ) => {
+				( el as HTMLInputElement ).value = v;
+			}, m.referee );
+		} else {
+			await page.locator( '#wpcm_referee' ).fill( m.referee );
+		}
 	}
 	if ( m.attendance !== undefined ) {
 		await page.fill( '#wpcm_attendance', m.attendance );
@@ -361,8 +372,11 @@ async function fillMatch( page: Page, m: Partial<MatchInput> ) {
 		await setEditorContent( page, 'post_content', m.report );
 	}
 	if ( m.video !== undefined ) {
-		await page.locator( '#wpclubmanager-match-video .wpcm-add-video' ).click().catch( () => undefined );
-		await page.locator( '#_wpcm_video' ).fill( m.video );
+		const field = page.locator( '#wpcm_video' );
+		if ( ! ( await field.isVisible() ) ) {
+			await page.locator( '.wpcm-add-video' ).click();
+		}
+		await field.fill( m.video );
 	}
 }
 
