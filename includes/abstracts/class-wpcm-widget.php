@@ -64,6 +64,11 @@ abstract class WPCM_Widget extends WP_Widget {
 	 * @return bool
 	 */
 	public function get_cached_widget( $args ) {
+		// Widgets rendered with the_widget() have no instance id, so they cannot share a cache slot.
+		if ( empty( $args['widget_id'] ) ) {
+			return false;
+		}
+
 		$cache = wp_cache_get( apply_filters( 'wpclubmanager_cached_widget_id', $this->widget_id ), 'widget' );
 
 		if ( ! is_array( $cache ) ) {
@@ -88,7 +93,28 @@ abstract class WPCM_Widget extends WP_Widget {
 	 * @return string
 	 */
 	public function cache_widget( $args, $content ) {
-		wp_cache_set( apply_filters( 'wpclubmanager_cached_widget_id', $this->widget_id ), array( $args['widget_id'] => $content ), 'widget' );
+		if ( empty( $args['widget_id'] ) ) {
+			return $content;
+		}
+
+		$cache_key = apply_filters( 'wpclubmanager_cached_widget_id', $this->widget_id );
+		$cache     = wp_cache_get( $cache_key, 'widget' );
+
+		if ( ! is_array( $cache ) ) {
+			$cache = array();
+		}
+
+		// Keep other instances of this widget cached alongside this one.
+		$cache[ $args['widget_id'] ] = $content;
+
+		/**
+		 * Filter how long widget output is cached, in seconds.
+		 *
+		 * Output depends on the current date (fixtures, results, birthdays), so it must expire.
+		 */
+		$expire = (int) apply_filters( 'wpclubmanager_widget_cache_expiration', HOUR_IN_SECONDS, $this->widget_id );
+
+		wp_cache_set( $cache_key, $cache, 'widget', $expire );
 
 		return $content;
 	}
@@ -228,6 +254,14 @@ abstract class WPCM_Widget extends WP_Widget {
 					<?php
 					break;
 				case 'number':
+					$setting = wp_parse_args(
+						$setting,
+						array(
+							'step' => 1,
+							'min'  => '',
+							'max'  => '',
+						)
+					);
 					?>
 					<p class="wpcm-widget-admin">
 						<label for="<?php echo esc_attr( $this->get_field_id( $key ) ); ?>"><?php echo esc_html( $setting['label'] ); ?></label>
