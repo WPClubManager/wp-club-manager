@@ -546,10 +546,14 @@ if ( ! function_exists( 'wpcm_sort_table_clubs' ) ) {
 				continue;
 			}
 
-			if ( wpcm_array_value( $a->wpcm_stats, $priority['column'], 0 ) !== wpcm_array_value( $b->wpcm_stats, $priority['column'], 0 ) ) {
+			// Compare as numbers: 0 and 0.0 (or '3' and 3) must tie, not fall into the "differs" branch.
+			$a_value = wpcm_stat_number( wpcm_array_value( $a->wpcm_stats, $priority['column'], 0 ) );
+			$b_value = wpcm_stat_number( wpcm_array_value( $b->wpcm_stats, $priority['column'], 0 ) );
+
+			if ( (float) $a_value !== (float) $b_value ) {
 
 				// Compare column values
-				$output = wpcm_array_value( $a->wpcm_stats, $priority['column'], 0 ) - wpcm_array_value( $b->wpcm_stats, $priority['column'], 0 );
+				$output = $a_value - $b_value;
 
 				// Flip value if descending order
 				if ( 'DESC' === $priority['order'] ) {
