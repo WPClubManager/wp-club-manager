@@ -150,6 +150,32 @@ class PeopleShortcodesTest extends WPCMTestCase {
 		$this->assertSame( array( 'Ten Player', 'Nine Player', 'Two Player' ), $this->order_of( $html, array( 'Ten Player', 'Two Player', 'Nine Player' ) ) );
 	}
 
+	/**
+	 * Players without a squad number were excluded because the query used
+	 * meta_key => wpcm_number, which drops posts without that meta row.
+	 * Expected: numbered players first (by number), then unnumbered (by name).
+	 */
+	public function test_player_list_unnumbered_players_shown_ordered_last() {
+		$this->player( 'Num Ten', array( 'wpcm_number' => '10' ) );
+		$this->player( 'No Number Zed' );
+		$this->player( 'Num Two', array( 'wpcm_number' => '2' ) );
+		$this->player( 'No Number Abe' );
+
+		$html = $this->render( 'WPCM_Shortcode_Player_List', array( 'id' => $this->roster, 'columns' => 'name' ) );
+
+		// All four players must appear.
+		$this->assertStringContainsString( 'Num Ten', $this->text( $html ) );
+		$this->assertStringContainsString( 'No Number Zed', $this->text( $html ) );
+		$this->assertStringContainsString( 'Num Two', $this->text( $html ) );
+		$this->assertStringContainsString( 'No Number Abe', $this->text( $html ) );
+
+		// Numbered first (2, 10), then unnumbered alphabetically.
+		$this->assertSame(
+			array( 'Num Two', 'Num Ten', 'No Number Abe', 'No Number Zed' ),
+			$this->order_of( $html, array( 'Num Ten', 'No Number Zed', 'Num Two', 'No Number Abe' ) )
+		);
+	}
+
 	public function test_player_list_orders_by_name_and_stat() {
 		$this->player( 'Charlie Player', array( 'wpcm_number' => '1' ), array( 'goals' => 5 ) );
 		$this->player( 'Alpha Player', array( 'wpcm_number' => '2' ), array( 'goals' => 12 ) );
@@ -477,6 +503,73 @@ class PeopleShortcodesTest extends WPCMTestCase {
 
 	public function test_player_gallery_empty_roster() {
 		$this->assertSame( '', trim( $this->render( 'WPCM_Shortcode_Player_Gallery', array( 'id' => $this->roster() ) ) ) );
+	}
+
+	/**
+	 * Players without a squad number were excluded from the gallery because
+	 * the query used meta_key => wpcm_number, which WP_Query treats as an
+	 * INNER JOIN (posts without the meta are dropped).
+	 * Expected: numbered players first (by number), then unnumbered (by name).
+	 */
+	public function test_player_gallery_unnumbered_players_shown_ordered_last() {
+		$this->player( 'Num Ten', array( 'wpcm_number' => '10' ) );
+		$this->player( 'No Number Zed' );  // no squad number
+		$this->player( 'Num Two', array( 'wpcm_number' => '2' ) );
+		$this->player( 'No Number Abe' );  // no squad number
+
+		$html = $this->render( 'WPCM_Shortcode_Player_Gallery', array( 'id' => $this->roster ) );
+
+		// All four players must appear.
+		$this->assertStringContainsString( 'Num Ten', $this->text( $html ) );
+		$this->assertStringContainsString( 'No Number Zed', $this->text( $html ) );
+		$this->assertStringContainsString( 'Num Two', $this->text( $html ) );
+		$this->assertStringContainsString( 'No Number Abe', $this->text( $html ) );
+
+		// Numbered players first (2, 10), then unnumbered alphabetically (Abe, Zed).
+		$this->assertSame(
+			array( 'Num Two', 'Num Ten', 'No Number Abe', 'No Number Zed' ),
+			$this->order_of( $html, array( 'Num Ten', 'No Number Zed', 'Num Two', 'No Number Abe' ) )
+		);
+	}
+
+	/**
+	 * DESC order reverses the numbered section but unnumbered still sort by name.
+	 */
+	public function test_player_gallery_number_order_desc() {
+		$this->player( 'Num One', array( 'wpcm_number' => '1' ) );
+		$this->player( 'No Number', );
+		$this->player( 'Num Three', array( 'wpcm_number' => '3' ) );
+
+		$html = $this->render( 'WPCM_Shortcode_Player_Gallery', array( 'id' => $this->roster, 'order' => 'DESC' ) );
+
+		$this->assertSame(
+			array( 'Num Three', 'Num One', 'No Number' ),
+			$this->order_of( $html, array( 'Num One', 'No Number', 'Num Three' ) )
+		);
+	}
+
+	/**
+	 * In league mode there are no rosters, so the gallery must fall back to
+	 * querying players by their club meta.
+	 */
+	public function test_player_gallery_league_mode_shows_club_players() {
+		update_option( 'wpcm_mode', 'league' );
+		$club  = self::factory()->post->create( array( 'post_type' => 'wpcm_club' ) );
+		$other = self::factory()->post->create( array( 'post_type' => 'wpcm_club' ) );
+
+		$a = self::factory()->post->create( array( 'post_type' => 'wpcm_player', 'post_title' => 'League Alpha', 'post_status' => 'publish' ) );
+		$b = self::factory()->post->create( array( 'post_type' => 'wpcm_player', 'post_title' => 'League Bravo', 'post_status' => 'publish' ) );
+		$c = self::factory()->post->create( array( 'post_type' => 'wpcm_player', 'post_title' => 'Other Club Player', 'post_status' => 'publish' ) );
+		update_post_meta( $a, '_wpcm_player_club', (string) $club );
+		update_post_meta( $a, 'wpcm_number', '1' );
+		update_post_meta( $b, '_wpcm_player_club', (string) $club );
+		update_post_meta( $c, '_wpcm_player_club', (string) $other );
+
+		$html = $this->render( 'WPCM_Shortcode_Player_Gallery', array( 'id' => (string) $club ) );
+
+		$this->assertStringContainsString( 'League Alpha', $this->text( $html ) );
+		$this->assertStringContainsString( 'League Bravo', $this->text( $html ) );
+		$this->assertStringNotContainsString( 'Other Club Player', $this->text( $html ) );
 	}
 
 	// -----------------------------------------------------------------------
