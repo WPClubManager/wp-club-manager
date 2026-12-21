@@ -45,16 +45,17 @@ class WPCM_Shortcode_Matches {
 		if ( '' === $limit ) {
 			$limit = -1;
 		}
-		if ( -1 === $comp ) {
+		// Shortcode attributes are strings: "-1" means all.
+		if ( '-1' === (string) $comp ) {
 			$comp = null;
 		}
-		if ( -1 === $season ) {
+		if ( '-1' === (string) $season ) {
 			$season = null;
 		}
-		if ( -1 === $team ) {
+		if ( '-1' === (string) $team ) {
 			$team = null;
 		}
-		if ( -1 === $month ) {
+		if ( '-1' === (string) $month ) {
 			$month = null;
 		}
 
@@ -68,7 +69,8 @@ class WPCM_Shortcode_Matches {
 
 		if ( false === $output ) {
 
-			$club = get_default_club();
+			$club  = get_default_club();
+			$order = 'ASC';
 			if ( '1' === $format ) {
 				$format = array( 'publish', 'future' );
 				$order  = 'ASC';
@@ -78,6 +80,8 @@ class WPCM_Shortcode_Matches {
 			} elseif ( '3' === $format ) {
 				$format = 'publish';
 				$order  = 'DESC';
+			} else {
+				$format = array( 'publish', 'future' );
 			}
 
 			// get matches
@@ -90,15 +94,6 @@ class WPCM_Shortcode_Matches {
 				'post_status'    => $format,
 				'posts_per_page' => $limit,
 			);
-
-			if ( '2' === $format ) {
-				$query_args['meta_query'] = array(
-					array(
-						'key'   => 'wpcm_played',
-						'value' => false,
-					),
-				);
-			}
 
 			if ( isset( $venue ) && 'home' === $venue ) {
 				$query_args['meta_query'] = array(

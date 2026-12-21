@@ -52,6 +52,7 @@ class WPCM_AJAX {
 	 * Match_list_shortcode_ajax function.
 	 */
 	public function match_opponents_shortcode() {
+		self::check_dialog_permission();
 		?>
 
 		<div id="wpcm-thickbox-match_opponents" class="wrap wpcm-thickbox-content">
@@ -235,13 +236,14 @@ class WPCM_AJAX {
 
 		<?php
 		self::scripts();
-		die();
+		wp_die();
 	}
 
 	/**
 	 * Match_list_shortcode_ajax function.
 	 */
 	public function match_list_shortcode() {
+		self::check_dialog_permission();
 
 		?>
 
@@ -419,13 +421,14 @@ class WPCM_AJAX {
 
 		<?php
 		self::scripts();
-		die();
+		wp_die();
 	}
 
 	/**
 	 * player_list_shortcode_ajax function.
 	 */
 	public function player_list_shortcode() {
+		self::check_dialog_permission();
 
 		$player_stats_names = wpcm_get_player_stats_names();
 		$stats              = wpcm_get_player_all_names();
@@ -566,13 +569,14 @@ class WPCM_AJAX {
 
 		<?php
 		self::scripts();
-		die();
+		wp_die();
 	}
 
 	/**
 	 * Player_list_shortcode_ajax function.
 	 */
 	public function player_gallery_shortcode() {
+		self::check_dialog_permission();
 
 		$player_stats_names = wpcm_get_player_stats_names();
 		?>
@@ -688,13 +692,14 @@ class WPCM_AJAX {
 
 		<?php
 		self::scripts();
-		die();
+		wp_die();
 	}
 
 	/**
 	 * staff_list_shortcode_ajax function.
 	 */
 	public function staff_list_shortcode() {
+		self::check_dialog_permission();
 
 		$columns = array(
 			'flag'   => __( 'Flag', 'wp-club-manager' ),
@@ -832,13 +837,14 @@ class WPCM_AJAX {
 
 		<?php
 		self::scripts();
-		die();
+		wp_die();
 	}
 
 	/**
 	 * staff_list_shortcode_ajax function.
 	 */
 	public function staff_gallery_shortcode() {
+		self::check_dialog_permission();
 
 		?>
 
@@ -887,9 +893,6 @@ class WPCM_AJAX {
 				<select id="orderby" name="orderby">
 					<option value="name"><?php esc_html_e( 'Alphabetical', 'wp-club-manager' ); ?></option>
 					<option value="menu_order"><?php esc_html_e( 'Page order', 'wp-club-manager' ); ?></option>
-					<?php foreach ( $player_stats_names as $key => $val ) { ?>
-						<option value="<?php echo esc_html( $key ); ?>"><?php echo esc_html( $val ); ?></option>
-					<?php } ?>
 				</select>
 			</p>
 			<p>
@@ -952,16 +955,18 @@ class WPCM_AJAX {
 
 		<?php
 		self::scripts();
-		die();
+		wp_die();
 	}
 
 	/**
 	 * Standings_table_shortcode_ajax function.
 	 */
 	public function league_table_shortcode() {
+		self::check_dialog_permission();
 
 		$labels  = wpcm_get_preset_labels( 'standings', 'label' );
-		$columns = explode( ',', get_option( 'wpcm_standings_columns_display' ) );
+		$columns = explode( ',', (string) get_option( 'wpcm_standings_columns_display', '' ) );
+		$stats   = array();
 		foreach ( $columns as $column ) {
 			if ( array_key_exists( $column, $labels ) ) {
 				$stats[ $column ] = $labels[ $column ];
@@ -1054,13 +1059,14 @@ class WPCM_AJAX {
 
 		<?php
 		self::scripts();
-		die();
+		wp_die();
 	}
 
 	/**
 	 * map_map_shortcode_ajax function.
 	 */
 	public function map_venue_shortcode() {
+		self::check_dialog_permission();
 
 		?>
 
@@ -1103,7 +1109,19 @@ class WPCM_AJAX {
 
 		<?php
 		self::scripts();
-		die();
+		wp_die();
+	}
+
+	/**
+	 * End the request unless the current user can use the editor dialogs.
+	 *
+	 * The dialogs insert shortcodes into the classic editor, so they are only
+	 * for users who can edit posts.
+	 */
+	private static function check_dialog_permission() {
+		if ( ! current_user_can( 'edit_posts' ) && ! current_user_can( 'edit_pages' ) ) {
+			wp_die( '-1' );
+		}
 	}
 
 	/**
@@ -1260,11 +1278,11 @@ class WPCM_AJAX {
 	public static function rated() {
 
 		if ( ! current_user_can( 'manage_wpclubmanager' ) ) { // phpcs:ignore WordPress.WP.Capabilities.Unknown
-			die( - 1 );
+			wp_die( '-1' );
 		}
 		update_option( 'wpclubmanager_admin_footer_text_rated', 1 );
 
-		exit();
+		wp_die();
 	}
 }
 

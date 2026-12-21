@@ -86,9 +86,6 @@ class WPCM_Shortcode_Staff_List {
 					unset( $stats[ $key ] );
 				}
 			}
-			if ( array_intersect_key( array_flip( $stats ), $stats_labels ) ) {
-				$limit = -1;
-			}
 
 			$orderby = strtolower( $orderby );
 			$order   = strtoupper( $order );
@@ -126,7 +123,7 @@ class WPCM_Shortcode_Staff_List {
 								$staff_details[ $employee->ID ][ $stat ] = '<a href="' . get_permalink( $employee->ID ) . '">' . wpcm_get_player_thumbnail( $employee->ID, 'staff_thumbnail' ) . '</a>';
 								break;
 							case 'flag':
-								$staff_details[ $employee->ID ][ $stat ] = '<img class="flag" src="' . WPCM_URL . 'assets/images/flags/' . get_post_meta( $employee->ID, 'wpcm_natl', true ) . '.png" />';
+								$staff_details[ $employee->ID ][ $stat ] = wpcm_get_flag_image( get_post_meta( $employee->ID, 'wpcm_natl', true ) );
 								break;
 							case 'name':
 								$staff_details[ $employee->ID ][ $stat ] = '<a href="' . get_permalink( $employee->ID ) . '">' . get_player_title( $employee->ID, $name_format ) . '</a>';
@@ -147,19 +144,13 @@ class WPCM_Shortcode_Staff_List {
 								$staff_details[ $employee->ID ][ $stat ] = wpcm_get_player_seasons( $employee->ID );
 								break;
 							case 'age':
-								$staff_details[ $employee->ID ][ $stat ] = get_age( get_post_meta( $employee->ID, 'wpcm_dob', true ) );
+								$dob                                     = get_post_meta( $employee->ID, 'wpcm_dob', true );
+								$staff_details[ $employee->ID ][ $stat ] = $dob ? get_age( $dob ) : '';
 								break;
 							case 'joined':
 								$staff_details[ $employee->ID ][ $stat ] = date_i18n( get_option( 'date_format' ), strtotime( $employee->post_date ) );
 								break;
 						}
-					}
-				}
-
-				if ( array_key_exists( $orderby, $atts ) ) {
-					$staff_details = subval_sort( $staff_details, $orderby );
-					if ( 'DESC' === $order ) {
-						$staff_details = array_reverse( $staff_details );
 					}
 				}
 

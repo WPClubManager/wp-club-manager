@@ -62,7 +62,8 @@ class WPCM_Meta_Box_Player_Display {
 			return;
 		}
 
-		$player_stats_data = filter_input( INPUT_POST, '_wpcm_custom_player_stats', FILTER_DEFAULT, FILTER_REQUIRE_ARRAY );
+		// Unticking every stat posts nothing, which means show none.
+		$player_stats_data = isset( $_POST['_wpcm_custom_player_stats'] ) && is_array( $_POST['_wpcm_custom_player_stats'] ) ? wp_unslash( $_POST['_wpcm_custom_player_stats'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Only the keys are used, sanitized below.
 		$player_stats      = array();
 		foreach ( $player_stats_data as $key => $value ) {
 			$player_stats[ sanitize_text_field( $key ) ] = '';

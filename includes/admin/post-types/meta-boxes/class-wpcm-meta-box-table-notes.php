@@ -46,9 +46,9 @@ class WPCM_Meta_Box_Table_Notes {
 			return;
 		}
 
-		$notes = filter_input( INPUT_POST, '_wpcm_table_notes', FILTER_UNSAFE_RAW );
-		if ( isset( $notes ) ) {
-			update_post_meta( $post_id, '_wpcm_table_notes', sanitize_text_field( $notes ) );
+		// Notes come from a textarea: keep the line breaks.
+		if ( isset( $_POST['_wpcm_table_notes'] ) ) {
+			update_post_meta( $post_id, '_wpcm_table_notes', sanitize_textarea_field( wp_unslash( $_POST['_wpcm_table_notes'] ) ) );
 		}
 	}
 }

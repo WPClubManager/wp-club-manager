@@ -31,16 +31,6 @@ parameters:
 			path: includes/WPCM_Plugin_Updater.php
 
 		-
-			message: "#^Undefined variable\\: \\$wp_scripts$#"
-			count: 1
-			path: includes/admin/class-wpcm-admin-assets.php
-
-		-
-			message: "#^Variable \\$wp_scripts in isset\\(\\) is never defined\\.$#"
-			count: 1
-			path: includes/admin/class-wpcm-admin-assets.php
-
-		-
 			message: "#^Left side of && is always true\\.$#"
 			count: 1
 			path: includes/admin/class-wpcm-admin-dashboard-widgets.php
@@ -96,32 +86,12 @@ parameters:
 			path: includes/admin/class-wpcm-admin-notices.php
 
 		-
-			message: "#^Access to an undefined property WPCM_Admin_Permalink_Settings\\:\\:\\$slugs\\.$#"
-			count: 4
-			path: includes/admin/class-wpcm-admin-permalink-settings.php
-
-		-
 			message: "#^Action callback returns int but should not return anything\\.$#"
 			count: 1
 			path: includes/admin/class-wpcm-admin-post-types.php
 
 		-
 			message: "#^Callback expects 2 parameters, \\$accepted_args is set to 100\\.$#"
-			count: 1
-			path: includes/admin/class-wpcm-admin-post-types.php
-
-		-
-			message: "#^Left side of && is always true\\.$#"
-			count: 1
-			path: includes/admin/class-wpcm-admin-post-types.php
-
-		-
-			message: "#^Offset 'away' does not exist on string\\.$#"
-			count: 1
-			path: includes/admin/class-wpcm-admin-post-types.php
-
-		-
-			message: "#^Offset 'home' does not exist on string\\.$#"
 			count: 1
 			path: includes/admin/class-wpcm-admin-post-types.php
 
@@ -156,83 +126,13 @@ parameters:
 			path: includes/admin/class-wpcm-admin-settings.php
 
 		-
-			message: "#^Parameter \\#2 \\$array of function implode expects array\\|null, string given\\.$#"
-			count: 1
-			path: includes/admin/class-wpcm-admin-settings.php
-
-		-
-			message: "#^Variable \\$columns might not be defined\\.$#"
-			count: 2
-			path: includes/admin/class-wpcm-admin-settings.php
-
-		-
-			message: "#^Variable \\$type might not be defined\\.$#"
-			count: 3
-			path: includes/admin/class-wpcm-admin-settings.php
-
-		-
 			message: "#^Binary operation \"\\+\" between string and 1 results in an error\\.$#"
 			count: 1
 			path: includes/admin/class-wpcm-admin-setup-wizard.php
 
 		-
-			message: "#^Parameter \\#1 \\$term_id of function update_term_meta expects int, array\\<string, int\\|string\\>\\|WP_Error given\\.$#"
-			count: 3
-			path: includes/admin/class-wpcm-admin-setup-wizard.php
-
-		-
-			message: "#^Variable \\$comp might not be defined\\.$#"
-			count: 1
-			path: includes/admin/class-wpcm-admin-setup-wizard.php
-
-		-
-			message: "#^Variable \\$comp_id might not be defined\\.$#"
-			count: 1
-			path: includes/admin/class-wpcm-admin-setup-wizard.php
-
-		-
-			message: "#^Variable \\$opponent_id might not be defined\\.$#"
-			count: 1
-			path: includes/admin/class-wpcm-admin-setup-wizard.php
-
-		-
-			message: "#^Variable \\$season might not be defined\\.$#"
-			count: 2
-			path: includes/admin/class-wpcm-admin-setup-wizard.php
-
-		-
-			message: "#^Variable \\$season_id might not be defined\\.$#"
-			count: 2
-			path: includes/admin/class-wpcm-admin-setup-wizard.php
-
-		-
 			message: "#^Callback expects 1 parameter, \\$accepted_args is set to 2\\.$#"
 			count: 15
-			path: includes/admin/class-wpcm-admin-taxonomies.php
-
-		-
-			message: "#^Parameter \\#1 \\$args of function get_terms expects array\\{taxonomy\\?\\: array\\<string\\>\\|string, object_ids\\?\\: array\\<int\\>\\|int, orderby\\?\\: string, order\\?\\: string, hide_empty\\?\\: bool\\|int, include\\?\\: array\\<int\\>\\|string, exclude\\?\\: array\\<int\\>\\|string, exclude_tree\\?\\: array\\<int\\>\\|string, \\.\\.\\.\\}, array\\{taxonomy\\: 'wpcm_jobs', hide_empty\\: false, exclude\\: int\\} given\\.$#"
-			count: 1
-			path: includes/admin/class-wpcm-admin-taxonomies.php
-
-		-
-			message: "#^Parameter \\#1 \\$args of function get_terms expects array\\{taxonomy\\?\\: array\\<string\\>\\|string, object_ids\\?\\: array\\<int\\>\\|int, orderby\\?\\: string, order\\?\\: string, hide_empty\\?\\: bool\\|int, include\\?\\: array\\<int\\>\\|string, exclude\\?\\: array\\<int\\>\\|string, exclude_tree\\?\\: array\\<int\\>\\|string, \\.\\.\\.\\}, array\\{taxonomy\\: 'wpcm_position', hide_empty\\: false, exclude\\: int\\} given\\.$#"
-			count: 1
-			path: includes/admin/class-wpcm-admin-taxonomies.php
-
-		-
-			message: "#^Parameter \\#1 \\$args of function get_terms expects array\\{taxonomy\\?\\: array\\<string\\>\\|string, object_ids\\?\\: array\\<int\\>\\|int, orderby\\?\\: string, order\\?\\: string, hide_empty\\?\\: bool\\|int, include\\?\\: array\\<int\\>\\|string, exclude\\?\\: array\\<int\\>\\|string, exclude_tree\\?\\: array\\<int\\>\\|string, \\.\\.\\.\\}, array\\{taxonomy\\: 'wpcm_season', hide_empty\\: false, exclude\\: int\\} given\\.$#"
-			count: 2
-			path: includes/admin/class-wpcm-admin-taxonomies.php
-
-		-
-			message: "#^Parameter \\#1 \\$args of function get_terms expects array\\{taxonomy\\?\\: array\\<string\\>\\|string, object_ids\\?\\: array\\<int\\>\\|int, orderby\\?\\: string, order\\?\\: string, hide_empty\\?\\: bool\\|int, include\\?\\: array\\<int\\>\\|string, exclude\\?\\: array\\<int\\>\\|string, exclude_tree\\?\\: array\\<int\\>\\|string, \\.\\.\\.\\}, array\\{taxonomy\\: 'wpcm_team', hide_empty\\: false, exclude\\: int\\} given\\.$#"
-			count: 1
-			path: includes/admin/class-wpcm-admin-taxonomies.php
-
-		-
-			message: "#^Parameter \\#1 \\$text of function esc_html expects string, float given\\.$#"
-			count: 2
 			path: includes/admin/class-wpcm-admin-taxonomies.php
 
 		-
@@ -246,16 +146,6 @@ parameters:
 			path: includes/admin/class-wpcm-admin-taxonomies.php
 
 		-
-			message: "#^Variable \\$latitude might not be defined\\.$#"
-			count: 1
-			path: includes/admin/class-wpcm-admin-taxonomies.php
-
-		-
-			message: "#^Variable \\$longitude might not be defined\\.$#"
-			count: 1
-			path: includes/admin/class-wpcm-admin-taxonomies.php
-
-		-
 			message: "#^Variable \\$term_meta in empty\\(\\) is never defined\\.$#"
 			count: 2
 			path: includes/admin/class-wpcm-admin-taxonomies.php
@@ -264,11 +154,6 @@ parameters:
 			message: "#^Variable \\$term_meta in isset\\(\\) is never defined\\.$#"
 			count: 2
 			path: includes/admin/class-wpcm-admin-taxonomies.php
-
-		-
-			message: "#^Method WPCM_Admin\\:\\:wpclubmanager_admin_rate_us\\(\\) should return string but empty return statement found\\.$#"
-			count: 1
-			path: includes/admin/class-wpcm-admin.php
 
 		-
 			message: "#^Call to an undefined method WPCM_Importer\\:\\:greet\\(\\)\\.$#"
@@ -291,11 +176,6 @@ parameters:
 			path: includes/admin/importers/class-wpcm-importer.php
 
 		-
-			message: "#^Variable \\$labels might not be defined\\.$#"
-			count: 1
-			path: includes/admin/importers/class-wpcm-match-importer.php
-
-		-
 			message: "#^Parameter \\#1 \\$post of function get_club_details expects array, WP_Post given\\.$#"
 			count: 1
 			path: includes/admin/post-types/meta-boxes/class-wpcm-meta-box-club-details.php
@@ -311,27 +191,7 @@ parameters:
 			path: includes/admin/post-types/meta-boxes/class-wpcm-meta-box-club-staff.php
 
 		-
-			message: "#^Parameter \\#2 \\$terms of function wp_set_post_terms expects array\\|string, int\\<min, \\-1\\>\\|int\\<1, max\\> given\\.$#"
-			count: 4
-			path: includes/admin/post-types/meta-boxes/class-wpcm-meta-box-match-details.php
-
-		-
-			message: "#^Parameter \\#2 \\$terms of function wp_set_post_terms expects array\\|string, int\\|false\\|null given\\.$#"
-			count: 4
-			path: includes/admin/post-types/meta-boxes/class-wpcm-meta-box-match-fixture.php
-
-		-
-			message: "#^Call to function is_array\\(\\) with string will always evaluate to false\\.$#"
-			count: 3
-			path: includes/admin/post-types/meta-boxes/class-wpcm-meta-box-match-players.php
-
-		-
 			message: "#^Comparison operation \"\\>\" between array\\<WP_Term\\>\\|WP_Error\\|false and 0 results in an error\\.$#"
-			count: 1
-			path: includes/admin/post-types/meta-boxes/class-wpcm-meta-box-match-players.php
-
-		-
-			message: "#^If condition is always true\\.$#"
 			count: 1
 			path: includes/admin/post-types/meta-boxes/class-wpcm-meta-box-match-players.php
 
@@ -361,34 +221,14 @@ parameters:
 			path: includes/admin/post-types/meta-boxes/class-wpcm-meta-box-match-players.php
 
 		-
-			message: "#^Result of && is always false\\.$#"
-			count: 3
-			path: includes/admin/post-types/meta-boxes/class-wpcm-meta-box-match-players.php
-
-		-
 			message: "#^Result of function wpcm_stats_value \\(void\\) is used\\.$#"
 			count: 2
-			path: includes/admin/post-types/meta-boxes/class-wpcm-meta-box-match-players.php
-
-		-
-			message: "#^Variable \\$season might not be defined\\.$#"
-			count: 1
 			path: includes/admin/post-types/meta-boxes/class-wpcm-meta-box-match-players.php
 
 		-
 			message: "#^Variable \\$seasonclass might not be defined\\.$#"
 			count: 1
 			path: includes/admin/post-types/meta-boxes/class-wpcm-meta-box-match-players.php
-
-		-
-			message: "#^Offset 'away' does not exist on string\\.$#"
-			count: 1
-			path: includes/admin/post-types/meta-boxes/class-wpcm-meta-box-match-result.php
-
-		-
-			message: "#^Offset 'home' does not exist on string\\.$#"
-			count: 1
-			path: includes/admin/post-types/meta-boxes/class-wpcm-meta-box-match-result.php
 
 		-
 			message: "#^Variable \\$overtime might not be defined\\.$#"
@@ -451,16 +291,6 @@ parameters:
 			path: includes/admin/post-types/meta-boxes/class-wpcm-meta-box-player-stats.php
 
 		-
-			message: "#^Variable \\$player might not be defined\\.$#"
-			count: 1
-			path: includes/admin/post-types/meta-boxes/class-wpcm-meta-box-player-users.php
-
-		-
-			message: "#^Parameter \\#2 \\$terms of function wp_set_post_terms expects array\\|string, int\\<min, \\-1\\>\\|int\\<1, max\\> given\\.$#"
-			count: 2
-			path: includes/admin/post-types/meta-boxes/class-wpcm-meta-box-roster-details.php
-
-		-
 			message: "#^Parameter \\#1 \\$post_id of function wp_set_post_terms expects int, string given\\.$#"
 			count: 2
 			path: includes/admin/post-types/meta-boxes/class-wpcm-meta-box-roster-players.php
@@ -482,7 +312,7 @@ parameters:
 
 		-
 			message: "#^Parameter \\#2 \\$terms of function wp_set_post_terms expects array\\|string, int\\<min, \\-1\\>\\|int\\<1, max\\> given\\.$#"
-			count: 3
+			count: 1
 			path: includes/admin/post-types/meta-boxes/class-wpcm-meta-box-table-details.php
 
 		-
@@ -511,16 +341,6 @@ parameters:
 			path: includes/admin/post-types/meta-boxes/class-wpcm-meta-box-table-stats.php
 
 		-
-			message: "#^Parameter \\#1 \\$post_id of function get_wpcm_club_manual_stats expects string\\|null, int given\\.$#"
-			count: 1
-			path: includes/admin/post-types/meta-boxes/class-wpcm-meta-box-table-stats.php
-
-		-
-			message: "#^Parameter \\#1 \\$post_id of function get_wpcm_club_total_stats expects string\\|null, int given\\.$#"
-			count: 1
-			path: includes/admin/post-types/meta-boxes/class-wpcm-meta-box-table-stats.php
-
-		-
 			message: "#^Parameter \\#1 \\$text of function esc_attr expects string, int given\\.$#"
 			count: 4
 			path: includes/admin/post-types/meta-boxes/class-wpcm-meta-box-table-stats.php
@@ -534,11 +354,6 @@ parameters:
 			message: "#^Parameter \\#1 \\$text of function esc_html expects string, int\\<0, max\\> given\\.$#"
 			count: 1
 			path: includes/admin/post-types/meta-boxes/class-wpcm-meta-box-table-stats.php
-
-		-
-			message: "#^Variable \\$post in isset\\(\\) always exists and is not nullable\\.$#"
-			count: 1
-			path: includes/admin/settings/class-wpcm-settings-general.php
 
 		-
 			message: "#^Variable \\$a_label might not be defined\\.$#"
@@ -731,11 +546,6 @@ parameters:
 			path: includes/admin/views/html-admin-settings.php
 
 		-
-			message: "#^Function _esc_html_ee not found\\.$#"
-			count: 1
-			path: includes/admin/views/html-bulk-edit-match.php
-
-		-
 			message: "#^Variable \\$teams might not be defined\\.$#"
 			count: 1
 			path: includes/admin/views/html-bulk-edit-match.php
@@ -796,16 +606,6 @@ parameters:
 			path: includes/class-wpcm-ajax.php
 
 		-
-			message: "#^Undefined variable\\: \\$player_stats_names$#"
-			count: 1
-			path: includes/class-wpcm-ajax.php
-
-		-
-			message: "#^Variable \\$stats might not be defined\\.$#"
-			count: 1
-			path: includes/class-wpcm-ajax.php
-
-		-
 			message: "#^Parameter \\#1 \\$callback of function spl_autoload_register expects \\(callable\\(string\\)\\: void\\)\\|null, '__autoload' given\\.$#"
 			count: 1
 			path: includes/class-wpcm-autoloader.php
@@ -831,16 +631,6 @@ parameters:
 			path: includes/class-wpcm-cli.php
 
 		-
-			message: "#^Method WPCM_Geocoder\\:\\:osm_geocode\\(\\) has invalid return type varies\\.$#"
-			count: 1
-			path: includes/class-wpcm-geocoder.php
-
-		-
-			message: "#^Method WPCM_Geocoder\\:\\:osm_geocode\\(\\) should return varies but returns object\\{lat\\: mixed, lng\\: mixed\\}&stdClass\\.$#"
-			count: 1
-			path: includes/class-wpcm-geocoder.php
-
-		-
 			message: "#^Access to an undefined property WPCM_Install\\:\\:\\$_config\\.$#"
 			count: 2
 			path: includes/class-wpcm-install.php
@@ -861,44 +651,9 @@ parameters:
 			path: includes/class-wpcm-install.php
 
 		-
-			message: "#^Constant INPUT_REQUEST not found\\.$#"
-			count: 2
-			path: includes/class-wpcm-license.php
-
-		-
-			message: "#^Variable \\$_optname in isset\\(\\) always exists and is not nullable\\.$#"
-			count: 1
-			path: includes/class-wpcm-license.php
-
-		-
 			message: "#^Left side of && is always true\\.$#"
 			count: 1
 			path: includes/class-wpcm-reset-database.php
-
-		-
-			message: "#^Function wpcm_decode_address not found\\.$#"
-			count: 1
-			path: includes/class-wpcm-shortcodes.php
-
-		-
-			message: "#^Variable \\$latitude might not be defined\\.$#"
-			count: 2
-			path: includes/class-wpcm-shortcodes.php
-
-		-
-			message: "#^Variable \\$longitude might not be defined\\.$#"
-			count: 2
-			path: includes/class-wpcm-shortcodes.php
-
-		-
-			message: "#^Offset 'order' does not exist on string\\|false\\.$#"
-			count: 1
-			path: includes/class-wpcm-taxonomy-order.php
-
-		-
-			message: "#^Offset 'term_id' does not exist on string\\|false\\.$#"
-			count: 2
-			path: includes/class-wpcm-taxonomy-order.php
 
 		-
 			message: "#^@param tag must not be named \\$this\\. Choose a descriptive alias, for example \\$instance\\.$#"
@@ -1301,44 +1056,14 @@ parameters:
 			path: includes/shortcodes/class-wpcm-shortcode-league-table.php
 
 		-
-			message: "#^Variable \\$post_status might not be defined\\.$#"
-			count: 1
-			path: includes/shortcodes/class-wpcm-shortcode-match-list.php
-
-		-
-			message: "#^Variable \\$transient_name might not be defined\\.$#"
-			count: 2
-			path: includes/shortcodes/class-wpcm-shortcode-match-list.php
-
-		-
-			message: "#^Strict comparison using \\=\\=\\= between 'results' and mixed~\\(''\\|'fixtures'\\|'results'\\|null\\) will always evaluate to false\\.$#"
-			count: 1
-			path: includes/shortcodes/class-wpcm-shortcode-match-opponents.php
-
-		-
-			message: "#^Variable \\$transient_name might not be defined\\.$#"
-			count: 2
-			path: includes/shortcodes/class-wpcm-shortcode-match-opponents.php
-
-		-
 			message: "#^Variable \\$transient_name might not be defined\\.$#"
 			count: 2
 			path: includes/shortcodes/class-wpcm-shortcode-player-gallery.php
 
 		-
-			message: "#^Undefined variable\\: \\$natl$#"
-			count: 1
-			path: includes/shortcodes/class-wpcm-shortcode-player-list.php
-
-		-
 			message: "#^Variable \\$transient_name might not be defined\\.$#"
 			count: 2
 			path: includes/shortcodes/class-wpcm-shortcode-player-list.php
-
-		-
-			message: "#^Undefined variable\\: \\$position$#"
-			count: 1
-			path: includes/shortcodes/class-wpcm-shortcode-staff-gallery.php
 
 		-
 			message: "#^Variable \\$transient_name might not be defined\\.$#"
@@ -1351,27 +1076,12 @@ parameters:
 			path: includes/shortcodes/class-wpcm-shortcode-staff-list.php
 
 		-
-			message: "#^Strict comparison using \\=\\=\\= between '2' and mixed~\\('1'\\|'2'\\|'3'\\|null\\) will always evaluate to false\\.$#"
-			count: 1
-			path: includes/shortcodes/legacy/class-wpcm-shortcode-matches.php
-
-		-
-			message: "#^Variable \\$order might not be defined\\.$#"
-			count: 1
-			path: includes/shortcodes/legacy/class-wpcm-shortcode-matches.php
-
-		-
 			message: "#^Variable \\$venue in isset\\(\\) always exists and is not nullable\\.$#"
 			count: 2
 			path: includes/shortcodes/legacy/class-wpcm-shortcode-matches.php
 
 		-
 			message: "#^Parameter \\#1 \\$args of function get_posts expects array\\{numberposts\\?\\: int, category\\?\\: int\\|string, include\\?\\: array\\<int\\>, exclude\\?\\: array\\<int\\>, suppress_filters\\?\\: bool, attachment_id\\?\\: int, author\\?\\: int\\|string, author_name\\?\\: string, \\.\\.\\.\\}\\|null, array\\{post_type\\: 'wpcm_player', tax_query\\: array\\{\\}\\|array\\{0\\: array\\{taxonomy\\: 'wpcm_season', terms\\: mixed, field\\: 'term_id'\\}, 1\\?\\: array\\{taxonomy\\: 'wpcm_position'\\|'wpcm_team', terms\\: mixed, field\\: 'term_id'\\}, 2\\?\\: array\\{taxonomy\\: 'wpcm_position', terms\\: mixed, field\\: 'term_id'\\}\\}\\|array\\{0\\: array\\{taxonomy\\: 'wpcm_team', terms\\: mixed, field\\: 'term_id'\\}, 1\\?\\: array\\{taxonomy\\: 'wpcm_position', terms\\: mixed, field\\: 'term_id'\\}\\}\\|array\\{array\\{taxonomy\\: 'wpcm_position', terms\\: mixed, field\\: 'term_id'\\}\\}, numposts\\: mixed, posts_per_page\\: mixed, orderby\\: 'menu_order'\\|'meta_value_num'\\|'name', meta_key\\: 'wpcm_number', order\\: string, suppress_filters\\: 0\\} given\\.$#"
-			count: 1
-			path: includes/shortcodes/legacy/class-wpcm-shortcode-players.php
-
-		-
-			message: "#^Undefined variable\\: \\$natl$#"
 			count: 1
 			path: includes/shortcodes/legacy/class-wpcm-shortcode-players.php
 
@@ -1406,11 +1116,6 @@ parameters:
 			path: includes/shortcodes/legacy/class-wpcm-shortcode-standings.php
 
 		-
-			message: "#^Parameter \\#1 \\$post_id of function get_wpcm_club_total_stats expects string\\|null, int given\\.$#"
-			count: 1
-			path: includes/shortcodes/legacy/class-wpcm-shortcode-standings.php
-
-		-
 			message: "#^Variable \\$transient_name might not be defined\\.$#"
 			count: 2
 			path: includes/shortcodes/legacy/class-wpcm-shortcode-standings.php
@@ -1436,11 +1141,6 @@ parameters:
 			path: includes/widgets/class-wpcm-fixtures-widget.php
 
 		-
-			message: "#^Variable \\$venue in isset\\(\\) always exists and is not nullable\\.$#"
-			count: 2
-			path: includes/widgets/class-wpcm-fixtures-widget.php
-
-		-
 			message: "#^Access to an undefined property WPCM_Players_Widget\\:\\:\\$widget_idbase\\.$#"
 			count: 1
 			path: includes/widgets/class-wpcm-players-widget.php
@@ -1448,11 +1148,6 @@ parameters:
 		-
 			message: "#^Left side of && is always true\\.$#"
 			count: 1
-			path: includes/widgets/class-wpcm-results-widget.php
-
-		-
-			message: "#^Variable \\$venue in isset\\(\\) always exists and is not nullable\\.$#"
-			count: 2
 			path: includes/widgets/class-wpcm-results-widget.php
 
 		-
@@ -1473,11 +1168,6 @@ parameters:
 		-
 			message: "#^Cannot access property \\$post_parent on array\\.$#"
 			count: 9
-			path: includes/wpcm-club-functions.php
-
-		-
-			message: "#^Function get_the_title invoked with 2 parameters, 0\\-1 required\\.$#"
-			count: 1
 			path: includes/wpcm-club-functions.php
 
 		-
@@ -1531,21 +1221,6 @@ parameters:
 			path: includes/wpcm-formatting-functions.php
 
 		-
-			message: "#^Binary operation \"\\*\\=\" between string and 1024 results in an error\\.$#"
-			count: 5
-			path: includes/wpcm-formatting-functions.php
-
-		-
-			message: "#^Binary operation \"\\-\" between string and string results in an error\\.$#"
-			count: 2
-			path: includes/wpcm-formatting-functions.php
-
-		-
-			message: "#^Call to function sprintf\\(\\) on a separate line has no effect\\.$#"
-			count: 1
-			path: includes/wpcm-formatting-functions.php
-
-		-
 			message: "#^Parameter \\#1 \\$text of function esc_attr expects string, int given\\.$#"
 			count: 1
 			path: includes/wpcm-formatting-functions.php
@@ -1571,21 +1246,6 @@ parameters:
 			path: includes/wpcm-match-functions.php
 
 		-
-			message: "#^Variable \\$outcome might not be defined\\.$#"
-			count: 1
-			path: includes/wpcm-match-functions.php
-
-		-
-			message: "#^Variable \\$outcome1 might not be defined\\.$#"
-			count: 1
-			path: includes/wpcm-match-functions.php
-
-		-
-			message: "#^Variable \\$outcome2 might not be defined\\.$#"
-			count: 1
-			path: includes/wpcm-match-functions.php
-
-		-
 			message: "#^Function wpcm_get_player_average_rating\\(\\) should return int but returns string\\.$#"
 			count: 1
 			path: includes/wpcm-player-functions.php
@@ -1596,27 +1256,12 @@ parameters:
 			path: includes/wpcm-player-functions.php
 
 		-
-			message: "#^Comparison operation \"\\>\" between \\(array\\|float\\|int\\) and 0 results in an error\\.$#"
-			count: 4
-			path: includes/wpcm-standings-functions.php
-
-		-
-			message: "#^Comparison operation \"\\>\" between \\(array\\|float\\|int\\) and 0 results in an error\\.$#"
-			count: 2
-			path: includes/wpcm-stats-functions.php
-
-		-
 			message: "#^Parameter \\#1 \\$args of function get_posts expects array\\{numberposts\\?\\: int, category\\?\\: int\\|string, include\\?\\: array\\<int\\>, exclude\\?\\: array\\<int\\>, suppress_filters\\?\\: bool, attachment_id\\?\\: int, author\\?\\: int\\|string, author_name\\?\\: string, \\.\\.\\.\\}\\|null, array\\{tax_query\\: array\\{\\}\\|array\\{0\\: array\\{taxonomy\\: 'wpcm_season', terms\\: int\\<1, max\\>, field\\: 'term_id'\\}, 1\\?\\: array\\{taxonomy\\: 'wpcm_team', terms\\: int\\<1, max\\>, field\\: 'term_id'\\}\\}\\|array\\{array\\{taxonomy\\: 'wpcm_team', terms\\: int\\<1, max\\>, field\\: 'term_id'\\}\\}, numberposts\\: '\\-1', order\\: 'ASC', orderby\\: 'post_date', post_type\\: 'wpcm_match', post_status\\: 'publish', posts_per_page\\: '\\-1', meta_query\\: array\\{relation\\: 'OR', 0\\: array\\{key\\: 'wpcm_home_club', value\\: mixed\\}, 1\\: array\\{key\\: 'wpcm_away_club', value\\: mixed\\}\\}\\} given\\.$#"
 			count: 1
 			path: includes/wpcm-stats-functions.php
 
 		-
 			message: "#^Parameter \\#1 \\$post_id of function get_post_meta expects int, string\\|null given\\.$#"
-			count: 2
-			path: includes/wpcm-stats-functions.php
-
-		-
-			message: "#^Parameter \\#1 \\$post_id of function get_wpcm_club_auto_stats expects int\\|null, string\\|null given\\.$#"
 			count: 1
 			path: includes/wpcm-stats-functions.php
 
@@ -1626,18 +1271,8 @@ parameters:
 			path: includes/wpcm-stats-functions.php
 
 		-
-			message: "#^Parameter \\#2 \\$comp of function get_wpcm_club_auto_stats expects int\\|null, string\\|null given\\.$#"
-			count: 1
-			path: includes/wpcm-stats-functions.php
-
-		-
 			message: "#^Parameter \\#2 \\$team of function get_wpcm_player_auto_stats expects string\\|null, int given\\.$#"
 			count: 2
-			path: includes/wpcm-stats-functions.php
-
-		-
-			message: "#^Parameter \\#3 \\$season of function get_wpcm_club_auto_stats expects int\\|null, string\\|null given\\.$#"
-			count: 1
 			path: includes/wpcm-stats-functions.php
 
 		-
@@ -1672,13 +1307,8 @@ parameters:
 
 		-
 			message: "#^Variable \\$post might not be defined\\.$#"
-			count: 11
+			count: 13
 			path: templates/content-single-staff.php
-
-		-
-			message: "#^Variable \\$post might not be defined\\.$#"
-			count: 2
-			path: templates/content-widget-birthdays.php
 
 		-
 			message: "#^Variable \\$posts might not be defined\\.$#"
@@ -1980,7 +1610,6 @@ parameters:
 			count: 1
 			path: templates/shortcodes/matches-2.php
 
-
 		-
 			message: "#^Variable \\$away_badge might not be defined\\.$#"
 			count: 1
@@ -2210,11 +1839,6 @@ parameters:
 			message: "#^Variable \\$value might not be defined\\.$#"
 			count: 2
 			path: templates/single-match/lineup-row.php
-
-		-
-			message: "#^Variable \\$count might not be defined\\.$#"
-			count: 2
-			path: templates/single-match/lineup.php
 
 		-
 			message: "#^If condition is always true\\.$#"

@@ -114,7 +114,7 @@ class WPCM_Shortcode_Staff {
 							$staff_details[ $employee->ID ][ $stat ] = '<a href="' . get_permalink( $employee->ID ) . '">' . wpcm_get_player_thumbnail( $employee->ID, 'staff_thumbnail' ) . '</a>';
 							break;
 						case 'flag':
-							$staff_details[ $employee->ID ][ $stat ] = '<img class="flag" src="' . WPCM_URL . 'assets/images/flags/' . get_post_meta( $employee->ID, 'wpcm_natl', true ) . '.png" />';
+							$staff_details[ $employee->ID ][ $stat ] = wpcm_get_flag_image( get_post_meta( $employee->ID, 'wpcm_natl', true ) );
 							break;
 						case 'name':
 							$staff_details[ $employee->ID ][ $stat ] = '<a href="' . get_permalink( $employee->ID ) . '">' . $employee->post_title . '</a>';
@@ -135,7 +135,8 @@ class WPCM_Shortcode_Staff {
 							$staff_details[ $employee->ID ][ $stat ] = wpcm_get_player_seasons( $employee->ID );
 							break;
 						case 'age':
-							$staff_details[ $employee->ID ][ $stat ] = get_age( get_post_meta( $employee->ID, 'wpcm_dob', true ) );
+							$dob                                     = get_post_meta( $employee->ID, 'wpcm_dob', true );
+							$staff_details[ $employee->ID ][ $stat ] = $dob ? get_age( $dob ) : '';
 							break;
 						case 'joined':
 							$staff_details[ $employee->ID ][ $stat ] = date_i18n( get_option( 'date_format' ), strtotime( $employee->post_date ) );

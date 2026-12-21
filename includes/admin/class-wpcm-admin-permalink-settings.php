@@ -20,6 +20,20 @@ if ( ! class_exists( 'WPCM_Admin_Permalink_Settings' ) ) :
 	class WPCM_Admin_Permalink_Settings {
 
 		/**
+		 * Slug settings: array of array( key, label ).
+		 *
+		 * @var array
+		 */
+		public $slugs = array();
+
+		/**
+		 * Index of the next slug field to render.
+		 *
+		 * @var int
+		 */
+		private $slug_index = 0;
+
+		/**
 		 * Hook in tabs.
 		 */
 		public function __construct() {
@@ -58,10 +72,14 @@ if ( ! class_exists( 'WPCM_Admin_Permalink_Settings' ) ) :
 		 * Show a slug input box.
 		 */
 		public function slug_input() {
-			$slug = array_shift( $this->slugs );
+			if ( ! isset( $this->slugs[ $this->slug_index ] ) ) {
+				return;
+			}
+			$slug = $this->slugs[ $this->slug_index ];
+			++$this->slug_index;
 			$key  = $slug[0];
 			$text = get_option( 'wpclubmanager_' . $key . '_slug', null );
-			?><fieldset><input id="wpclubmanager_<?php echo esc_attr( $key ); ?>_slug" name="wpclubmanager_<?php echo esc_attr( $key ); ?>_slug" type="text" class="regular-text code" value="<?php echo esc_html( $text ); ?>" placeholder="<?php echo esc_html( $key ); ?>"></fieldset>
+			?><fieldset><input id="wpclubmanager_<?php echo esc_attr( $key ); ?>_slug" name="wpclubmanager_<?php echo esc_attr( $key ); ?>_slug" type="text" class="regular-text code" value="<?php echo esc_attr( $text ); ?>" placeholder="<?php echo esc_attr( $key ); ?>"></fieldset>
 			<?php
 		}
 
@@ -69,7 +87,25 @@ if ( ! class_exists( 'WPCM_Admin_Permalink_Settings' ) ) :
 		 * Show the settings
 		 */
 		public function settings() {
-			echo esc_html( wpautop( __( 'These settings control the permalinks used for WP Club Manager. These settings only apply when <strong>not using "Plain" permalinks above</strong>.', 'wp-club-manager' ) ) );
+			echo wp_kses_post( wpautop( __( 'These settings control the permalinks used for WP Club Manager. These settings only apply when <strong>not using "Plain" permalinks above</strong>.', 'wp-club-manager' ) ) );
+		}
+
+		/**
+		 * Sanitize a permalink base, keeping "/" separators so nested bases still work.
+		 *
+		 * @param string $value Raw input.
+		 * @return string
+		 */
+		public static function sanitize_slug( $value ) {
+			$value = wp_strip_all_tags( (string) $value );
+			$parts = array_filter(
+				array_map( 'sanitize_title', explode( '/', trim( $value, " \t\n\r\0\x0B/" ) ) ),
+				static function ( $part ) {
+					return '' !== $part;
+				}
+			);
+
+			return implode( '/', $parts );
 		}
 
 		/**
@@ -96,11 +132,11 @@ if ( ! class_exists( 'WPCM_Admin_Permalink_Settings' ) ) :
 
 			foreach ( $this->slugs as $slug ) {
 				$key   = 'wpclubmanager_' . $slug[0] . '_slug';
-				$value = filter_input( INPUT_POST, $key, FILTER_UNSAFE_RAW );
+				$value = isset( $_POST[ $key ] ) && is_string( $_POST[ $key ] ) ? self::sanitize_slug( wp_unslash( $_POST[ $key ] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing,WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
 				if ( empty( $value ) ) {
 					delete_option( $key );
 				} else {
-					update_option( $key, sanitize_text_field( $value ) );
+					update_option( $key, $value );
 				}
 			}
 

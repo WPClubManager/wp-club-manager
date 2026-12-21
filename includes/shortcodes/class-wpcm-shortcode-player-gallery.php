@@ -87,9 +87,9 @@ class WPCM_Shortcode_Player_Gallery {
 
 			$selected_players = wpcm_get_roster_post_ids( $id, '_wpcm_roster_players' );
 			$seasons          = get_the_terms( $id, 'wpcm_season' );
-			$season           = $seasons[0]->term_id;
+			$season           = is_array( $seasons ) ? $seasons[0]->term_id : 0;
 			$teams            = get_the_terms( $id, 'wpcm_team' );
-			$team             = $teams[0]->term_id;
+			$team             = is_array( $teams ) ? $teams[0]->term_id : 0;
 
 			$player_stats_labels = wpcm_get_player_stats_labels();
 
@@ -106,6 +106,14 @@ class WPCM_Shortcode_Player_Gallery {
 				'order'          => $order,
 				'post__in'       => $selected_players,
 			);
+			if ( 'name' === $orderby ) {
+				// 'name' sorts alphabetically by displayed title, not URL slug.
+				$query_args['orderby'] = 'title';
+				unset( $query_args['meta_key'] );
+			} elseif ( 'menu_order' === $orderby ) {
+				$query_args['orderby'] = 'menu_order';
+				unset( $query_args['meta_key'] );
+			}
 
 			if ( $position ) {
 				$query_args['tax_query'][] = array(
@@ -146,16 +154,11 @@ class WPCM_Shortcode_Player_Gallery {
 					$player_details[ $player->ID ]['title'] = apply_filters( 'wpclubmanager_player_gallery_title', $title_html, $url, $player_title );
 
 					if ( array_key_exists( $orderby, $player_stats_labels ) ) {
-						if ( $team ) {
-							if ( $season ) {
-								$player_details[ $player->ID ][ $orderby ] = $player_stats[ $team ][ $season ]['total'][ $orderby ];
-							} else {
-								$player_details[ $player->ID ][ $orderby ] = $player_stats[ $team ][0]['total'][ $orderby ];
-							}
-						} elseif ( $season ) {
-								$player_details[ $player->ID ][ $orderby ] = $player_stats[0][ $season ]['total'][ $orderby ];
-						} else {
-							$player_details[ $player->ID ][ $orderby ] = $player_stats[0][0]['total'][ $orderby ];
+						$player_details[ $player->ID ][ $orderby ] = $player_stats[ $team ][ $season ]['total'][ $orderby ] ?? 0;
+
+						// The template shows the average rating, which needs appearances.
+						if ( 'rating' === $orderby ) {
+							$player_details[ $player->ID ]['appearances'] = $player_stats[ $team ][ $season ]['total']['appearances'] ?? 0;
 						}
 					}
 				}
@@ -189,7 +192,7 @@ class WPCM_Shortcode_Player_Gallery {
 				$output = ob_get_clean();
 				wp_reset_postdata();
 
-				if ( 'no' === $disable_cache ) {
+				if ( 'no' === $disable_cache && 'widget' !== $type ) {
 					set_transient( $transient_name, $output, 4 * WEEK_IN_SECONDS );
 					do_action( 'update_plugin_transient_keys', $transient_name );
 				}

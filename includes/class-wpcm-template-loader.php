@@ -95,9 +95,14 @@ class WPCM_Template_Loader {
 		}
 
 		if ( $file ) {
-			$template = locate_template( $find );
-			if ( ! $template ) {
-				$template = WPCM()->plugin_path() . '/templates/' . $file;
+			$located = locate_template( $find );
+			if ( ! $located && file_exists( WPCM()->plugin_path() . '/templates/' . $file ) ) {
+				$located = WPCM()->plugin_path() . '/templates/' . $file;
+			}
+			// No theme override and no plugin template (sponsors): keep the
+			// theme's own template rather than a path that does not exist.
+			if ( $located ) {
+				$template = $located;
 			}
 		}
 

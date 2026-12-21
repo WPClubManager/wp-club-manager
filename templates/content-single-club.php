@@ -14,6 +14,16 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 $details          = get_club_details( $post );
+$details['venue'] = wp_parse_args(
+	is_array( $details['venue'] ) ? $details['venue'] : array(),
+	array(
+		'name'        => '',
+		'id'          => 0,
+		'description' => '',
+		'address'     => false,
+		'capacity'    => false,
+	)
+);
 $primary_color_bg = ( $details['primary_color'] ) ? ' style="background-color:' . $details['primary_color'] . ';color:#fff;text-shadow: 0 0 3px #000;"' : '';
 
 do_action( 'wpclubmanager_before_single_club' ); ?>
@@ -62,7 +72,7 @@ do_action( 'wpclubmanager_before_single_club' ); ?>
 					?>
 					<tr class="address">
 						<th><?php esc_html_e( 'Address', 'wp-club-manager' ); ?></th>
-						<td><?php echo esc_html( nl2br( $details['venue']['address'] ) ); ?></td>
+						<td><?php echo nl2br( esc_html( $details['venue']['address'] ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></td>
 					</tr>
 					<?php
 				}
@@ -79,7 +89,7 @@ do_action( 'wpclubmanager_before_single_club' ); ?>
 				<?php if ( $details['honours'] ) { ?>
 					<tr>
 						<th><?php esc_html_e( 'Honours', 'wp-club-manager' ); ?></th>
-						<td><?php echo esc_html( nl2br( $details['honours'] ) ); ?></td>
+						<td><?php echo nl2br( esc_html( $details['honours'] ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></td>
 					</tr>
 				<?php } ?>
 				<?php if ( $details['website'] ) { ?>

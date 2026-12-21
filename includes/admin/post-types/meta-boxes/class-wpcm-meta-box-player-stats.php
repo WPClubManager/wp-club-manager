@@ -351,15 +351,13 @@ endif;
 			return;
 		}
 
-		$wpcm_stats = filter_input( INPUT_POST, 'wpcm_stats', FILTER_DEFAULT, FILTER_REQUIRE_ARRAY );
-		if ( $wpcm_stats ) {
-			$stats = $wpcm_stats;
-		} else {
-			$stats = array();
+		// The stats box is only shown for published players. Without it, keep the saved stats.
+		if ( ! isset( $_POST['wpcm_stats'] ) || ! is_array( $_POST['wpcm_stats'] ) ) {
+			return;
 		}
-		if ( is_array( $stats ) ) {
-			array_walk_recursive( $stats, 'wpcm_array_values_to_int' );
-		}
+
+		$stats = wp_unslash( $_POST['wpcm_stats'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Cast to int below.
+		array_walk_recursive( $stats, 'wpcm_array_values_to_int' );
 
 		update_post_meta( $post_id, 'wpcm_stats', maybe_serialize( $stats ) );
 

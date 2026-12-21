@@ -1,0 +1,197 @@
+/**
+ * List tables: quick edit for matches, players and staff, core bulk edit,
+ * and the taxonomy filter dropdowns above the matches, clubs and players lists.
+ */
+
+import { test, expect } from './helpers/fixtures';
+import { editPost, listScreen, row } from './helpers/admin';
+import { addTerm, createClub, createMatch, createPlayer, createStaff } from './helpers/wpcm';
+import { isoDate, uid } from './helpers/env';
+import { Page } from '@playwright/test';
+
+async function openQuickEdit( page: Page, id: number ) {
+	await row( page, id ).hover();
+	await row( page, id ).locator( 'button.editinline' ).click();
+	const editor = page.locator( 'tr.inline-edit-row:visible' );
+	await expect( editor ).toBeVisible();
+	return editor;
+}
+
+async function saveQuickEdit( page: Page, id: number ) {
+	const editor = page.locator( 'tr.inline-edit-row:visible' );
+	await Promise.all( [
+		page.waitForResponse( ( r ) => r.url().includes( 'admin-ajax.php' ) && r.request().method() === 'POST' ),
+		editor.locator( 'button.save' ).click(),
+	] );
+	await expect( editor ).toBeHidden();
+	await expect( row( page, id ) ).toBeVisible();
+}
+
+test.describe( 'Admin: list tables', () => {
+	test( 'quick edit of a match saves the referee, attendance and score', async ( { page, rest } ) => {
+		const u = uid();
+		const home = await createClub( page, rest, { title: `QE Home ${ u }` } );
+		const away = await createClub( page, rest, { title: `QE Away ${ u }` } );
+		const id = await createMatch( page, rest, { home, away, date: isoDate( -3 ), time: '15:00', played: true, homeGoals: 1, awayGoals: 0, attendance: '100' } );
+
+		await listScreen( page, 'wpcm_match' );
+		const editor = await openQuickEdit( page, id );
+		await expect( editor.locator( 'input[name="wpcm_goals[total][home]"]' ) ).toHaveValue( '1' );
+		await expect( editor.locator( 'input[name="wpcm_played"]' ) ).toBeChecked();
+		await editor.locator( 'input[name="wpcm_attendance"]' ).fill( '250' );
+		await editor.locator( 'input[name="wpcm_referee"]' ).fill( `QE Ref ${ u }` );
+		await editor.locator( 'input[name="wpcm_goals[total][home]"]' ).fill( '3' );
+		await editor.locator( 'input[name="wpcm_goals[total][away]"]' ).fill( '2' );
+		await saveQuickEdit( page, id );
+		await expect( row( page, id ).locator( 'td.column-score' ) ).toContainText( '3 - 2' );
+
+		await editPost( page, id );
+		await expect( page.locator( '#wpcm_attendance' ) ).toHaveValue( '250' );
+		await expect( page.locator( '#wpcm_referee' ) ).toHaveValue( `QE Ref ${ u }` );
+		await expect( page.locator( '#wpcm_goals_total_home' ) ).toHaveValue( '3' );
+		await expect( page.locator( '#wpcm_goals_total_away' ) ).toHaveValue( '2' );
+	} );
+
+	// BUG: Quick edit shows an empty attendance, see findings/e2e.md
+	test.fixme( 'quick edit shows the current attendance of a match', async ( { page, rest } ) => {
+		const u = uid();
+		const home = await createClub( page, rest, { title: `QA Home ${ u }` } );
+		const away = await createClub( page, rest, { title: `QA Away ${ u }` } );
+		const id = await createMatch( page, rest, { home, away, date: isoDate( -3 ), attendance: '100' } );
+		await listScreen( page, 'wpcm_match' );
+		const editor = await openQuickEdit( page, id );
+		await expect( editor.locator( 'input[name="wpcm_attendance"]' ) ).toHaveValue( '100' );
+	} );
+
+	// BUG: Quick edit reassigns a match's competition, see findings/e2e.md
+	test.fixme( 'quick edit keeps the competition and season of a match', async ( { page, rest } ) => {
+		const u = uid();
+		const home = await createClub( page, rest, { title: `QK Home ${ u }` } );
+		const away = await createClub( page, rest, { title: `QK Away ${ u }` } );
+		const comps = [ await addTerm( page, rest, 'wpcm_comp', `QK Cup A ${ u }` ), await addTerm( page, rest, 'wpcm_comp', `QK Cup B ${ u }` ) ];
+		const seasons = [ await addTerm( page, rest, 'wpcm_season', `QK Season A ${ u }` ), await addTerm( page, rest, 'wpcm_season', `QK Season B ${ u }` ) ];
+		// Use the terms that are not first in the quick edit dropdowns.
+		await listScreen( page, 'wpcm_match' );
+		const firstComp = await page.locator( '#inline-edit select[name="wpcm_comp"] option' ).first().getAttribute( 'value' );
+		const firstSeason = await page.locator( '#inline-edit select[name="wpcm_season"] option' ).first().getAttribute( 'value' );
+		const pick = async ( route: string, ids: number[], first: string | null ) => {
+			for ( const tid of ids ) {
+				const term = await rest.get( `wp/v2/${ route }/${ tid }` );
+				if ( term.slug !== first ) {
+					return term;
+				}
+			}
+			throw new Error( 'no term to pick' );
+		};
+		const comp = await pick( 'wpcm_comp', comps, firstComp );
+		const season = await pick( 'wpcm_season', seasons, firstSeason );
+		const id = await createMatch( page, rest, { home, away, date: isoDate( -3 ), comp: comp.id, season: season.id } );
+
+		await listScreen( page, 'wpcm_match' );
+		const editor = await openQuickEdit( page, id );
+		await expect( editor.locator( 'select[name="wpcm_comp"]' ) ).toHaveValue( comp.slug );
+		await expect( editor.locator( 'select[name="wpcm_season"]' ) ).toHaveValue( season.slug );
+		await editor.locator( 'input[name="wpcm_attendance"]' ).fill( '42' );
+		await saveQuickEdit( page, id );
+		const match = await rest.get( `wp/v2/wpcm_match/${ id }` );
+		expect( match.wpcm_comp ).toEqual( [ comp.id ] );
+		expect( match.wpcm_season ).toEqual( [ season.id ] );
+	} );
+
+	test( 'quick edit of a player saves the first and last name', async ( { page, rest } ) => {
+		const u = uid();
+		const id = await createPlayer( page, rest, { first: 'Quick', last: `Player${ u }` } );
+		await listScreen( page, 'wpcm_player' );
+		const editor = await openQuickEdit( page, id );
+		await expect( editor.locator( 'input[name="_wpcm_firstname"]' ) ).toHaveValue( 'Quick' );
+		await expect( editor.locator( 'input[name="_wpcm_lastname"]' ) ).toHaveValue( `Player${ u }` );
+		await editor.locator( 'input[name="_wpcm_firstname"]' ).fill( 'Speedy' );
+		await saveQuickEdit( page, id );
+		await editPost( page, id );
+		await expect( page.locator( '#_wpcm_firstname' ) ).toHaveValue( 'Speedy' );
+	} );
+
+	test( 'quick edit of a staff member saves the first and last name', async ( { page, rest } ) => {
+		const u = uid();
+		const id = await createStaff( page, rest, { first: 'Quick', last: `Staff${ u }` } );
+		await listScreen( page, 'wpcm_staff' );
+		const editor = await openQuickEdit( page, id );
+		await expect( editor.locator( 'input[name="_wpcm_firstname"]' ) ).toHaveValue( 'Quick' );
+		await editor.locator( 'input[name="_wpcm_firstname"]' ).fill( 'Speedy' );
+		await saveQuickEdit( page, id );
+		await editPost( page, id );
+		await expect( page.locator( '#_wpcm_firstname' ) ).toHaveValue( 'Speedy' );
+	} );
+
+	test( 'bulk edit can move several players to draft', async ( { page, rest } ) => {
+		const u = uid();
+		const p1 = await createPlayer( page, rest, { first: 'Bulk', last: `One${ u }` } );
+		const p2 = await createPlayer( page, rest, { first: 'Bulk', last: `Two${ u }` } );
+		await listScreen( page, 'wpcm_player' );
+		await page.locator( `#cb-select-${ p1 }` ).check( { force: true } );
+		await page.locator( `#cb-select-${ p2 }` ).check( { force: true } );
+		await page.selectOption( '#bulk-action-selector-top', 'edit' );
+		await page.click( '#doaction' );
+		const bulk = page.locator( '#bulk-edit' );
+		await expect( bulk ).toBeVisible();
+		await bulk.locator( 'select[name="_status"]' ).selectOption( 'draft' );
+		await Promise.all( [ page.waitForURL( /updated=2/ ), bulk.locator( '#bulk_edit' ).click() ] );
+		for ( const pid of [ p1, p2 ] ) {
+			const player = await rest.get( `wp/v2/wpcm_player/${ pid }?context=edit` );
+			expect( player.status ).toBe( 'draft' );
+			expect( player.title.raw ).toMatch( /^Bulk / );
+		}
+	} );
+
+	test( 'matches offer no bulk edit action', async ( { page } ) => {
+		await listScreen( page, 'wpcm_match' );
+		await expect( page.locator( '#bulk-action-selector-top option[value="edit"]' ) ).toHaveCount( 0 );
+		await expect( page.locator( '#bulk-action-selector-top option[value="trash"]' ) ).toHaveCount( 1 );
+	} );
+
+	test( 'the matches list filters by competition, season and team', async ( { page, rest } ) => {
+		const u = uid();
+		const home = await createClub( page, rest, { title: `F Home ${ u }` } );
+		const away = await createClub( page, rest, { title: `F Away ${ u }` } );
+		const comp = await addTerm( page, rest, 'wpcm_comp', `Filter Cup ${ u }` );
+		const season = await addTerm( page, rest, 'wpcm_season', `Filter Season ${ u }` );
+		const team = await addTerm( page, rest, 'wpcm_team', `Filter Team ${ u }` );
+		const inCup = await createMatch( page, rest, { home, away, date: isoDate( -2 ), comp, season, team } );
+		// The match form preselects terms, so give the other match its own.
+		const other = await createMatch( page, rest, {
+			home: away,
+			away: home,
+			date: isoDate( -1 ),
+			comp: await addTerm( page, rest, 'wpcm_comp', `Other Cup ${ u }` ),
+			season: await addTerm( page, rest, 'wpcm_season', `Other Season ${ u }` ),
+			team: await addTerm( page, rest, 'wpcm_team', `Other Team ${ u }` ),
+		} );
+
+		await listScreen( page, 'wpcm_match' );
+		for ( const [ name, id ] of [ [ 'wpcm_comp', comp ], [ 'wpcm_season', season ], [ 'wpcm_team', team ] ] as const ) {
+			await listScreen( page, 'wpcm_match' );
+			const select = page.locator( `#posts-filter select[name="${ name }"]` );
+			const term = await rest.get( `wp/v2/${ name }/${ id }` );
+			const value = await select.locator( 'option', { hasText: term.name } ).getAttribute( 'value' );
+			await select.selectOption( value! );
+			await Promise.all( [ page.waitForURL( new RegExp( `${ name }=` ) ), page.click( '#post-query-submit' ) ] );
+			await expect( row( page, inCup ), `filter ${ name }` ).toBeVisible();
+			await expect( row( page, other ), `filter ${ name }` ).toHaveCount( 0 );
+			await expect( page.locator( `#posts-filter select[name="${ name }"]` ) ).toHaveValue( value! );
+		}
+	} );
+
+	test( 'the players list filters by position', async ( { page, rest } ) => {
+		const u = uid();
+		const pos = await addTerm( page, rest, 'wpcm_position', `Filter Pos ${ u }` );
+		const inPos = await createPlayer( page, rest, { first: 'In', last: `Pos${ u }`, positions: [ pos ] } );
+		const outPos = await createPlayer( page, rest, { first: 'Out', last: `Pos${ u }` } );
+		await listScreen( page, 'wpcm_player' );
+		const select = page.locator( '#posts-filter select[name="wpcm_position"]' );
+		const value = await select.locator( 'option', { hasText: `Filter Pos ${ u }` } ).getAttribute( 'value' );
+		await select.selectOption( value! );
+		await Promise.all( [ page.waitForURL( /wpcm_position=/ ), page.click( '#post-query-submit' ) ] );
+		await expect( row( page, inPos ) ).toBeVisible();
+		await expect( row( page, outPos ) ).toHaveCount( 0 );
+	} );
+} );

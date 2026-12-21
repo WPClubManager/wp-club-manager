@@ -58,7 +58,7 @@ if ( class_exists( 'WP_Importer' ) ) {
 
 			$rows = array_chunk( $array, count( $columns ) );
 
-			$date_format              = 'yyyy/mm/dd';
+			$labels                   = array();
 			$wpcm_player_stats_labels = wpcm_get_preset_labels();
 			foreach ( $wpcm_player_stats_labels as $key => $val ) :
 				if ( get_option( 'wpcm_show_stats_' . $key ) === 'yes' ) :
@@ -80,8 +80,27 @@ if ( class_exists( 'WP_Importer' ) ) {
 					$meta[ $key ] = wpcm_array_value( $row, $index );
 				endforeach;
 
+				// Format date and time
+				$date       = wpcm_array_value( $meta, 'post_date' );
+				$time       = wpcm_array_value( $meta, 'post_time' );
+				$date       = str_replace( '/', '-', trim( (string) $date ) );
+				$date_array = explode( '-', $date );
+				$date       = substr( str_pad( wpcm_array_value( $date_array, 0, '0000' ), 4, '0', STR_PAD_LEFT ), 0, 4 ) . '-' .
+						substr( str_pad( wpcm_array_value( $date_array, 1, '00' ), 2, '0', STR_PAD_LEFT ), 0, 2 ) . '-' .
+						substr( str_pad( wpcm_array_value( $date_array, 2, '00' ), 2, '0', STR_PAD_LEFT ), 0, 2 );
+
+				$home_club = trim( (string) wpcm_array_value( $meta, 'wpcm_home_club', '' ) );
+				$away_club = trim( (string) wpcm_array_value( $meta, 'wpcm_away_club', '' ) );
+
+				// A match needs a home club and a real date.
+				if ( '' === $home_club || ! wp_checkdate( (int) substr( $date, 5, 2 ), (int) substr( $date, 8, 2 ), (int) substr( $date, 0, 4 ), $date ) ) {
+					++$this->skipped;
+					continue;
+				}
+
+				$date .= ' ' . trim( (string) $time );
+
 				// Get home club ID
-				$home_club   = wpcm_array_value( $meta, 'wpcm_home_club' );
 				$home_query  = new WP_Query(
 					array(
 						'post_type'      => 'wpcm_club',
@@ -105,19 +124,24 @@ if ( class_exists( 'WP_Importer' ) ) {
 					update_post_meta( $home_id, '_wpcm_import', 1 );
 				endif;
 
-				// Get away club ID
-				$away_club   = wpcm_array_value( $meta, 'wpcm_away_club' );
-				$away_query  = new WP_Query(
-					array(
-						'post_type'      => 'wpcm_club',
-						'title'          => $away_club,
-						'posts_per_page' => 1,
-						'fields'         => 'ids',
-						'no_found_rows'  => true,
-					)
-				);
-				$away_object = $away_query->have_posts() ? get_post( $away_query->posts[0] ) : null;
-				if ( $away_object ) :
+				// Get away club ID. Individual sports have no away club, and an empty
+				// title would make WP_Query match any club.
+				$away_object = null;
+				if ( '' !== $away_club ) {
+					$away_query  = new WP_Query(
+						array(
+							'post_type'      => 'wpcm_club',
+							'title'          => $away_club,
+							'posts_per_page' => 1,
+							'fields'         => 'ids',
+							'no_found_rows'  => true,
+						)
+					);
+					$away_object = $away_query->have_posts() ? get_post( $away_query->posts[0] ) : null;
+				}
+				if ( '' === $away_club ) :
+					$away_id = 0;
+				elseif ( $away_object ) :
 					$away_id = $away_object->ID;
 				else :
 					// Create club if doesn't exist
@@ -130,20 +154,9 @@ if ( class_exists( 'WP_Importer' ) ) {
 					update_post_meta( $away_id, '_wpcm_import', 1 );
 				endif;
 
-				// Format date and time
-				$date       = wpcm_array_value( $meta, 'post_date' );
-				$time       = wpcm_array_value( $meta, 'post_time' );
-				$date       = str_replace( '/', '-', trim( $date ) );
-				$date_array = explode( '-', $date );
-				$date       = substr( str_pad( wpcm_array_value( $date_array, 0, '0000' ), 4, '0', STR_PAD_LEFT ), 0, 4 ) . '-' .
-						substr( str_pad( wpcm_array_value( $date_array, 1, '00' ), 2, '0', STR_PAD_LEFT ), 0, 2 ) . '-' .
-						substr( str_pad( wpcm_array_value( $date_array, 2, '00' ), 2, '0', STR_PAD_LEFT ), 0, 2 );
-
-				$date .= ' ' . trim( $time );
-
 				// Insert match data
 				$separator   = get_option( 'wpcm_match_clubs_separator' );
-				$match_title = $home_club . ' ' . $separator . ' ' . $away_club;
+				$match_title = $away_id ? $home_club . ' ' . $separator . ' ' . $away_club : $home_club;
 
 				$args = array(
 					'post_type'   => 'wpcm_match',
@@ -154,7 +167,12 @@ if ( class_exists( 'WP_Importer' ) ) {
 				);
 				$id   = wp_insert_post( $args );
 
-				$post_name = sanitize_title( $id . '-' . $home_club . '-' . $separator . '-' . $away_club );
+				if ( ! $id ) {
+					++$this->skipped;
+					continue;
+				}
+
+				$post_name = sanitize_title( $away_id ? $id . '-' . $home_club . '-' . $separator . '-' . $away_club : $id . '-' . $home_club );
 
 				wp_update_post( array(
 					'ID'         => $id,
@@ -169,14 +187,16 @@ if ( class_exists( 'WP_Importer' ) ) {
 				update_post_meta( $id, 'wpcm_home_club', $home_id );
 
 				// Update away club
-				update_post_meta( $id, 'wpcm_away_club', $away_id );
+				if ( $away_id ) {
+					update_post_meta( $id, 'wpcm_away_club', $away_id );
+				}
 
 				// Update result
 				$result = wpcm_array_value( $meta, 'wpcm_result' );
 				if ( $result ) :
-					$scores     = explode( '-', wpcm_array_value( $meta, 'wpcm_result' ) );
-					$home_goals = trim( $scores[0] );
-					$away_goals = trim( $scores[1] );
+					$scores     = explode( '-', $result );
+					$home_goals = trim( wpcm_array_value( $scores, 0, '' ) );
+					$away_goals = trim( wpcm_array_value( $scores, 1, '' ) );
 					$goals      = array(
 						'total' => array(
 							'home' => $home_goals,
@@ -184,7 +204,7 @@ if ( class_exists( 'WP_Importer' ) ) {
 						),
 					);
 
-					if ( $home_goals >= '0' && $away_goals >= '0' ) :
+					if ( is_numeric( $home_goals ) && is_numeric( $away_goals ) ) :
 						update_post_meta( $id, 'wpcm_home_goals', $home_goals );
 						update_post_meta( $id, 'wpcm_away_goals', $away_goals );
 						update_post_meta( $id, 'wpcm_goals', maybe_serialize( $goals ) );
@@ -224,9 +244,18 @@ if ( class_exists( 'WP_Importer' ) ) {
 					$players_array = array();
 					$players       = array();
 					foreach ( $lineup as $player ) {
-						$player_array = explode( '-', $player );
-						$player_name  = trim( $player_array[0] );
-						$player_stats = trim( $player_array[1] );
+						// "Name-1 0 2": the stats follow the last hyphen, names may contain hyphens.
+						if ( preg_match( '/^(.*?)\s*-\s*([\d.\s]*)$/', trim( $player ), $parts ) ) {
+							$player_name  = trim( $parts[1] );
+							$player_stats = trim( $parts[2] );
+						} else {
+							$player_name  = trim( $player );
+							$player_stats = '';
+						}
+
+						if ( '' === $player_name ) {
+							continue;
+						}
 
 						$player_query = new WP_Query(
 							array(
@@ -255,17 +284,16 @@ if ( class_exists( 'WP_Importer' ) ) {
 							update_post_meta( $player_id, '_wpcm_firstname', $firstname );
 							update_post_meta( $player_id, '_wpcm_lastname', $lastname );
 						endif;
-						wp_set_object_terms( $player_id, $season, 'wpcm_season', false );
+						// Add the season and team, keeping the player's existing ones.
+						wp_set_object_terms( $player_id, $season, 'wpcm_season', true );
 						if ( is_club_mode() ) :
-							wp_set_object_terms( $player_id, $team, 'wpcm_team', false );
+							wp_set_object_terms( $player_id, $team, 'wpcm_team', true );
 						endif;
 
-						$player_stats = explode( ' ', $player_stats );
-						foreach ( $player_stats as $player_stat => $value ) :
-							$stats[] = $value;
-						endforeach;
-						$stats_combine = array_combine( $labels, $stats );
-						unset( $stats );
+						// Stats are in the order of the enabled stats; extra or missing values are ignored.
+						$stats         = '' === $player_stats ? array() : preg_split( '/\s+/', $player_stats );
+						$count         = min( count( $labels ), count( $stats ) );
+						$stats_combine = $count ? array_combine( array_slice( $labels, 0, $count ), array_slice( $stats, 0, $count ) ) : array();
 
 						$cards = wpcm_stats_cards();
 						foreach ( $cards as $card ) {

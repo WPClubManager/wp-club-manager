@@ -178,7 +178,7 @@ function wpcm_get_image_size( $image_size ) {
 
 		$image_size = $width . '_' . $height;
 
-	} elseif ( in_array( $image_size, array( 'player_single', 'staff_single', 'player_thumbnail', 'staff_thumbnail', 'club_thumbnail', 'club_thumbnail' ), true ) ) {
+	} elseif ( in_array( $image_size, array( 'player_single', 'staff_single', 'player_thumbnail', 'staff_thumbnail', 'club_thumbnail', 'club_single' ), true ) ) {
 
 		$size           = get_option( $image_size . '_image_size', array() );
 		$size['width']  = isset( $size['width'] ) ? $size['width'] : '300';
@@ -205,14 +205,28 @@ function wpcm_flush_rewrite_rules() {
 	// Unregister existing CPTs so register_post_types() can re-register
 	// them with updated option values (e.g. changed permalink slugs).
 	$wpcm_types = array( 'wpcm_club', 'wpcm_player', 'wpcm_staff', 'wpcm_match', 'wpcm_table', 'wpcm_sponsor', 'wpcm_roster' );
+	$taxonomies = array();
 	foreach ( $wpcm_types as $type ) {
 		if ( post_type_exists( $type ) ) {
+			// Unregistering drops links made from the taxonomy side
+			// (positions, seasons, jobs, teams); remember them.
+			$taxonomies[ $type ] = get_object_taxonomies( $type );
 			unregister_post_type( $type );
 		}
 	}
 
 	WPCM_Post_Types::register_taxonomies();
 	WPCM_Post_Types::register_post_types();
+
+	foreach ( $taxonomies as $type => $type_taxonomies ) {
+		if ( ! post_type_exists( $type ) ) {
+			continue;
+		}
+		foreach ( $type_taxonomies as $taxonomy ) {
+			register_taxonomy_for_object_type( $taxonomy, $type );
+		}
+	}
+
 	flush_rewrite_rules();
 }
 
@@ -313,7 +327,19 @@ function wpcm_crest_placeholder_img_src() {
  */
 function wpcm_crest_placeholder_img( $size = 'crest-small' ) {
 
-	$dimensions = wpcm_get_image_sizes( $size );
+	$dimensions = $size ? wpcm_get_image_sizes( $size ) : false;
+
+	// Unknown or empty sizes (wpcm_get_match_badges() defaults to null) fall
+	// back to the small crest.
+	if ( ! is_array( $dimensions ) || ! isset( $dimensions['width'], $dimensions['height'] ) ) {
+		$dimensions = wpcm_get_image_sizes( 'crest-small' );
+	}
+	if ( ! is_array( $dimensions ) ) {
+		$dimensions = array(
+			'width'  => 25,
+			'height' => 25,
+		);
+	}
 
 	return apply_filters( 'wpclubmanager_crest_placeholder_img', '<img src="' . wpcm_crest_placeholder_img_src() . '" alt="Placeholder" width="' . esc_attr( $dimensions['width'] ) . '" class="wpclubmanager-crest-placeholder wp-post-image" height="' . esc_attr( $dimensions['height'] ) . '" />' );
 }
@@ -329,31 +355,19 @@ function wpcm_crest_placeholder_img( $size = 'crest-small' ) {
 function wpcm_get_ordered_post_terms( $post, $taxonomy ) {
 
 	$terms = wp_get_object_terms( $post, $taxonomy );
-	if ( $terms ) {
+	if ( $terms && is_array( $terms ) ) {
 		$term_ids = array();
 		foreach ( $terms as $term ) {
 			$term_ids[] = $term->term_id;
 		}
-		if ( ! empty( $term_ids ) ) {
 
-			return get_terms( array(
-				'taxonomy'     => $taxonomy,
-				'include'      => $term_ids,
-				'meta_key'     => 'tax_position',
-				'meta_compare' => 'NUMERIC',
-				'orderby'      => 'meta_value_num',
-			) );
-
-		} else {
-
-			return wp_get_object_terms( $post, $taxonomy, array(
-				'meta_key'     => 'tax_position',
-				'meta_compare' => 'NUMERIC',
-				'orderby'      => 'meta_value_num',
-				'order'        => 'DESC',
-			) );
-
-		}
+		return get_terms( array(
+			'taxonomy'     => $taxonomy,
+			'include'      => $term_ids,
+			'meta_key'     => 'tax_position',
+			'meta_compare' => 'NUMERIC',
+			'orderby'      => 'meta_value_num',
+		) );
 	}
 }
 
@@ -684,3 +698,18 @@ function wpcm_prevent_slug_duplicates( $slug, $post_ID, $post_status, $post_type
 	return $slug;
 }
 add_filter( 'wp_unique_post_slug', 'wpcm_prevent_slug_duplicates', 10, 6 );
+
+/**
+ * Flag image for a nationality.
+ *
+ * @param string $country_code Two letter country code as stored in wpcm_natl.
+ * @return string Escaped img tag, or an empty string when there is no flag for the code.
+ */
+function wpcm_get_flag_image( $country_code ) {
+	$country_code = strtolower( preg_replace( '/[^A-Za-z]/', '', (string) $country_code ) );
+	if ( '' === $country_code || ! file_exists( WPCM()->plugin_path() . '/assets/images/flags/' . $country_code . '.png' ) ) {
+		return '';
+	}
+
+	return '<img class="flag" src="' . esc_url( WPCM_URL . 'assets/images/flags/' . $country_code . '.png' ) . '" alt="' . esc_attr( strtoupper( $country_code ) ) . '" />';
+}

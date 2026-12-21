@@ -80,12 +80,13 @@ class WPCM_Shortcode_Player_List {
 			if ( is_club_mode() ) {
 				$selected_players = wpcm_get_roster_post_ids( $id, '_wpcm_roster_players' );
 				$seasons          = get_the_terms( $id, 'wpcm_season' );
-				$season           = $seasons[0]->term_id;
+				$season           = is_array( $seasons ) ? $seasons[0]->term_id : 0;
 				$teams            = get_the_terms( $id, 'wpcm_team' );
-				$team             = $teams[0]->term_id;
+				$team             = is_array( $teams ) ? $teams[0]->term_id : 0;
 			} else {
-				$team   = $id;
-				$season = -1;
+				// League mode has no teams or roster seasons: use the player's all-season totals.
+				$team   = 0;
+				$season = 0;
 			}
 
 			$player_stats_labels = wpcm_get_player_stats_labels();
@@ -132,10 +133,12 @@ class WPCM_Shortcode_Player_List {
 				}
 			} else {
 
+				// Fetch every player and apply the limit after sorting, as in club mode.
+				// An empty posts_per_page made get_posts() fall back to 5 players.
 				$args = array(
 					'post_type'      => 'wpcm_player',
 					'tax_query'      => array(), // phpcs:ignore
-					'posts_per_page' => $limit,
+					'posts_per_page' => -1,
 					'order'          => $order,
 					'meta_query'     => array(), // phpcs:ignore
 				);
@@ -179,9 +182,11 @@ class WPCM_Shortcode_Player_List {
 
 			$count = count( $players );
 
-			if ( '' === $limit ) {
+			// No limit, or -1, means every player. array_slice() would drop the last one for -1.
+			if ( '' === $limit || (int) $limit <= 0 ) {
 				$limit = $count;
 			}
+			$limit = (int) $limit;
 
 			if ( $count > 0 ) {
 
@@ -194,7 +199,13 @@ class WPCM_Shortcode_Player_List {
 					if ( array_intersect_key( array_flip( $stats ), $player_stats_labels ) ) {
 						$player_stats = get_wpcm_player_stats( $player->ID );
 					}
-					foreach ( $stats as $stat ) {
+
+					// The average rating is worked out from appearances, so load them too.
+					$detail_stats = $stats;
+					if ( in_array( 'rating', $stats, true ) && ! in_array( 'appearances', $stats, true ) && array_key_exists( 'appearances', $player_stats_labels ) ) {
+						$detail_stats[] = 'appearances';
+					}
+					foreach ( $detail_stats as $stat ) {
 
 						$player_details[ $player->ID ][ $stat ] = '';
 
@@ -216,7 +227,7 @@ class WPCM_Shortcode_Player_List {
 									$player_details[ $player->ID ][ $stat ] = '<a href="' . get_permalink( $player->ID ) . '">' . wpcm_get_player_thumbnail( $player->ID, 'player_thumbnail' ) . '</a>';
 									break;
 								case 'flag':
-									$player_details[ $player->ID ][ $stat ] = '<img class="flag" src="' . WPCM_URL . 'assets/images/flags/' . get_post_meta( $player->ID, 'wpcm_natl', true ) . '.png" />';
+									$player_details[ $player->ID ][ $stat ] = wpcm_get_flag_image( get_post_meta( $player->ID, 'wpcm_natl', true ) );
 									break;
 								case 'number':
 									$player_details[ $player->ID ][ $stat ] = get_post_meta( $player->ID, 'wpcm_number', true );
@@ -234,10 +245,12 @@ class WPCM_Shortcode_Player_List {
 									$player_details[ $player->ID ][ $stat ] = wpcm_get_player_seasons( $player->ID );
 									break;
 								case 'age':
-									$player_details[ $player->ID ][ $stat ] = get_age( get_post_meta( $player->ID, 'wpcm_dob', true ) );
+									$dob                                    = get_post_meta( $player->ID, 'wpcm_dob', true );
+									$player_details[ $player->ID ][ $stat ] = $dob ? get_age( $dob ) : '';
 									break;
 								case 'dob':
-									$player_details[ $player->ID ][ $stat ] = date_i18n( get_option( 'date_format' ), strtotime( get_post_meta( $player->ID, 'wpcm_dob', true ) ) );
+									$dob                                    = get_post_meta( $player->ID, 'wpcm_dob', true );
+									$player_details[ $player->ID ][ $stat ] = $dob ? date_i18n( get_option( 'date_format' ), strtotime( $dob ) ) : '';
 									break;
 								case 'height':
 									$player_details[ $player->ID ][ $stat ] = get_post_meta( $player->ID, 'wpcm_height', true );
@@ -246,7 +259,7 @@ class WPCM_Shortcode_Player_List {
 									$player_details[ $player->ID ][ $stat ] = get_post_meta( $player->ID, 'wpcm_weight', true );
 									break;
 								case 'hometown':
-									$player_details[ $player->ID ][ $stat ] = '<img class="flag" src="' . WPCM_URL . 'assets/images/flags/' . $natl . '.png" /> ' . get_post_meta( $player->ID, 'wpcm_hometown', true );
+									$player_details[ $player->ID ][ $stat ] = wpcm_get_flag_image( get_post_meta( $player->ID, 'wpcm_natl', true ) ) . ' ' . get_post_meta( $player->ID, 'wpcm_hometown', true );
 									break;
 								case 'joined':
 									$player_details[ $player->ID ][ $stat ] = date_i18n( get_option( 'date_format' ), strtotime( $player->post_date ) );

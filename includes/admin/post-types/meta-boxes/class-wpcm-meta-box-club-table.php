@@ -58,13 +58,18 @@ class WPCM_Meta_Box_Club_Table {
 			return;
 		}
 
-		$table_id = filter_input( INPUT_POST, 'add_to_table', FILTER_VALIDATE_INT );
-		if ( isset( $table_id ) && null !== $table_id ) {
-			$clubs = (array) maybe_unserialize( get_post_meta( $table_id, '_wpcm_table_clubs', true ) );
-			if ( ! in_array( $post_id, $clubs, true ) ) {
-				array_push( $clubs, intval( $post_id ) );
-				update_post_meta( $table_id, '_wpcm_table_clubs', maybe_serialize( $clubs ) );
-			}
+		$table_id = isset( $_POST['add_to_table'] ) ? filter_var( wp_unslash( $_POST['add_to_table'] ), FILTER_VALIDATE_INT ) : false; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- validated as an integer.
+
+		// Only write to a league table the current user is allowed to edit.
+		if ( ! $table_id || 'wpcm_table' !== get_post_type( $table_id ) || ! current_user_can( 'edit_post', $table_id ) ) {
+			return;
+		}
+
+		// A table without clubs has no meta, and (array) '' is array( '' ): drop empty entries.
+		$clubs = array_values( array_filter( array_map( 'intval', (array) maybe_unserialize( get_post_meta( $table_id, '_wpcm_table_clubs', true ) ) ) ) );
+		if ( ! in_array( (int) $post_id, $clubs, true ) ) {
+			$clubs[] = (int) $post_id;
+			update_post_meta( $table_id, '_wpcm_table_clubs', maybe_serialize( $clubs ) );
 		}
 	}
 }

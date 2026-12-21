@@ -32,6 +32,7 @@ if ( ! class_exists( 'WPCM_Settings_Tools' ) ) :
 			'wpcm_transient_keys',
 			'wpclubmanager_admin_notices',
 			'wpclubmanager_meta_box_errors',
+			'wpcm_install_date',
 		);
 
 		/**
@@ -73,7 +74,13 @@ if ( ! class_exists( 'WPCM_Settings_Tools' ) ) :
 		 * @return bool
 		 */
 		private static function is_valid_option( $option_name ) {
-			if ( in_array( $option_name, self::$excluded_options, true ) ) {
+			if ( ! is_string( $option_name ) || in_array( $option_name, self::$excluded_options, true ) ) {
+				return false;
+			}
+
+			// Licence keys are secrets and the activation state comes from the store:
+			// never put them in a shareable file or let an import mark a licence as valid.
+			if ( preg_match( '/_license_(key|active)$/', $option_name ) ) {
 				return false;
 			}
 
@@ -190,7 +197,7 @@ if ( ! class_exists( 'WPCM_Settings_Tools' ) ) :
 		 * Save / process import.
 		 */
 		public function save() {
-			$nonce = filter_input( INPUT_POST, '_wpnonce', FILTER_UNSAFE_RAW );
+			$nonce = WPCM_Admin_Settings::get_request_var( '_wpnonce' );
 			if ( empty( $nonce ) || ! wp_verify_nonce( sanitize_text_field( $nonce ), 'wpclubmanager-settings' ) ) {
 				return;
 			}

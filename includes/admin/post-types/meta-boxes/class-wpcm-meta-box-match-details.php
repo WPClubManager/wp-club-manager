@@ -216,62 +216,75 @@ class WPCM_Meta_Box_Match_Details {
 			return;
 		}
 
-		$wpcm_match_date = filter_input( INPUT_POST, 'wpcm_match_date', FILTER_UNSAFE_RAW );
+		$wpcm_match_date = wpcm_match_post_input( 'wpcm_match_date', FILTER_UNSAFE_RAW );
 		if ( $wpcm_match_date ) {
 			$date               = sanitize_text_field( $wpcm_match_date );
-			$wpcm_match_kickoff = filter_input( INPUT_POST, 'wpcm_match_kickoff', FILTER_UNSAFE_RAW );
+			$wpcm_match_kickoff = wpcm_match_post_input( 'wpcm_match_kickoff', FILTER_UNSAFE_RAW );
 			$kickoff            = sanitize_text_field( $wpcm_match_kickoff );
 			$datetime           = $date . ' ' . $kickoff . ':00';
 			update_post_meta( $post_id, '_wpcm_match_datetime', $datetime );
 		}
 
-		$comp = filter_input( INPUT_POST, 'wpcm_comp', FILTER_VALIDATE_INT );
+		$comp = wpcm_match_post_input( 'wpcm_comp', FILTER_VALIDATE_INT );
 		if ( $comp ) {
 			wp_set_post_terms( $post_id, $comp, 'wpcm_comp' );
 		}
 
-		$season = filter_input( INPUT_POST, 'wpcm_season', FILTER_VALIDATE_INT );
+		$season = wpcm_match_post_input( 'wpcm_season', FILTER_VALIDATE_INT );
 		if ( $season ) {
 			wp_set_post_terms( $post_id, $season, 'wpcm_season' );
 		}
 
-		$team = filter_input( INPUT_POST, 'wpcm_match_team', FILTER_VALIDATE_INT );
+		$team = wpcm_match_post_input( 'wpcm_match_team', FILTER_VALIDATE_INT );
 		if ( $team ) {
 			wp_set_post_terms( $post_id, $team, 'wpcm_team' );
 		}
 
-		$venue = filter_input( INPUT_POST, 'wpcm_venue', FILTER_VALIDATE_INT );
+		$venue = wpcm_match_post_input( 'wpcm_venue', FILTER_VALIDATE_INT );
 		if ( $venue ) {
 			wp_set_post_terms( $post_id, $venue, 'wpcm_venue' );
 		}
 
-		$wpcm_comp_status = filter_input( INPUT_POST, 'wpcm_comp_status', FILTER_UNSAFE_RAW );
-		if ( $wpcm_comp_status ) {
+		// Text fields: save when submitted, including an empty value, so they can be cleared.
+		// Attendance and referee are only submitted when enabled in the settings.
+		$wpcm_comp_status = wpcm_match_post_input( 'wpcm_comp_status', FILTER_UNSAFE_RAW );
+		if ( is_string( $wpcm_comp_status ) ) {
 			update_post_meta( $post_id, 'wpcm_comp_status', sanitize_text_field( $wpcm_comp_status ) );
 		}
 
-		$wpcm_neutral = filter_input( INPUT_POST, 'wpcm_neutral', FILTER_UNSAFE_RAW );
+		// An unticked checkbox is not submitted, so clear it.
+		$wpcm_neutral = wpcm_match_post_input( 'wpcm_neutral', FILTER_UNSAFE_RAW );
 		if ( $wpcm_neutral ) {
 			update_post_meta( $post_id, 'wpcm_neutral', sanitize_text_field( $wpcm_neutral ) );
+		} else {
+			delete_post_meta( $post_id, 'wpcm_neutral' );
 		}
 
-		$wpcm_referee = filter_input( INPUT_POST, 'wpcm_referee', FILTER_UNSAFE_RAW );
-		if ( $wpcm_referee ) {
+		$wpcm_referee = wpcm_match_post_input( 'wpcm_referee', FILTER_UNSAFE_RAW );
+		if ( is_string( $wpcm_referee ) ) {
 			$wpcm_referee = sanitize_text_field( $wpcm_referee );
 			update_post_meta( $post_id, 'wpcm_referee', $wpcm_referee );
-			$options = get_option( 'wpcm_referee_list', array() );
-			if ( ! in_array( $wpcm_referee, $options, true ) ) {
+			$options = (array) get_option( 'wpcm_referee_list', array() );
+			$options = array_values(
+				array_filter(
+					$options,
+					static function ( $option ) {
+						return is_scalar( $option ) && '' !== (string) $option;
+					}
+				)
+			);
+			if ( '' !== $wpcm_referee && ! in_array( $wpcm_referee, $options, true ) ) {
 				$options[] = $wpcm_referee;
 				update_option( 'wpcm_referee_list', $options );
 			}
 		}
 
-		$wpcm_attendance = filter_input( INPUT_POST, 'wpcm_attendance', FILTER_UNSAFE_RAW );
-		if ( $wpcm_attendance ) {
+		$wpcm_attendance = wpcm_match_post_input( 'wpcm_attendance', FILTER_UNSAFE_RAW );
+		if ( is_string( $wpcm_attendance ) ) {
 			update_post_meta( $post_id, 'wpcm_attendance', sanitize_text_field( $wpcm_attendance ) );
 		}
 
-		$is_friendly = filter_input( INPUT_POST, 'wpcm_friendly', FILTER_UNSAFE_RAW );
+		$is_friendly = wpcm_match_post_input( 'wpcm_friendly', FILTER_UNSAFE_RAW );
 		if ( $is_friendly ) {
 			update_post_meta( $post_id, 'wpcm_friendly', sanitize_text_field( $is_friendly ) );
 		} else {

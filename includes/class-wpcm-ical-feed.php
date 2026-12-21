@@ -184,7 +184,7 @@ class WPCM_ICal_Feed {
 		$played     = get_post_meta( $match->ID, 'wpcm_played', true );
 
 		$sides   = wpcm_get_match_clubs( $match->ID, false );
-		$summary = $sides[0] . ' vs ' . $sides[1];
+		$summary = '' === (string) $sides[1] ? $sides[0] : $sides[0] . ' vs ' . $sides[1];
 
 		$description_parts = array();
 		$comp_data         = wpcm_get_match_comp( $match->ID );
@@ -236,6 +236,9 @@ class WPCM_ICal_Feed {
 	 * @return string Escaped text.
 	 */
 	private function escape_ical_text( $text ) {
+		// Titles, term names and the site name come HTML-escaped (&amp;, &#8217;),
+		// but iCalendar text is plain.
+		$text = html_entity_decode( wp_strip_all_tags( (string) $text ), ENT_QUOTES, 'UTF-8' );
 		$text = str_replace( '\\', '\\\\', $text );
 		$text = str_replace( "\r\n", '\n', $text );
 		$text = str_replace( "\r", '\n', $text );

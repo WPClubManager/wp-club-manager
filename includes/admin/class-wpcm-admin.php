@@ -199,7 +199,7 @@ class WPCM_Admin {
 	public function wpclubmanager_admin_rate_us( $footer_text ) {
 
 		if ( ! current_user_can( 'manage_wpclubmanager' ) ) { // phpcs:ignore WordPress.WP.Capabilities.Unknown
-			return;
+			return $footer_text;
 		}
 
 		$current_screen = get_current_screen();
@@ -235,7 +235,7 @@ class WPCM_Admin {
 
 		$sport = get_option( 'wpcm_sport' );
 
-		return $classes . ' ' . $sport;
+		return $classes . ' ' . sanitize_html_class( (string) $sport );
 	}
 }
 

@@ -1,0 +1,342 @@
+<?php
+/**
+ * Tests for the single match templates.
+ *
+ * @package WPClubManager\Tests
+ */
+
+require_once __DIR__ . '/MatchesTestCase.php';
+
+class MatchesTemplatesTest extends MatchesTestCase {
+
+	/**
+	 * @var int
+	 */
+	private $home;
+
+	/**
+	 * @var int
+	 */
+	private $away;
+
+	public function _setUp() {
+		parent::_setUp();
+
+		$this->home = $this->create_club( 'Home Town' );
+		$this->away = $this->create_club( 'Away United' );
+		update_option( 'wpcm_default_club', (string) $this->home );
+		update_option( 'wpcm_results_show_map', 'no' );
+		update_option( 'wpcm_lineup_show_shirt_numbers', 'no' );
+		update_option( 'wpcm_player_profile_show_number', 'no' );
+		update_option( 'wpcm_results_show_image', 'no' );
+	}
+
+	/**
+	 * Create a player.
+	 *
+	 * @param string $name Player name.
+	 *
+	 * @return int
+	 */
+	private function create_player( $name ) {
+		return self::factory()->post->create( array(
+			'post_type'   => 'wpcm_player',
+			'post_title'  => $name,
+			'post_status' => 'publish',
+		) );
+	}
+
+	/**
+	 * Create a venue term with an address.
+	 *
+	 * @param string $name        Venue name.
+	 * @param string $description Venue description.
+	 * @param string $address     Venue address.
+	 *
+	 * @return int
+	 */
+	private function create_venue( $name, $description, $address ) {
+		$term = wp_insert_term( $name, 'wpcm_venue', array( 'description' => $description ) );
+		$this->assertNotWPError( $term );
+		update_option( 'taxonomy_term_' . $term['term_id'], array( 'wpcm_address' => $address ) );
+
+		return (int) $term['term_id'];
+	}
+
+	/**
+	 * Every single match template.
+	 *
+	 * @return array
+	 */
+	public function templates_provider() {
+		$templates = array();
+		foreach ( glob( dirname( __DIR__, 3 ) . '/templates/single-match/*.php' ) as $file ) {
+			$name               = basename( $file, '.php' );
+			$templates[ $name ] = array( 'single-match/' . $name . '.php' );
+		}
+		unset( $templates['lineup-row'] );
+
+		return $templates;
+	}
+
+	/**
+	 * @dataProvider templates_provider
+	 */
+	public function test_template_renders_for_a_fixture_without_warnings( $template ) {
+		$match = $this->create_match( $this->home, $this->away, array( 'post_date' => '2030-01-05 15:00:00' ) );
+
+		$html = $this->render_template( $template, $match );
+
+		$this->assertIsString( $html );
+	}
+
+	/**
+	 * @dataProvider templates_provider
+	 */
+	public function test_template_renders_for_a_bare_result_without_warnings( $template ) {
+		// A played match with no score breakdown, lineup or venue, as a walkover leaves it.
+		$match = $this->create_match( $this->home, $this->away, array( 'meta' => array( 'wpcm_played' => '1' ) ) );
+
+		$html = $this->render_template( $template, $match );
+
+		$this->assertIsString( $html );
+	}
+
+	public function test_box_scores_without_score_breakdown_for_quarter_sports() {
+		update_option( 'wpcm_sport', 'basketball' );
+		$match = $this->create_match( $this->home, $this->away, array( 'meta' => array( 'wpcm_played' => '1' ) ) );
+
+		$html = $this->render_template( 'single-match/box-scores.php', $match );
+
+		$this->assertStringContainsString( 'wpcm-box-scores', $html );
+	}
+
+	public function test_box_scores_hide_the_total_when_scores_are_hidden() {
+		update_option( 'wpcm_sport', 'basketball' );
+		update_option( 'wpcm_hide_scores', 'yes' );
+		$match = $this->create_result( $this->home, $this->away, 87, 79, array(
+			'meta' => array(
+				'wpcm_goals' => array(
+					'q1'    => array( 'home' => '20', 'away' => '18' ),
+					'total' => array( 'home' => '87', 'away' => '79' ),
+				),
+			),
+		) );
+
+		$html = $this->render_template( 'single-match/box-scores.php', $match );
+
+		$this->assertStringNotContainsString( '>20<', $html );
+		$this->assertStringNotContainsString( '>87<', $html, 'The total leaked the hidden score.' );
+		$this->assertStringNotContainsString( '>79<', $html, 'The total leaked the hidden score.' );
+	}
+
+	public function test_box_scores_show_quarters_and_total() {
+		update_option( 'wpcm_sport', 'basketball' );
+		$match = $this->create_result( $this->home, $this->away, 87, 79, array(
+			'meta' => array(
+				'wpcm_goals' => array(
+					'q1'    => array( 'home' => '20', 'away' => '18' ),
+					'total' => array( 'home' => '87', 'away' => '79' ),
+				),
+			),
+		) );
+
+		$html = $this->render_template( 'single-match/box-scores.php', $match );
+
+		$this->assertStringContainsString( '<td>20</td>', $html );
+		$this->assertStringContainsString( '<td>87</td>', $html );
+		$this->assertStringContainsString( '<td>79</td>', $html );
+	}
+
+	public function test_soccer_half_time_score() {
+		$match = $this->create_result( $this->home, $this->away, 2, 1, array(
+			'meta' => array(
+				'wpcm_goals' => array(
+					'q1'    => array( 'home' => '1', 'away' => '0' ),
+					'total' => array( 'home' => '2', 'away' => '1' ),
+				),
+			),
+		) );
+
+		$html = $this->render_template( 'single-match/box-scores.php', $match );
+
+		$this->assertMatchesRegularExpression( '/HT:\s*1\s*-\s*0/', $html );
+	}
+
+	public function test_venue_info_shows_address_with_line_breaks_and_description() {
+		$venue = $this->create_venue( 'The Ground', "Built in 1901 & rebuilt\nin 2001", "1 High Street\nTown & City" );
+		$match = $this->create_match( $this->home, $this->away, array( 'post_date' => '2030-01-05 15:00:00' ) );
+		wp_set_object_terms( $match, $venue, 'wpcm_venue' );
+
+		$html = $this->render_template( 'single-match/venue-info.php', $match );
+
+		$this->assertStringContainsString( 'The Ground', $html );
+		$this->assertStringNotContainsString( '&lt;br', $html, 'The address printed its line break tags as text.' );
+		$this->assertMatchesRegularExpression( '#1 High Street<br\s*/?>\s*Town &amp; City#', $html );
+		$this->assertStringContainsString( 'Built in 1901 &amp; rebuilt', $html, 'The venue description was never printed.' );
+	}
+
+	public function test_venue_info_escapes_address_markup() {
+		$venue = $this->create_venue( 'The Ground', '<script>alert(1)</script>Nice', '<script>alert(2)</script>Road' );
+		$match = $this->create_match( $this->home, $this->away, array( 'post_date' => '2030-01-05 15:00:00' ) );
+		wp_set_object_terms( $match, $venue, 'wpcm_venue' );
+
+		$html = $this->render_template( 'single-match/venue-info.php', $match );
+
+		$this->assertStringNotContainsString( '<script>', $html );
+	}
+
+	public function test_venue_info_is_hidden_once_played() {
+		$venue = $this->create_venue( 'The Ground', '', 'Road' );
+		$match = $this->create_result( $this->home, $this->away, 1, 0 );
+		wp_set_object_terms( $match, $venue, 'wpcm_venue' );
+
+		$this->assertSame( '', trim( $this->render_template( 'single-match/venue-info.php', $match ) ) );
+	}
+
+	public function test_lineup_marks_the_captain() {
+		$captain = $this->create_player( 'Captain' );
+		$other   = $this->create_player( 'Otherplayer' );
+		$match   = $this->create_result( $this->home, $this->away, 1, 0, array(
+			'meta' => array(
+				'wpcm_players'        => array(
+					'lineup' => array(
+						$captain => array( 'checked' => '1' ),
+						$other   => array( 'checked' => '1' ),
+					),
+					'subs'   => array(),
+				),
+				// The players meta box saves the captain as an integer, read back as a string.
+				'_wpcm_match_captain' => $captain,
+			),
+		) );
+
+		$html = $this->render_template( 'single-match/lineup.php', $match );
+
+		$this->assertStringContainsString( 'Captain', $html );
+		$this->assertMatchesRegularExpression( '#Captain</a>\s*\(c\)#', $html );
+		$this->assertDoesNotMatchRegularExpression( '#Otherplayer</a>\s*\(c\)#', $html );
+	}
+
+	public function test_lineup_with_only_unused_subs_does_not_error() {
+		$sub   = $this->create_player( 'Benchwarmer' );
+		$match = $this->create_result( $this->home, $this->away, 1, 0, array(
+			'meta' => array(
+				'wpcm_players'              => array(
+					'lineup' => array( $this->create_player( 'Starter' ) => array( 'checked' => '1' ) ),
+				),
+				'_wpcm_match_subs_not_used' => array( $sub => array( 'checked' => '1' ) ),
+			),
+		) );
+
+		$html = $this->render_template( 'single-match/lineup.php', $match );
+
+		$this->assertStringContainsString( 'Starter', $html );
+		$this->assertStringContainsString( 'Benchwarmer', $html );
+	}
+
+	public function test_lineup_with_only_subs_does_not_error() {
+		$match = $this->create_result( $this->home, $this->away, 1, 0, array(
+			'meta' => array(
+				'wpcm_players' => array(
+					'subs' => array( $this->create_player( 'Supersub' ) => array( 'checked' => '1' ) ),
+				),
+			),
+		) );
+
+		$html = $this->render_template( 'single-match/lineup.php', $match );
+
+		$this->assertStringContainsString( 'Supersub', $html );
+	}
+
+	public function test_cleared_lineup_shows_no_empty_tables() {
+		// What the players meta box stores once every player is unticked.
+		$match = $this->create_result( $this->home, $this->away, 1, 0, array(
+			'meta' => array(
+				'wpcm_players'              => array(
+					'lineup'        => array(),
+					'subs'          => array(),
+					'subs_not_used' => array(),
+				),
+				'_wpcm_match_subs_not_used' => array(),
+			),
+		) );
+
+		$this->assertSame( '', trim( $this->render_template( 'single-match/lineup.php', $match ) ) );
+	}
+
+	public function test_lineup_hidden_for_fixtures() {
+		$match = $this->create_match( $this->home, $this->away, array(
+			'post_date' => '2030-01-05 15:00:00',
+			'meta'      => array(
+				'wpcm_players' => array( 'lineup' => array( $this->create_player( 'Starter' ) => array( 'checked' => '1' ) ) ),
+			),
+		) );
+
+		$this->assertSame( '', trim( $this->render_template( 'single-match/lineup.php', $match ) ) );
+	}
+
+	public function test_score_shows_result_and_fixture_separator() {
+		$result  = $this->create_result( $this->home, $this->away, 3, 2 );
+		$fixture = $this->create_match( $this->home, $this->away, array( 'post_date' => '2030-01-05 15:00:00' ) );
+
+		$this->assertMatchesRegularExpression( '#3\s*<span class="wpcm-match-score-delimiter">-</span>\s*2#', $this->render_template( 'single-match/score.php', $result ) );
+		$this->assertStringNotContainsString( 'wpcm-match-score-delimiter', $this->render_template( 'single-match/score.php', $fixture ) );
+	}
+
+	public function test_status_shows_extra_time_and_penalties() {
+		$match = $this->create_result( $this->home, $this->away, 1, 1, array(
+			'meta' => array(
+				'wpcm_overtime'             => '1',
+				'wpcm_shootout'             => '1',
+				'_wpcm_home_shootout_goals' => '4',
+				'_wpcm_away_shootout_goals' => '3',
+			),
+		) );
+
+		$html = $this->render_template( 'single-match/status.php', $match );
+
+		$this->assertStringContainsString( 'AET', $html );
+		$this->assertMatchesRegularExpression( '/Pens:\s*4\s*-\s*3/', $html );
+	}
+
+	public function test_referee_and_attendance_respect_settings() {
+		$match = $this->create_result( $this->home, $this->away, 1, 0, array(
+			'meta' => array(
+				'wpcm_referee'    => 'A <b>Ref</b>',
+				'wpcm_attendance' => '1234',
+			),
+		) );
+
+		update_option( 'wpcm_results_show_referee', 'no' );
+		update_option( 'wpcm_results_show_attendance', 'no' );
+		$this->assertSame( '', trim( $this->render_template( 'single-match/referee.php', $match ) ) );
+		$this->assertSame( '', trim( $this->render_template( 'single-match/attendance.php', $match ) ) );
+
+		update_option( 'wpcm_results_show_referee', 'yes' );
+		update_option( 'wpcm_results_show_attendance', 'yes' );
+		$this->assertStringContainsString( 'A &lt;b&gt;Ref&lt;/b&gt;', $this->render_template( 'single-match/referee.php', $match ) );
+		$this->assertStringContainsString( '1234', $this->render_template( 'single-match/attendance.php', $match ) );
+	}
+
+	public function test_club_names_and_comp() {
+		$comp  = $this->create_term( 'Premier Cup', 'wpcm_comp' );
+		$match = $this->create_match( $this->home, $this->away );
+		wp_set_object_terms( $match, $comp, 'wpcm_comp' );
+
+		$this->assertStringContainsString( 'Home Town', $this->render_template( 'single-match/home-club.php', $match ) );
+		$this->assertStringContainsString( 'Away United', $this->render_template( 'single-match/away-club.php', $match ) );
+		$this->assertStringContainsString( 'Premier Cup', $this->render_template( 'single-match/comp.php', $match ) );
+	}
+
+	public function test_report_and_preview() {
+		$result  = $this->create_result( $this->home, $this->away, 1, 0, array( 'post_content' => 'What a game.' ) );
+		$fixture = $this->create_match( $this->home, $this->away, array(
+			'post_date'    => '2030-01-05 15:00:00',
+			'post_excerpt' => 'Big one coming.',
+		) );
+
+		$this->assertStringContainsString( 'What a game.', $this->render_template( 'single-match/report.php', $result ) );
+		$this->assertStringContainsString( 'Big one coming.', $this->render_template( 'single-match/report.php', $fixture ) );
+	}
+}

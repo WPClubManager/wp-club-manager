@@ -1,0 +1,454 @@
+<?php
+/**
+ * WPCM_Admin_Taxonomies (term fields, term meta, ordering on create) and
+ * WPCM_Taxonomy_Order (sorting and the AJAX reorder handler).
+ */
+
+require_once __DIR__ . '/AdminTestHelpers.php';
+
+class AdminTaxonomiesTest extends WPCMTestCase {
+
+	use AdminTestHelpersTrait;
+
+	/** @var WPCM_Admin_Taxonomies */
+	private $tax;
+
+	public function _setUp() {
+		parent::_setUp();
+		$this->admin_set_up();
+		$this->load_admin_functions();
+		require_once WPCM()->plugin_path() . '/includes/admin/class-wpcm-admin-taxonomies.php';
+		$this->remove_instance_hooks( 'WPCM_Admin_Taxonomies' );
+		$this->tax = new WPCM_Admin_Taxonomies();
+	}
+
+	public function _tearDown() {
+		$this->admin_tear_down();
+		parent::_tearDown();
+	}
+
+	private function term( $taxonomy, $name ) {
+		return self::factory()->term->create(
+			array(
+				'taxonomy' => $taxonomy,
+				'name'     => $name,
+			)
+		);
+	}
+
+	private function position( $term_id ) {
+		return get_term_meta( $term_id, 'tax_position', true );
+	}
+
+	// ---------------------------------------------------------------------
+	// New terms go to the top
+	// ---------------------------------------------------------------------
+
+	public function test_new_season_goes_to_top_and_others_move_down() {
+		$old = $this->term( 'wpcm_season', 'Admin 2019' );
+		update_term_meta( $old, 'tax_position', 1 );
+
+		$new = $this->term( 'wpcm_season', 'Admin 2020' );
+
+		$this->assertEquals( 1, $this->position( $new ) );
+		$this->assertEquals( 2, $this->position( $old ) );
+	}
+
+	public function test_move_to_top_handles_terms_without_position() {
+		$old = $this->term( 'wpcm_position', 'Admin Keeper' );
+		delete_term_meta( $old, 'tax_position' );
+
+		// '' + 1 used to throw "Unsupported operand types" on PHP 8.
+		$new = $this->term( 'wpcm_position', 'Admin Striker' );
+
+		$this->assertEquals( 1, $this->position( $new ) );
+		$this->assertEquals( 1, $this->position( $old ) );
+	}
+
+	public function test_new_job_goes_to_top() {
+		$this->term( 'wpcm_jobs', 'Admin Coach' );
+		$new = $this->term( 'wpcm_jobs', 'Admin Physio' );
+		$this->assertEquals( 1, $this->position( $new ) );
+	}
+
+	public function test_new_competition_reorders_competitions_not_seasons() {
+		$season = $this->term( 'wpcm_season', 'Admin Season' );
+		update_term_meta( $season, 'tax_position', 5 );
+		$old_comp = $this->term( 'wpcm_comp', 'Admin Cup' );
+		update_term_meta( $old_comp, 'tax_position', 1 );
+
+		$new_comp = $this->term( 'wpcm_comp', 'Admin League' );
+
+		// Creating a competition used to reorder the seasons (copy-paste bug).
+		$this->assertEquals( 5, $this->position( $season ) );
+		$this->assertEquals( 1, $this->position( $new_comp ) );
+		$this->assertEquals( 2, $this->position( $old_comp ) );
+	}
+
+	public function test_editing_a_team_keeps_its_position() {
+		$first  = $this->term( 'wpcm_team', 'Admin Firsts' );
+		$second = $this->term( 'wpcm_team', 'Admin Seconds' );
+		update_term_meta( $first, 'tax_position', 1 );
+		update_term_meta( $second, 'tax_position', 2 );
+
+		// Editing used to move the edited team to the top.
+		wp_update_term( $second, 'wpcm_team', array( 'name' => 'Admin Reserves' ) );
+
+		$this->assertEquals( 1, $this->position( $first ) );
+		$this->assertEquals( 2, $this->position( $second ) );
+	}
+
+	// ---------------------------------------------------------------------
+	// Term meta saving
+	// ---------------------------------------------------------------------
+
+	public function test_team_label_saved_sanitised_and_merged() {
+		$team = $this->term( 'wpcm_team', 'Admin Team' );
+		update_option( 'taxonomy_term_' . $team, array( 'other' => 'kept' ) );
+		$this->set_post(
+			array(
+				'term_meta' => array(
+					'wpcm_team_label' => '<b>U21</b>',
+					'Bad Key!'        => 'x',
+					'nested'          => array( 'no' ),
+				),
+			)
+		);
+
+		$this->tax->save_team_extra_fields( $team );
+
+		$saved = get_option( 'taxonomy_term_' . $team );
+		$this->assertSame( 'U21', $saved['wpcm_team_label'] );
+		$this->assertSame( 'kept', $saved['other'] );
+		$this->assertArrayHasKey( 'badkey', $saved );
+		$this->assertArrayNotHasKey( 'nested', $saved );
+	}
+
+	public function test_comp_label_saved() {
+		$comp = $this->term( 'wpcm_comp', 'Admin Comp' );
+		$this->set_post( array( 'term_meta' => array( 'wpcm_comp_label' => 'AC' ) ) );
+
+		$this->tax->save_comp_extra_fields( $comp );
+
+		$saved = get_option( 'taxonomy_term_' . $comp );
+		$this->assertSame( 'AC', $saved['wpcm_comp_label'] );
+	}
+
+	public function test_save_without_post_data_changes_nothing() {
+		$comp = $this->term( 'wpcm_comp', 'Admin Comp 2' );
+		update_option( 'taxonomy_term_' . $comp, array( 'wpcm_comp_label' => 'Keep' ) );
+
+		$this->tax->save_comp_extra_fields( $comp );
+
+		$this->assertSame( array( 'wpcm_comp_label' => 'Keep' ), get_option( 'taxonomy_term_' . $comp ) );
+	}
+
+	public function test_venue_fields_saved_with_google_maps() {
+		update_option( 'wpcm_map_select', 'google' );
+		$venue = $this->term( 'wpcm_venue', 'Admin Ground' );
+		$this->set_post(
+			array(
+				'term_meta' => array(
+					'wpcm_address'   => '1 High St',
+					'wpcm_latitude'  => '51.5',
+					'wpcm_longitude' => '-0.1',
+					'wpcm_capacity'  => '5000',
+				),
+			)
+		);
+
+		$this->tax->save_venue_extra_fields( $venue );
+
+		$saved = get_option( 'taxonomy_term_' . $venue );
+		$this->assertSame( '1 High St', $saved['wpcm_address'] );
+		$this->assertSame( '51.5', $saved['wpcm_latitude'] );
+		$this->assertSame( '5000', $saved['wpcm_capacity'] );
+	}
+
+	// ---------------------------------------------------------------------
+	// Form fields and columns
+	// ---------------------------------------------------------------------
+
+	public function test_venue_edit_screen_does_not_geocode_when_coordinates_stored() {
+		update_option( 'wpcm_map_select', 'google' );
+		$venue = $this->term( 'wpcm_venue', 'Admin Stored Venue' );
+		update_option(
+			'taxonomy_term_' . $venue,
+			array(
+				'wpcm_address'   => '1 High St',
+				'wpcm_latitude'  => '51.5',
+				'wpcm_longitude' => '-0.1',
+			)
+		);
+
+		// WPCM_Geocoder uses curl/file_get_contents directly, so it cannot be stubbed: if it were
+		// called here the test would make a real request. Showing the edit form must not geocode.
+		ob_start();
+		$this->tax->venue_edit_extra_fields( get_term( $venue ) );
+		$html = ob_get_clean();
+
+		$this->assertStringContainsString( 'value="51.5"', $html );
+		$this->assertStringContainsString( 'value="1 High St"', $html );
+	}
+
+	public function test_edit_fields_escape_stored_values() {
+		$team = $this->term( 'wpcm_team', 'Admin Escaped Team' );
+		update_option( 'taxonomy_term_' . $team, array( 'wpcm_team_label' => '"><script>x</script>' ) );
+
+		ob_start();
+		$this->tax->team_edit_extra_fields( get_term( $team ) );
+		$html = ob_get_clean();
+
+		$this->assertStringNotContainsString( '<script>', $html );
+	}
+
+	public function test_add_forms_render() {
+		ob_start();
+		$this->tax->team_add_new_extra_fields( 'wpcm_team' );
+		$this->tax->comp_add_new_extra_fields( 'wpcm_comp' );
+		$this->tax->venue_add_new_extra_fields( 'wpcm_venue' );
+		$html = ob_get_clean();
+
+		$this->assertStringContainsString( 'term_meta[wpcm_team_label]', $html );
+		$this->assertStringContainsString( 'term_meta[wpcm_comp_label]', $html );
+		$this->assertStringContainsString( 'term_meta[wpcm_address]', $html );
+	}
+
+	public function test_column_definitions() {
+		$this->assertArrayHasKey( 'label', $this->tax->team_edit_columns( array() ) );
+		$this->assertArrayHasKey( 'move', $this->tax->season_edit_columns( array() ) );
+		$this->assertArrayHasKey( 'address', $this->tax->venue_edit_columns( array() ) );
+		$this->assertArrayHasKey( 'posts', $this->tax->position_edit_columns( array() ) );
+		$this->assertArrayHasKey( 'move', $this->tax->comp_edit_columns( array() ) );
+	}
+
+	public function test_custom_columns_print_escaped_meta() {
+		$venue = $this->term( 'wpcm_venue', 'Admin Column Venue' );
+		update_option(
+			'taxonomy_term_' . $venue,
+			array(
+				'wpcm_address'  => 'A & B <i>',
+				'wpcm_capacity' => '100',
+			)
+		);
+
+		ob_start();
+		$this->tax->venue_custom_columns( '', 'address', $venue );
+		$this->tax->venue_custom_columns( '', 'capacity', $venue );
+		$this->tax->team_custom_columns( '', 'move', $venue );
+		$this->tax->season_custom_columns( '', 'move', $venue );
+		$this->tax->comp_custom_columns( '', 'move', $venue );
+		$this->tax->position_custom_columns( '', 'move', $venue );
+		$html = ob_get_clean();
+
+		$this->assertStringContainsString( 'A &amp; B &lt;i&gt;', $html );
+		$this->assertStringContainsString( '100', $html );
+		$this->assertSame( 4, substr_count( $html, 'dashicons-move' ) );
+	}
+
+	public function test_custom_columns_without_meta_are_quiet() {
+		$venue = $this->term( 'wpcm_venue', 'Admin Empty Venue' );
+		ob_start();
+		$this->tax->venue_custom_columns( '', 'address', $venue );
+		$this->tax->team_custom_columns( '', 'label', $venue );
+		$this->tax->comp_custom_columns( '', 'label', $venue );
+		$this->assertSame( '', trim( ob_get_clean() ) );
+	}
+
+	// ---------------------------------------------------------------------
+	// WPCM_Taxonomy_Order
+	// ---------------------------------------------------------------------
+
+	private function order() {
+		return new WPCM_Taxonomy_Order();
+	}
+
+	private function reorder_request( array $data, $nonce = null ) {
+		$this->as_ajax();
+		$this->set_post(
+			array_merge(
+				array(
+					'term_order_nonce' => null === $nonce ? wp_create_nonce( 'term_order_nonce' ) : $nonce,
+				),
+				$data
+			)
+		);
+
+		ob_start();
+		try {
+			$this->order()->update_taxonomy_order();
+		} catch ( AdminDieException $e ) {
+			unset( $e );
+		}
+
+		return json_decode( ob_get_clean(), true );
+	}
+
+	public function test_ajax_reorder_updates_positions() {
+		$this->login_as( 'administrator' );
+		$a = $this->term( 'wpcm_season', 'Admin A' );
+		$b = $this->term( 'wpcm_season', 'Admin B' );
+
+		$result = $this->reorder_request(
+			array(
+				'taxonomy_ordering_data' => array(
+					array(
+						'term_id' => $a,
+						'order'   => '2',
+					),
+					array(
+						'term_id' => $b,
+						'order'   => '1',
+					),
+				),
+				'base_index'             => '0',
+			)
+		);
+
+		$this->assertTrue( $result['success'] );
+		$this->assertEquals( 2, $this->position( $a ) );
+		$this->assertEquals( 1, $this->position( $b ) );
+	}
+
+	public function test_ajax_reorder_rejects_bad_nonce() {
+		$this->login_as( 'administrator' );
+		$a = $this->term( 'wpcm_season', 'Admin Nonce' );
+		update_term_meta( $a, 'tax_position', 1 );
+
+		$result = $this->reorder_request(
+			array(
+				'taxonomy_ordering_data' => array(
+					array(
+						'term_id' => $a,
+						'order'   => '9',
+					),
+				),
+			),
+			'bad'
+		);
+
+		$this->assertFalse( $result['success'] );
+		$this->assertEquals( 1, $this->position( $a ) );
+	}
+
+	public function test_ajax_reorder_needs_permission_and_wpcm_taxonomy() {
+		$this->login_as( 'subscriber' );
+		$season = $this->term( 'wpcm_season', 'Admin Locked' );
+		update_term_meta( $season, 'tax_position', 1 );
+		$category = $this->term( 'category', 'Admin Category' );
+
+		$this->reorder_request(
+			array(
+				'taxonomy_ordering_data' => array(
+					array(
+						'term_id' => $season,
+						'order'   => '9',
+					),
+				),
+			)
+		);
+		// Any logged in user with a nonce could reorder any term.
+		$this->assertEquals( 1, $this->position( $season ) );
+
+		$this->login_as( 'administrator' );
+		$this->reorder_request(
+			array(
+				'taxonomy_ordering_data' => array(
+					array(
+						'term_id' => $category,
+						'order'   => '9',
+					),
+				),
+			)
+		);
+		$this->assertSame( '', $this->position( $category ), 'Only WPCM sortable taxonomies are reordered.' );
+	}
+
+	public function test_ajax_reorder_without_data_succeeds_quietly() {
+		$this->login_as( 'administrator' );
+		// A missing taxonomy_ordering_data used to fatal in filter_var_array().
+		$result = $this->reorder_request( array() );
+		$this->assertTrue( $result['success'] );
+	}
+
+	public function test_ajax_reorder_respects_base_index() {
+		$this->login_as( 'administrator' );
+		$parent = $this->term( 'wpcm_season', 'Admin Parent' );
+		$child  = $this->term( 'wpcm_season', 'Admin Child' );
+		update_term_meta( $parent, 'tax_position', 1 );
+		update_term_meta( $child, 'tax_position', 25 );
+
+		$this->reorder_request(
+			array(
+				'taxonomy_ordering_data' => array(
+					array(
+						'term_id' => $parent,
+						'order'   => '1',
+					),
+					array(
+						'term_id' => $child,
+						'order'   => '2',
+					),
+				),
+				'base_index'             => '20',
+			)
+		);
+
+		$this->assertEquals( 1, $this->position( $parent ), 'A term from an earlier page is not moved.' );
+		$this->assertEquals( 22, $this->position( $child ) );
+	}
+
+	public function test_default_term_order_fills_missing_positions() {
+		$a = $this->term( 'wpcm_jobs', 'Admin Job A' );
+		$b = $this->term( 'wpcm_jobs', 'Admin Job B' );
+		update_term_meta( $a, 'tax_position', 3 );
+		delete_term_meta( $b, 'tax_position' );
+
+		$this->order()->default_term_order( 'wpcm_jobs' );
+
+		$this->assertEquals( 4, $this->position( $b ) );
+	}
+
+	public function test_set_tax_order_only_for_sortable_taxonomies() {
+		$order  = $this->order();
+		$pieces = array(
+			'join'    => '',
+			'orderby' => 'ORDER BY t.name',
+		);
+
+		$sorted = $order->set_tax_order( $pieces, array( 'wpcm_season' ), array() );
+		$this->assertStringContainsString( 'tax_position', $sorted['join'] );
+		$this->assertStringContainsString( 'CAST( term_meta.meta_value AS UNSIGNED )', $sorted['orderby'] );
+
+		$again = $order->set_tax_order( $sorted, array( 'wpcm_season' ), array() );
+		$this->assertSame( 1, substr_count( $again['join'], 'LEFT JOIN' ), 'The join is added once.' );
+
+		$this->assertSame( $pieces, $order->set_tax_order( $pieces, array( 'category' ), array() ) );
+	}
+
+	public function test_terms_come_back_in_position_order() {
+		$a = $this->term( 'wpcm_comp', 'Admin Zebra Cup' );
+		$b = $this->term( 'wpcm_comp', 'Admin Alpha Cup' );
+		update_term_meta( $a, 'tax_position', 1 );
+		update_term_meta( $b, 'tax_position', 2 );
+
+		$order = $this->order();
+		add_filter( 'terms_clauses', array( $order, 'set_tax_order' ), 10, 3 );
+		$terms = get_terms(
+			array(
+				'taxonomy'   => 'wpcm_comp',
+				'hide_empty' => false,
+				'include'    => array( $a, $b ),
+				'fields'     => 'ids',
+			)
+		);
+
+		$this->assertSame( array( $a, $b ), array_map( 'intval', $terms ) );
+	}
+
+	public function test_is_taxonomy_ordering_enabled() {
+		$order = $this->order();
+		$this->assertTrue( $order->is_taxonomy_ordering_enabled( 'wpcm_team' ) );
+		$this->assertFalse( $order->is_taxonomy_ordering_enabled( 'wpcm_venue' ) );
+	}
+}

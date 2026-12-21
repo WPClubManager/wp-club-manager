@@ -211,9 +211,8 @@ if ( ! class_exists( 'WPCM_Settings_General' ) ) :
 		 * Save settings
 		 */
 		public function save() {
-			$post = filter_input( INPUT_POST, 'wpcm_sport', FILTER_UNSAFE_RAW );
-			$post = sanitize_text_field( $post );
-			if ( isset( $post ) && ! empty( $post ) && get_option( 'wpcm_sport' ) !== $post ) {
+			$post = sanitize_text_field( (string) WPCM_Admin_Settings::get_request_var( 'wpcm_sport' ) );
+			if ( ! empty( $post ) && get_option( 'wpcm_sport' ) !== $post && array_key_exists( $post, wpcm_get_sport_options() ) ) {
 				$sport = WPCM()->sports->{$post};
 				WPCM_Admin_Settings::configure_sport( $sport );
 			}

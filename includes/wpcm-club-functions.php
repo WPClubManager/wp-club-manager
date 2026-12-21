@@ -77,6 +77,10 @@ function wpcm_head_to_head_count( $matches ) {
 	$count  = 0;
 	foreach ( $matches as $match ) {
 
+		if ( ! get_post_meta( $match->ID, 'wpcm_played', true ) ) {
+			continue;
+		}
+
 		if ( get_post_meta( $match->ID, '_wpcm_postponed', true ) !== '1' && get_post_meta( $match->ID, '_wpcm_walkover', true ) === '' ) {
 
 			++$count;
@@ -88,7 +92,7 @@ function wpcm_head_to_head_count( $matches ) {
 				++$draws;
 			}
 
-			if ( $club === $home_club ) {
+			if ( (int) $club === (int) $home_club ) {
 				if ( $home_goals > $away_goals ) {
 					++$wins;
 				}
@@ -205,12 +209,12 @@ function get_club_abbreviation( $post_id ) {
 	$abbr = get_post_meta( $post_id, '_wpcm_club_abbr', true );
 
 	if ( '' === $abbr ) {
-		$title = get_the_title( $post_id, true );
+		$title = html_entity_decode( get_the_title( $post_id ), ENT_QUOTES, 'UTF-8' );
 		$title = str_replace( ' ', '', $title );
-		$abbr  = substr( $title, 0, 3 );
+		$abbr  = mb_substr( $title, 0, 3 );
 	}
 
-	return strtoupper( $abbr );
+	return function_exists( 'mb_strtoupper' ) ? mb_strtoupper( $abbr ) : strtoupper( $abbr );
 }
 
 /**

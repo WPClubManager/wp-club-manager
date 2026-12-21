@@ -51,8 +51,8 @@ class WPCM_Shortcode_Staff_Gallery {
 		if ( '' === $limit ) {
 			$limit = -1;
 		}
-		if ( '' === $position ) {
-			$position = null;
+		if ( '' === $jobs ) {
+			$jobs = null;
 		}
 		if ( '' === $orderby ) {
 			$orderby = 'number';
@@ -81,10 +81,6 @@ class WPCM_Shortcode_Staff_Gallery {
 		if ( false === $output ) {
 
 			$selected_staff = wpcm_get_roster_post_ids( $id, '_wpcm_roster_staff' );
-			$seasons        = get_the_terms( $id, 'wpcm_season' );
-			$season         = $seasons[0]->term_id;
-			$teams          = get_the_terms( $id, 'wpcm_team' );
-			$team           = $teams[0]->term_id;
 
 			$orderby = strtolower( $orderby );
 			$order   = strtoupper( $order );
@@ -144,7 +140,7 @@ class WPCM_Shortcode_Staff_Gallery {
 				$output = ob_get_clean();
 				wp_reset_postdata();
 
-				if ( 'no' === $disable_cache ) {
+				if ( 'no' === $disable_cache && 'widget' !== $type ) {
 					set_transient( $transient_name, $output, 4 * WEEK_IN_SECONDS );
 					do_action( 'update_plugin_transient_keys', $transient_name );
 				}

@@ -137,44 +137,23 @@ class WPCM_Meta_Box_Staff_Details {
 			return;
 		}
 
-		$club = filter_input( INPUT_POST, '_wpcm_staff_club', FILTER_UNSAFE_RAW );
-		if ( $club ) {
-			update_post_meta( $post_id, '_wpcm_staff_club', sanitize_text_field( $club ) );
-		}
+		$fields = array(
+			'_wpcm_staff_club',
+			'wpcm_dob',
+			'_wpcm_firstname',
+			'_wpcm_lastname',
+			'_wpcm_staff_email',
+			'_wpcm_staff_phone',
+			'_wpcm_staff_hometown',
+			'wpcm_natl',
+		);
 
-		$dob = filter_input( INPUT_POST, 'wpcm_dob', FILTER_UNSAFE_RAW );
-		if ( $dob ) {
-			update_post_meta( $post_id, 'wpcm_dob', sanitize_text_field( $dob ) );
-		}
-
-		$firstname = filter_input( INPUT_POST, '_wpcm_firstname', FILTER_UNSAFE_RAW );
-		if ( $firstname ) {
-			update_post_meta( $post_id, '_wpcm_firstname', sanitize_text_field( $firstname ) );
-		}
-
-		$lastname = filter_input( INPUT_POST, '_wpcm_lastname', FILTER_UNSAFE_RAW );
-		if ( $lastname ) {
-			update_post_meta( $post_id, '_wpcm_lastname', sanitize_text_field( $lastname ) );
-		}
-
-		$email = filter_input( INPUT_POST, '_wpcm_staff_email', FILTER_UNSAFE_RAW );
-		if ( $email ) {
-			update_post_meta( $post_id, '_wpcm_staff_email', sanitize_text_field( $email ) );
-		}
-
-		$phone = filter_input( INPUT_POST, '_wpcm_staff_phone', FILTER_UNSAFE_RAW );
-		if ( $phone ) {
-			update_post_meta( $post_id, '_wpcm_staff_phone', sanitize_text_field( $phone ) );
-		}
-
-		$hometown = filter_input( INPUT_POST, '_wpcm_staff_hometown', FILTER_UNSAFE_RAW );
-		if ( $hometown ) {
-			update_post_meta( $post_id, '_wpcm_staff_hometown', sanitize_text_field( $hometown ) );
-		}
-
-		$natl = filter_input( INPUT_POST, 'wpcm_natl', FILTER_UNSAFE_RAW );
-		if ( $natl ) {
-			update_post_meta( $post_id, 'wpcm_natl', sanitize_text_field( $natl ) );
+		// Save every field on the form, including emptied ones. Fields not on the
+		// form (the club outside league mode) keep their value.
+		foreach ( $fields as $key ) {
+			if ( isset( $_POST[ $key ] ) ) {
+				update_post_meta( $post_id, $key, sanitize_text_field( wp_unslash( $_POST[ $key ] ) ) );
+			}
 		}
 
 		do_action( 'wpclubmanager_after_admin_staff_save', $post_id );
