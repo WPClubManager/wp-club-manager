@@ -33,9 +33,16 @@ class WPCM_Shortcode_League_Table {
 		$abbr      = ( isset( $atts['abbr'] ) ? $atts['abbr'] : 0 );
 		$thumb     = ( isset( $atts['thumb'] ) ? $atts['thumb'] : 1 );
 		$link_club = ( isset( $atts['link_club'] ) ? $atts['link_club'] : 1 );
-		$type       = ( isset( $atts['type'] ) ? $atts['type'] : '' );
-		$show_notes = ( isset( $atts['show_notes'] ) ? $atts['show_notes'] : 1 );
-		$columns    = ( isset( $atts['columns'] ) ? $atts['columns'] : get_option( 'wpcm_standings_columns_display' ) );
+		$type = ( isset( $atts['type'] ) ? $atts['type'] : '' );
+		// show_notes takes precedence; fall back to legacy notes attribute from widget/block.
+		if ( isset( $atts['show_notes'] ) ) {
+			$show_notes = $atts['show_notes'];
+		} elseif ( isset( $atts['notes'] ) ) {
+			$show_notes = ( '' !== (string) $atts['notes'] && '0' !== (string) $atts['notes'] ) ? 1 : 0;
+		} else {
+			$show_notes = 1;
+		}
+		$columns = ( isset( $atts['columns'] ) ? $atts['columns'] : get_option( 'wpcm_standings_columns_display' ) );
 		$linktext  = ( isset( $atts['linktext'] ) ? $atts['linktext'] : '' );
 		$linkpage  = ( isset( $atts['linkpage'] ) ? $atts['linkpage'] : '' );
 
@@ -54,10 +61,6 @@ class WPCM_Shortcode_League_Table {
 		if ( '' === $link_club && 'widget' !== $type ) {
 			$link_club = 1;
 		}
-		if ( '' === $show_notes ) {
-			$show_notes = 1;
-		}
-
 		$disable_cache = get_option( 'wpcm_disable_cache' );
 		if ( 'no' === $disable_cache && 'widget' !== $type ) {
 			// Key the cache on names and values: thumb="0" and link_club="0" must not share an entry.
