@@ -246,6 +246,31 @@ function wpcm_dropdown_taxonomies( $args = array() ) {
 	$get_terms_args = $args;
 	unset( $get_terms_args['name'] );
 
+	// When ordering by a meta value with the default meta_value_num orderby,
+	// convert to a LEFT-JOIN meta_query so that terms created outside wp-admin
+	// (REST, importers, WP-CLI) that have no tax_position meta are still
+	// included in the list.  Only do this when the caller hasn't supplied a
+	// custom orderby, so we never overwrite caller-supplied sorting.
+	if ( ! empty( $get_terms_args['meta_key'] ) && empty( $get_terms_args['meta_query'] )
+		&& 'meta_value_num' === $get_terms_args['orderby'] ) {
+		$meta_key = $get_terms_args['meta_key'];
+		unset( $get_terms_args['meta_key'] );
+		unset( $get_terms_args['meta_compare'] );
+		$get_terms_args['meta_query'] = array(
+			'relation'       => 'OR',
+			'position_order' => array(
+				'key'     => $meta_key,
+				'type'    => 'NUMERIC',
+				'compare' => 'EXISTS',
+			),
+			array(
+				'key'     => $meta_key,
+				'compare' => 'NOT EXISTS',
+			),
+		);
+		$get_terms_args['orderby'] = 'position_order';
+	}
+
 	$terms = get_terms( $get_terms_args );
 	$name  = ( $args['name'] ) ? $args['name'] : $args['taxonomy'];
 	$id    = ( $args['id'] ) ? $args['id'] : $name;

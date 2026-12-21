@@ -310,13 +310,13 @@ class CoreFormattingTest extends WPCMTestCase {
 		$this->assertFalse( wpcm_dropdown_taxonomies( array() ) );
 	}
 
-	/**
-	 * Documents current behaviour: terms created outside wp-admin (REST,
-	 * WP-CLI, importers) have no tax_position and are left out.
-	 */
-	public function test_wpcm_dropdown_taxonomies_skips_terms_without_position() {
-		self::factory()->term->create( array( 'taxonomy' => 'wpcm_jobs' ) );
-		$this->assertFalse( wpcm_dropdown_taxonomies( array( 'taxonomy' => 'wpcm_jobs' ) ) );
+	public function test_wpcm_dropdown_taxonomies_includes_terms_without_position() {
+		self::factory()->term->create( array( 'taxonomy' => 'wpcm_jobs', 'name' => 'Coach' ) );
+		ob_start();
+		$result = wpcm_dropdown_taxonomies( array( 'taxonomy' => 'wpcm_jobs' ) );
+		$html   = ob_get_clean();
+		$this->assertTrue( $result, 'Terms created without tax_position meta must still appear' );
+		$this->assertStringContainsString( 'Coach', $html );
 	}
 
 	public function test_wpcm_dropdown_taxonomies_returns_false_with_no_terms() {
@@ -377,7 +377,6 @@ class CoreFormattingTest extends WPCMTestCase {
 				'name'     => 'Defender',
 			)
 		);
-		// Ordered dropdowns only list terms that have a tax_position.
 		update_term_meta( $t1, 'tax_position', 1 );
 		update_term_meta( $t2, 'tax_position', 2 );
 
@@ -400,6 +399,28 @@ class CoreFormattingTest extends WPCMTestCase {
 		$this->assertStringContainsString( 'value="' . $t2 . '" selected', $html );
 		$this->assertStringNotContainsString( 'value="' . $t1 . '" selected', $html );
 		$this->assertStringNotContainsString( 'value="-1"', $html );
+	}
+
+	public function test_wpcm_dropdown_taxonomies_multiple_includes_terms_without_meta() {
+		$with_meta    = self::factory()->term->create( array( 'taxonomy' => 'wpcm_position', 'name' => 'Keeper' ) );
+		$without_meta = self::factory()->term->create( array( 'taxonomy' => 'wpcm_position', 'name' => 'Winger' ) );
+		update_term_meta( $with_meta, 'tax_position', 1 );
+		// $without_meta intentionally has no tax_position meta.
+
+		ob_start();
+		$result = wpcm_dropdown_taxonomies(
+			array(
+				'taxonomy'  => 'wpcm_position',
+				'name'      => 'tax_input[wpcm_position][]',
+				'values'    => 'term_id',
+				'attribute' => 'multiple',
+			)
+		);
+		$html = ob_get_clean();
+
+		$this->assertTrue( $result );
+		$this->assertStringContainsString( 'Keeper', $html, 'Term with tax_position must appear' );
+		$this->assertStringContainsString( 'Winger', $html, 'Term without tax_position must also appear' );
 	}
 
 	public function test_wpcm_dropdown_taxonomies_multiple_without_selected_does_not_fatal() {

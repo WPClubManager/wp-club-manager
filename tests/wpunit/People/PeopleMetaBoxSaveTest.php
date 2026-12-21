@@ -402,6 +402,55 @@ class PeopleMetaBoxSaveTest extends WPCMTestCase {
 	}
 
 	// -----------------------------------------------------------------------
+	// Player position clearing (#157).
+	// -----------------------------------------------------------------------
+
+	public function test_player_details_clears_positions_when_all_deselected() {
+		$player   = $this->post( 'wpcm_player' );
+		$position = $this->term( 'wpcm_position', 'Striker' );
+		wp_set_post_terms( $player, array( $position ), 'wpcm_position' );
+		// Marker present, no tax_input[wpcm_position] = all positions deselected.
+		$this->submit( array( '_wpcm_position_submitted' => '1' ) );
+
+		WPCM_Meta_Box_Player_Details::save( $player, get_post( $player ) );
+
+		$this->assertSame( array(), wp_get_post_terms( $player, 'wpcm_position', array( 'fields' => 'ids' ) ) );
+	}
+
+	public function test_player_details_keeps_positions_when_marker_absent() {
+		$player   = $this->post( 'wpcm_player' );
+		$position = $this->term( 'wpcm_position', 'Winger' );
+		wp_set_post_terms( $player, array( $position ), 'wpcm_position' );
+		// No marker = dropdown was not on the submitted form.
+		$this->submit( array( '_wpcm_firstname' => 'Test' ) );
+
+		WPCM_Meta_Box_Player_Details::save( $player, get_post( $player ) );
+
+		$this->assertSame( array( $position ), wp_get_post_terms( $player, 'wpcm_position', array( 'fields' => 'ids' ) ) );
+	}
+
+	public function test_player_details_keeps_positions_without_assign_permission() {
+		$player   = $this->post( 'wpcm_player' );
+		$position = $this->term( 'wpcm_position', 'Defender' );
+		wp_set_post_terms( $player, array( $position ), 'wpcm_position' );
+		// Use user_has_cap filter to deny assign_wpcm_player_terms (remove_cap
+		// does not strip capabilities granted through the administrator role).
+		$deny = function( $allcaps, $caps ) {
+			if ( in_array( 'assign_wpcm_player_terms', (array) $caps, true ) ) {
+				$allcaps['assign_wpcm_player_terms'] = false;
+			}
+			return $allcaps;
+		};
+		add_filter( 'user_has_cap', $deny, 10, 2 );
+		$this->submit( array( '_wpcm_position_submitted' => '1' ) );
+
+		WPCM_Meta_Box_Player_Details::save( $player, get_post( $player ) );
+
+		remove_filter( 'user_has_cap', $deny, 10 );
+		$this->assertSame( array( $position ), wp_get_post_terms( $player, 'wpcm_position', array( 'fields' => 'ids' ) ) );
+	}
+
+	// -----------------------------------------------------------------------
 	// Staff details.
 	// -----------------------------------------------------------------------
 
@@ -469,6 +518,55 @@ class PeopleMetaBoxSaveTest extends WPCMTestCase {
 		WPCM_Meta_Box_Staff_Details::save( $staff, get_post( $staff ) );
 
 		$this->assertSame( '12', get_post_meta( $staff, '_wpcm_staff_club', true ) );
+	}
+
+	// -----------------------------------------------------------------------
+	// Staff job clearing (#157).
+	// -----------------------------------------------------------------------
+
+	public function test_staff_details_clears_jobs_when_all_deselected() {
+		$staff = $this->post( 'wpcm_staff' );
+		$job   = $this->term( 'wpcm_jobs', 'Manager' );
+		wp_set_post_terms( $staff, array( $job ), 'wpcm_jobs' );
+		// Marker present, no tax_input[wpcm_jobs] = all jobs deselected.
+		$this->submit( array( '_wpcm_jobs_submitted' => '1' ) );
+
+		WPCM_Meta_Box_Staff_Details::save( $staff, get_post( $staff ) );
+
+		$this->assertSame( array(), wp_get_post_terms( $staff, 'wpcm_jobs', array( 'fields' => 'ids' ) ) );
+	}
+
+	public function test_staff_details_keeps_jobs_when_marker_absent() {
+		$staff = $this->post( 'wpcm_staff' );
+		$job   = $this->term( 'wpcm_jobs', 'Coach' );
+		wp_set_post_terms( $staff, array( $job ), 'wpcm_jobs' );
+		// No marker = dropdown was not on the submitted form.
+		$this->submit( array( '_wpcm_firstname' => 'Test' ) );
+
+		WPCM_Meta_Box_Staff_Details::save( $staff, get_post( $staff ) );
+
+		$this->assertSame( array( $job ), wp_get_post_terms( $staff, 'wpcm_jobs', array( 'fields' => 'ids' ) ) );
+	}
+
+	public function test_staff_details_keeps_jobs_without_assign_permission() {
+		$staff = $this->post( 'wpcm_staff' );
+		$job   = $this->term( 'wpcm_jobs', 'Physio' );
+		wp_set_post_terms( $staff, array( $job ), 'wpcm_jobs' );
+		// Use user_has_cap filter to deny assign_wpcm_staff_terms (remove_cap
+		// does not strip capabilities granted through the administrator role).
+		$deny = function( $allcaps, $caps ) {
+			if ( in_array( 'assign_wpcm_staff_terms', (array) $caps, true ) ) {
+				$allcaps['assign_wpcm_staff_terms'] = false;
+			}
+			return $allcaps;
+		};
+		add_filter( 'user_has_cap', $deny, 10, 2 );
+		$this->submit( array( '_wpcm_jobs_submitted' => '1' ) );
+
+		WPCM_Meta_Box_Staff_Details::save( $staff, get_post( $staff ) );
+
+		remove_filter( 'user_has_cap', $deny, 10 );
+		$this->assertSame( array( $job ), wp_get_post_terms( $staff, 'wpcm_jobs', array( 'fields' => 'ids' ) ) );
 	}
 
 	// -----------------------------------------------------------------------
