@@ -177,7 +177,19 @@ if ( class_exists( 'WP_Importer' ) ) {
 
 			endif;
 
-			$handle = fopen( $file, 'r' );
+			// Normalise CR-only and CRLF line endings to LF so fgetcsv() reads
+			// all rows without ini_set('auto_detect_line_endings'), which was
+			// deprecated in PHP 8.1.
+			$raw = file_get_contents( $file ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+			if ( false !== $raw ) {
+				$raw    = str_replace( "\r\n", "\n", $raw );
+				$raw    = str_replace( "\r", "\n", $raw );
+				$handle = fopen( 'php://temp', 'r+' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen
+				fwrite( $handle, $raw ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite
+				rewind( $handle );
+			} else {
+				$handle = false;
+			}
 			if ( false !== $handle ) :
 
 				$header = fgetcsv( $handle, 0, $this->delimiter );

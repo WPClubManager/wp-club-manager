@@ -658,6 +658,49 @@ class MatchesMetaBoxTest extends MatchesTestCase {
 		$this->assertMatchesRegularExpression( '/<option value="' . $squad[0] . '" selected>/', $html );
 	}
 
+	/**
+	 * Players created by the match importer have no wpcm_number meta. They
+	 * must still appear in the lineup list and show as checked when the saved
+	 * wpcm_players data includes them.
+	 */
+	public function test_players_output_includes_unnumbered_imported_players_as_checked() {
+		$season = $this->create_term( 'Import Season', 'wpcm_season' );
+		$team   = $this->create_term( 'Import Team', 'wpcm_team' );
+
+		// Create players the way the match importer does: no wpcm_number.
+		$player_ids = array();
+		foreach ( array( 'Ludek Miklosko', 'Julian Dicks', 'Alvin Martin' ) as $name ) {
+			$id = wp_insert_post( array(
+				'post_type'   => 'wpcm_player',
+				'post_status' => 'publish',
+				'post_title'  => $name,
+			) );
+			update_post_meta( $id, '_wpcm_import', 1 );
+			wp_set_object_terms( $id, array( $season ), 'wpcm_season' );
+			wp_set_object_terms( $id, array( $team ), 'wpcm_team' );
+			$player_ids[] = $id;
+		}
+
+		wp_set_object_terms( $this->match, array( $season ), 'wpcm_season' );
+		wp_set_object_terms( $this->match, array( $team ), 'wpcm_team' );
+
+		$lineup = array();
+		foreach ( $player_ids as $id ) {
+			$lineup[ $id ] = array( 'checked' => '1' );
+		}
+		update_post_meta( $this->match, 'wpcm_players', array( 'lineup' => $lineup ) );
+
+		$html = $this->render_box( 'WPCM_Meta_Box_Match_Players' );
+
+		foreach ( $player_ids as $id ) {
+			$this->assertMatchesRegularExpression(
+				'/name="wpcm_players\[lineup\]\[' . $id . '\]\[checked\]" class="player-select" value="1"\s+checked/',
+				$html,
+				"Player $id is checked in the lineup."
+			);
+		}
+	}
+
 	public function test_players_output_uses_roster_when_one_exists() {
 		$squad  = $this->create_squad();
 		$roster = self::factory()->post->create( array(
