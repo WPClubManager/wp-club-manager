@@ -138,30 +138,64 @@ class StandingsPlayerStatsTest extends StandingsTestCase {
 		$this->assertEquals( 7.5, get_wpcm_player_auto_stats( $this->player )['overs'] );
 	}
 
-	/**
-	 * Club mode counts the default club's friendlies in player stats, player
-	 * mode does not: the meta query ORs "home club", "away club" and
-	 * "not a friendly". Whether friendlies should count is a product decision.
-	 */
 	public function test_friendlies_are_excluded_from_player_stats() {
-		$this->markTestSkipped( 'Proposed: friendlies count in club mode but not in player mode (see findings/standings.md).' );
+		$this->appearance( array( 'goals' => '5' ), 'lineup', array( 'friendly' => '1' ) );
+		$this->appearance( array( 'goals' => '1' ) ); // competitive
+
+		$stats = get_wpcm_player_auto_stats( $this->player );
+
+		$this->assertEquals( 1, $stats['appearances'] );
+		$this->assertEquals( 1, $stats['goals'] );
 	}
 
 	/**
-	 * In league mode there is no default club, so only the "wpcm_friendly IN ('')"
-	 * arm of the meta query matches. Matches created by the CSV importer have
-	 * no wpcm_friendly meta at all and are left out of every player's stats.
+	 * Matches created by the CSV importer have no wpcm_friendly meta at all.
+	 * They must be treated as competitive in both club mode and league mode.
 	 */
 	public function test_league_mode_counts_imported_matches_without_friendly_meta() {
-		$this->markTestSkipped( 'Proposed: rewrite the player stats meta query (see findings/standings.md).' );
+		delete_option( 'wpcm_default_club' );
+		$match_id = $this->appearance( array( 'goals' => '2' ) );
+		delete_post_meta( $match_id, 'wpcm_friendly' );
+
+		$stats = get_wpcm_player_auto_stats( $this->player );
+
+		$this->assertEquals( 1, $stats['appearances'] );
+		$this->assertEquals( 2, $stats['goals'] );
 	}
 
-	/**
-	 * Appearances are counted from the line-up meta, played or not, so a
-	 * squad picked in advance shows as appearances before kick off.
-	 */
 	public function test_unplayed_matches_do_not_add_appearances() {
-		$this->markTestSkipped( 'Proposed: unplayed and postponed matches add appearances (see findings/standings.md).' );
+		$this->appearance( array( 'goals' => '5' ), 'lineup', array( 'played' => '0' ) );
+		$this->appearance( array( 'goals' => '1' ) ); // played
+
+		$stats = get_wpcm_player_auto_stats( $this->player );
+
+		$this->assertEquals( 1, $stats['appearances'] );
+		$this->assertEquals( 1, $stats['goals'] );
+	}
+
+	public function test_postponed_matches_do_not_add_appearances() {
+		// A match can be postponed with wpcm_played still set to '1'.
+		$this->appearance( array( 'goals' => '5' ), 'lineup', array( 'played' => '1', 'postponed' => '1' ) );
+		$this->appearance( array( 'goals' => '1' ) ); // played, not postponed
+
+		$stats = get_wpcm_player_auto_stats( $this->player );
+
+		$this->assertEquals( 1, $stats['appearances'] );
+		$this->assertEquals( 1, $stats['goals'] );
+	}
+
+	public function test_club_mode_and_league_mode_give_same_totals() {
+		// A single competitive played match in club mode (default club set).
+		$this->appearance( array( 'goals' => '1' ) );
+
+		$club_mode_stats = get_wpcm_player_auto_stats( $this->player );
+
+		// Switch to league mode (no default club).
+		delete_option( 'wpcm_default_club' );
+		$league_mode_stats = get_wpcm_player_auto_stats( $this->player );
+
+		$this->assertEquals( $club_mode_stats['goals'], $league_mode_stats['goals'] );
+		$this->assertEquals( $club_mode_stats['appearances'], $league_mode_stats['appearances'] );
 	}
 
 	// -------------------------------------------------------------------
