@@ -8,7 +8,7 @@
 
 $wpcm_staff_role = get_role( 'staff' );
 if ( $wpcm_staff_role instanceof WP_Role ) {
-	foreach ( array( 'edit_users', 'list_users', 'unfiltered_html', 'level_9' ) as $wpcm_cap ) {
+	foreach ( array( 'edit_users', 'list_users', 'unfiltered_html', 'level_9', 'level_8' ) as $wpcm_cap ) {
 		$wpcm_staff_role->remove_cap( $wpcm_cap );
 	}
 }

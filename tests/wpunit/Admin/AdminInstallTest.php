@@ -137,14 +137,14 @@ class AdminInstallTest extends WPCMTestCase {
 		$this->assertArrayHasKey( 'read_premium_content', $roles['player']['capabilities'], 'Custom player cap preserved.' );
 	}
 
-	/** The 2.4.1 update routine strips the four over-broad caps from an existing staff role. */
+	/** The 2.4.1 update routine strips the five over-broad caps from an existing staff role. */
 	public function test_update_2_4_1_removes_old_staff_caps() {
 		// Seed the old, over-broad caps onto staff.
 		$installer = $this->installer();
 		$installer->remove_roles();
 		$installer->create_roles();
 		$staff = get_role( 'staff' );
-		foreach ( array( 'edit_users', 'list_users', 'unfiltered_html', 'level_9' ) as $cap ) {
+		foreach ( array( 'edit_users', 'list_users', 'unfiltered_html', 'level_9', 'level_8' ) as $cap ) {
 			$staff->add_cap( $cap );
 		}
 
@@ -152,7 +152,7 @@ class AdminInstallTest extends WPCMTestCase {
 		include WPCM()->plugin_path() . '/includes/updates/wpclubmanager-update-2-4-1.php';
 
 		$roles = wp_roles()->roles;
-		foreach ( array( 'edit_users', 'list_users', 'unfiltered_html', 'level_9' ) as $cap ) {
+		foreach ( array( 'edit_users', 'list_users', 'unfiltered_html', 'level_9', 'level_8' ) as $cap ) {
 			$this->assertArrayNotHasKey( $cap, $roles['staff']['capabilities'], "{$cap} removed by update routine." );
 		}
 	}

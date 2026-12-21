@@ -212,10 +212,9 @@ if ( ! class_exists( 'WPCM_Install' ) ) :
 				) );
 			}
 
-			// Staff role — content-only: no edit_users, list_users, unfiltered_html or level_9.
+			// Staff role — content-only: no edit_users, list_users, unfiltered_html, level_9 or level_8.
 			if ( ! get_role( 'staff' ) ) {
 				add_role( 'staff', __( 'Staff', 'wp-club-manager' ), array(
-					'level_8'                => true,
 					'level_7'                => true,
 					'level_6'                => true,
 					'level_5'                => true,
@@ -254,13 +253,20 @@ if ( ! class_exists( 'WPCM_Install' ) ) :
 				) );
 			}
 
-			// Add any WPCM core caps not yet present on these roles (additive only).
-			$capabilities = $this->get_core_capabilities();
+			// Add any WPCM core caps not yet present on these roles (additive only —
+			// never overwrite a key already set to false by a role-editor plugin).
+			$capabilities  = $this->get_core_capabilities();
+			$staff_role    = get_role( 'staff' );
+			$admin_role    = get_role( 'administrator' );
 
 			foreach ( $capabilities as $cap_group ) {
 				foreach ( $cap_group as $cap ) {
-					$wp_roles->add_cap( 'staff', $cap );
-					$wp_roles->add_cap( 'administrator', $cap );
+					if ( $staff_role && ! array_key_exists( $cap, $staff_role->capabilities ) ) {
+						$wp_roles->add_cap( 'staff', $cap );
+					}
+					if ( $admin_role && ! array_key_exists( $cap, $admin_role->capabilities ) ) {
+						$wp_roles->add_cap( 'administrator', $cap );
+					}
 				}
 			}
 		}
