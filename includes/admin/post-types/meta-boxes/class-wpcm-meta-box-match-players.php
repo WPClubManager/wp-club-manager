@@ -306,6 +306,9 @@ class WPCM_Meta_Box_Match_Players {
 				usort(
 					$players,
 					static function ( $a, $b ) use ( $squad_numbers ) {
+						if ( $a->menu_order !== $b->menu_order ) {
+							return $a->menu_order - $b->menu_order;
+						}
 						$na = $squad_numbers[ $a->ID ];
 						$nb = $squad_numbers[ $b->ID ];
 						$ha = '' !== $na;
@@ -320,7 +323,6 @@ class WPCM_Meta_Box_Match_Players {
 					}
 				);
 			}
-
 		} else {
 
 			$post_id = $roster[0]->ID;

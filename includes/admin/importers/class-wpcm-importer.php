@@ -179,15 +179,33 @@ if ( class_exists( 'WP_Importer' ) ) {
 
 			// Normalise CR-only and CRLF line endings to LF so fgetcsv() reads
 			// all rows without ini_set('auto_detect_line_endings'), which was
-			// deprecated in PHP 8.1.
-			$raw = file_get_contents( $file ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
-			if ( false !== $raw ) {
-				$raw    = str_replace( "\r\n", "\n", $raw );
-				$raw    = str_replace( "\r", "\n", $raw );
-				$handle = fopen( 'php://temp', 'r+' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen
-				fwrite( $handle, $raw ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite
+			// deprecated in PHP 8.1. Read in bounded chunks so the full file is
+			// never held in memory alongside the preview output.
+			$input  = fopen( $file, 'rb' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen
+			$handle = fopen( 'php://temp', 'r+' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen
+			if ( $input && $handle ) {
+				$carry = '';
+				while ( ! feof( $input ) ) {
+					$chunk = $carry . fread( $input, 65536 ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fread
+					$carry = '';
+					// A trailing \r might begin a \r\n pair in the next chunk.
+					if ( strlen( $chunk ) > 0 && "\r" === $chunk[ strlen( $chunk ) - 1 ] ) {
+						$carry = "\r";
+						$chunk = substr( $chunk, 0, -1 );
+					}
+					$chunk = str_replace( "\r\n", "\n", $chunk );
+					$chunk = str_replace( "\r", "\n", $chunk );
+					fwrite( $handle, $chunk ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite
+				}
+				if ( $carry ) {
+					fwrite( $handle, "\n" ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite
+				}
+				fclose( $input ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
 				rewind( $handle );
 			} else {
+				if ( $input ) {
+					fclose( $input ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
+				}
 				$handle = false;
 			}
 			if ( false !== $handle ) :
