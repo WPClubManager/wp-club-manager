@@ -282,7 +282,7 @@ class PeopleAdminViewsTest extends WPCMTestCase {
 		$html = $this->render_template( 'content-single-club.php', $club );
 
 		$this->assertStringContainsString( '1901', $html );
-		$this->assertStringContainsString( 'Ground', $html );
+		$this->assertStringNotContainsString( 'Ground', $html );
 	}
 
 	/**
