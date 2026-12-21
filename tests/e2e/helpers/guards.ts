@@ -44,6 +44,7 @@ const CORE_NOISE: RegExp[] = [
 	/Permissions policy violation: unload is not allowed/,
 	// WordPress 6.8+ admin view transitions when navigating mid-transition.
 	/Transition was aborted because of invalid state/,
+	/Transition was skipped/,
 	/ViewTransition/,
 ];
 

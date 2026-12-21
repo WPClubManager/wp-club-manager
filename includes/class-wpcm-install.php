@@ -84,7 +84,6 @@ if ( ! class_exists( 'WPCM_Install' ) ) :
 			// Ensure needed classes are loaded
 			include_once 'admin/class-wpcm-admin-notices.php';
 
-			$this->remove_roles();
 			$this->create_roles();
 
 			// Register post types
@@ -150,6 +149,10 @@ if ( ! class_exists( 'WPCM_Install' ) ) :
 			if ( version_compare( $version, '2.0.0', '<' ) ) {
 				include_once 'updates/wpclubmanager-update-2-0-0.php';
 			}
+
+			if ( version_compare( $version, '2.4.1', '<' ) ) {
+				include_once 'updates/wpclubmanager-update-2-4-1.php';
+			}
 		}
 
 		/**
@@ -202,60 +205,71 @@ if ( ! class_exists( 'WPCM_Install' ) ) :
 				$wp_roles = new WP_Roles(); // phpcs:ignore
 			}
 
-			// Player role
-			add_role( 'player', __( 'Player', 'wp-club-manager' ), array(
-				'read' => true,
-			) );
+			// Player role — only add if not already present (additive, preserves customisations).
+			if ( ! get_role( 'player' ) ) {
+				add_role( 'player', __( 'Player', 'wp-club-manager' ), array(
+					'read' => true,
+				) );
+			}
 
-			add_role( 'staff', __( 'Staff', 'wp-club-manager' ), array(
-				'level_9'                => true,
-				'level_8'                => true,
-				'level_7'                => true,
-				'level_6'                => true,
-				'level_5'                => true,
-				'level_4'                => true,
-				'level_3'                => true,
-				'level_2'                => true,
-				'level_1'                => true,
-				'level_0'                => true,
-				'read'                   => true,
-				'read_private_pages'     => true,
-				'read_private_posts'     => true,
-				'edit_users'             => true,
-				'edit_posts'             => true,
-				'edit_pages'             => true,
-				'edit_published_posts'   => true,
-				'edit_published_pages'   => true,
-				'edit_private_pages'     => true,
-				'edit_private_posts'     => true,
-				'edit_others_posts'      => true,
-				'edit_others_pages'      => true,
-				'publish_posts'          => true,
-				'publish_pages'          => true,
-				'delete_posts'           => true,
-				'delete_pages'           => true,
-				'delete_private_pages'   => true,
-				'delete_private_posts'   => true,
-				'delete_published_pages' => true,
-				'delete_published_posts' => true,
-				'delete_others_posts'    => true,
-				'delete_others_pages'    => true,
-				'manage_categories'      => true,
-				'manage_links'           => true,
-				'moderate_comments'      => true,
-				'unfiltered_html'        => true,
-				'upload_files'           => true,
-				'export'                 => true,
-				'import'                 => true,
-				'list_users'             => true,
-			) );
+			// Staff role — content-only: no edit_users, list_users, unfiltered_html, level_9 or level_8.
+			if ( ! get_role( 'staff' ) ) {
+				add_role( 'staff', __( 'Staff', 'wp-club-manager' ), array(
+					'level_7'                => true,
+					'level_6'                => true,
+					'level_5'                => true,
+					'level_4'                => true,
+					'level_3'                => true,
+					'level_2'                => true,
+					'level_1'                => true,
+					'level_0'                => true,
+					'read'                   => true,
+					'read_private_pages'     => true,
+					'read_private_posts'     => true,
+					'edit_posts'             => true,
+					'edit_pages'             => true,
+					'edit_published_posts'   => true,
+					'edit_published_pages'   => true,
+					'edit_private_pages'     => true,
+					'edit_private_posts'     => true,
+					'edit_others_posts'      => true,
+					'edit_others_pages'      => true,
+					'publish_posts'          => true,
+					'publish_pages'          => true,
+					'delete_posts'           => true,
+					'delete_pages'           => true,
+					'delete_private_pages'   => true,
+					'delete_private_posts'   => true,
+					'delete_published_pages' => true,
+					'delete_published_posts' => true,
+					'delete_others_posts'    => true,
+					'delete_others_pages'    => true,
+					'manage_categories'      => true,
+					'manage_links'           => true,
+					'moderate_comments'      => true,
+					'upload_files'           => true,
+					'export'                 => true,
+					'import'                 => true,
+				) );
+			}
 
+			// Add any WPCM core caps not yet present on these roles (additive only —
+			// never overwrite a key already set to false by a role-editor plugin).
+			// Use $wp_roles->roles (not cached WP_Role objects) because WP_Roles::remove_cap()
+			// updates $wp_roles->roles but does NOT refresh role_objects; reading role_objects
+			// after a remove_cap() call returns a stale view that still shows removed caps.
 			$capabilities = $this->get_core_capabilities();
 
-			foreach ( $capabilities as $cap_group ) {
-				foreach ( $cap_group as $cap ) {
-					$wp_roles->add_cap( 'staff', $cap );
-					$wp_roles->add_cap( 'administrator', $cap );
+			if ( $wp_roles instanceof WP_Roles ) {
+				foreach ( $capabilities as $cap_group ) {
+					foreach ( $cap_group as $cap ) {
+						if ( isset( $wp_roles->roles['staff'] ) && ! array_key_exists( $cap, $wp_roles->roles['staff']['capabilities'] ) ) {
+							$wp_roles->add_cap( 'staff', $cap );
+						}
+						if ( isset( $wp_roles->roles['administrator'] ) && ! array_key_exists( $cap, $wp_roles->roles['administrator']['capabilities'] ) ) {
+							$wp_roles->add_cap( 'administrator', $cap );
+						}
+					}
 				}
 			}
 		}
