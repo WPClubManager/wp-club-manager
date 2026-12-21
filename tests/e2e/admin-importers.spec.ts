@@ -24,8 +24,8 @@ async function importSample( page: Page, rest: Rest, kind: Importer, u: string, 
 	await page.goto( `/wp-admin/admin.php?import=wpclubmanager_${ kind }_csv` );
 	await page.locator( '#upload' ).setInputFiles( path.join( DUMMY_DATA_DIR, `${ kind }-sample.csv` ) );
 	await Promise.all( [ page.waitForURL( /step=1/ ), page.locator( '#submit' ).click() ] );
-	// The uploaded file is kept as an attachment; remove it afterwards.
-	for ( const media of await rest.get( `wp/v2/media?search=${ kind }-sample&per_page=20` ) ) {
+	// The uploaded file is kept as a private attachment; remove it afterwards.
+	for ( const media of await rest.get( `wp/v2/media?search=${ kind }-sample&per_page=20&status=inherit,private&context=edit&_fields=id` ) ) {
 		rest.track( 'media', 'media', media.id );
 	}
 
