@@ -58,7 +58,7 @@ class WPCM_Cache_Helper {
 
 		// update_plugin_transient_keys is now a no-op — versioning replaces key tracking.
 		// Keep the hook so code that fires it does not throw PHP warnings.
-		add_action( 'update_plugin_transient_keys', '__return_null' );
+		add_action( 'update_plugin_transient_keys', array( __CLASS__, 'update_plugin_transient_keys' ) );
 
 		// Bump on save for every WPCM post type.
 		foreach ( self::$post_types as $post_type ) {
@@ -66,9 +66,11 @@ class WPCM_Cache_Helper {
 		}
 
 		// Bump on trash / untrash / force-delete.
+		// Use deleted_post (fires after removal) so the cache is not regenerated
+		// with the about-to-be-deleted post still visible to concurrent requests.
 		add_action( 'trashed_post', array( __CLASS__, 'maybe_bump_on_post_change' ) );
 		add_action( 'untrashed_post', array( __CLASS__, 'maybe_bump_on_post_change' ) );
-		add_action( 'before_delete_post', array( __CLASS__, 'maybe_bump_on_post_change' ) );
+		add_action( 'deleted_post', array( __CLASS__, 'maybe_bump_on_post_deleted' ), 10, 2 );
 
 		// Bump when WPCM taxonomy terms are created, edited, or deleted.
 		foreach ( self::$taxonomies as $taxonomy ) {
@@ -82,6 +84,12 @@ class WPCM_Cache_Helper {
 
 		// Bump when any importer finishes.
 		add_action( 'import_end', array( __CLASS__, 'bump_cache_version' ) );
+
+		// Bump when drag-and-drop taxonomy ordering changes position labels.
+		add_action( 'wpcm_taxonomy_order_updated', array( __CLASS__, 'bump_cache_version' ) );
+
+		// Version widget cache keys so term/settings saves also invalidate widgets.
+		add_filter( 'wpclubmanager_cached_widget_id', array( __CLASS__, 'version_widget_cache_key' ) );
 	}
 
 	/**
@@ -96,15 +104,21 @@ class WPCM_Cache_Helper {
 	/**
 	 * Increments the cache version, invalidating all existing transient keys.
 	 *
+	 * The object cache is cleared before reading so that two concurrent bumps
+	 * do not silently read the same cached value and write the same successor.
+	 *
 	 * @return void
 	 */
 	public static function bump_cache_version() {
+		// Bust the per-request object cache to reduce the race window.
+		wp_cache_delete( 'wpcm_cache_version', 'options' );
 		update_option( 'wpcm_cache_version', self::get_cache_version() + 1 );
 	}
 
 	/**
-	 * Bumps the cache version if the trashed / untrashed / deleted post
-	 * belongs to a WPCM post type.
+	 * Bumps the cache version if the trashed / untrashed post belongs to a
+	 * WPCM post type. The post still exists at this point, so get_post_type()
+	 * is reliable.
 	 *
 	 * @param int $post_id Post ID.
 	 */
@@ -112,6 +126,35 @@ class WPCM_Cache_Helper {
 		if ( in_array( get_post_type( $post_id ), self::$post_types, true ) ) {
 			self::bump_cache_version();
 		}
+	}
+
+	/**
+	 * Bumps the cache version after a post is fully deleted, using the
+	 * WP_Post object passed by deleted_post (WP 5.5+) so the type can be
+	 * checked even though the row is already gone from the database.
+	 *
+	 * @param int     $post_id Post ID.
+	 * @param WP_Post $post    Post object (available from WP 5.5).
+	 */
+	public static function maybe_bump_on_post_deleted( $post_id, $post ) {
+		if ( ! $post instanceof WP_Post ) {
+			return;
+		}
+		if ( in_array( $post->post_type, self::$post_types, true ) ) {
+			self::bump_cache_version();
+		}
+	}
+
+	/**
+	 * Appends the current cache version to a widget cache key so that any
+	 * version bump — including term edits and settings saves — also
+	 * invalidates widget output stored in the persistent object cache.
+	 *
+	 * @param string $widget_id Base widget ID.
+	 * @return string Versioned widget cache key.
+	 */
+	public static function version_widget_cache_key( $widget_id ) {
+		return $widget_id . '_v' . self::get_cache_version();
 	}
 
 	/**

@@ -200,16 +200,12 @@ class MatchesShortcodesTest extends MatchesTestCase {
 
 	public function test_match_list_caches_output_when_enabled() {
 		update_option( 'wpcm_disable_cache', 'no' );
-		$match = $this->create_result( $this->home, $this->away, 1, 0 );
-		$atts  = array( 'limit' => '5' );
+		$this->create_result( $this->home, $this->away, 1, 0 );
+		$atts = array( 'limit' => '5' );
 
 		$first = $this->sc( 'WPCM_Shortcode_Match_List', $atts );
-		wp_update_post( array(
-			'ID'         => $match,
-			'post_title' => 'Changed',
-		) );
-		update_post_meta( $match, 'wpcm_home_goals', '9' );
 
+		// Second render with no intervening invalidating save — must come from the transient.
 		$this->assertSame( $first, $this->sc( 'WPCM_Shortcode_Match_List', $atts ) );
 		$this->assertNotFalse( get_transient( WPCM_Cache_Helper::create_plugin_transient_name( $atts, 'match_list' ) ) );
 	}
