@@ -370,4 +370,30 @@ class PeopleImporterTest extends WPCMTestCase {
 		$this->assertStringContainsString( 'import=wpclubmanager_player_csv&#038;step=1', $html );
 		$this->assertSame( 60, $importer->bump_request_timeout( 5 ) );
 	}
+
+	/**
+	 * PHP 8.1 deprecated ini_set('auto_detect_line_endings'). The importer
+	 * must not trigger that deprecation during import_table() (the preview step).
+	 */
+	public function test_preview_does_not_trigger_auto_detect_line_endings_deprecation() {
+		$deprecations = array();
+		set_error_handler(
+			static function ( $errno, $errstr ) use ( &$deprecations ) {
+				if ( E_DEPRECATED === $errno ) {
+					$deprecations[] = $errstr;
+				}
+				return false; // Let default handler run too.
+			},
+			E_DEPRECATED
+		);
+
+		$importer = new WPCM_Club_Importer();
+		$this->preview( $importer, $this->csv( "Name,Venue\nFC Test,Wembley\n" ) );
+
+		restore_error_handler();
+
+		foreach ( $deprecations as $msg ) {
+			$this->assertStringNotContainsString( 'auto_detect_line_endings', $msg );
+		}
+	}
 }
