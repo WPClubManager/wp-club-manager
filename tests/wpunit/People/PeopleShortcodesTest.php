@@ -157,22 +157,23 @@ class PeopleShortcodesTest extends WPCMTestCase {
 	 */
 	public function test_player_list_unnumbered_players_shown_ordered_last() {
 		$this->player( 'Num Ten', array( 'wpcm_number' => '10' ) );
-		$this->player( 'No Number Zed' );
+		$this->player( 'Zed Player' );  // wpcm_number row left as empty string.
 		$this->player( 'Num Two', array( 'wpcm_number' => '2' ) );
-		$this->player( 'No Number Abe' );
+		$abe = $this->player( 'Abe Player' );  // wpcm_number meta row deleted entirely.
+		delete_post_meta( $abe, 'wpcm_number' );
 
 		$html = $this->render( 'WPCM_Shortcode_Player_List', array( 'id' => $this->roster, 'columns' => 'name' ) );
 
 		// All four players must appear.
 		$this->assertStringContainsString( 'Num Ten', $this->text( $html ) );
-		$this->assertStringContainsString( 'No Number Zed', $this->text( $html ) );
+		$this->assertStringContainsString( 'Zed Player', $this->text( $html ) );
 		$this->assertStringContainsString( 'Num Two', $this->text( $html ) );
-		$this->assertStringContainsString( 'No Number Abe', $this->text( $html ) );
+		$this->assertStringContainsString( 'Abe Player', $this->text( $html ) );
 
 		// Numbered first (2, 10), then unnumbered alphabetically.
 		$this->assertSame(
-			array( 'Num Two', 'Num Ten', 'No Number Abe', 'No Number Zed' ),
-			$this->order_of( $html, array( 'Num Ten', 'No Number Zed', 'Num Two', 'No Number Abe' ) )
+			array( 'Num Two', 'Num Ten', 'Abe Player', 'Zed Player' ),
+			$this->order_of( $html, array( 'Num Ten', 'Zed Player', 'Num Two', 'Abe Player' ) )
 		);
 	}
 
@@ -513,22 +514,23 @@ class PeopleShortcodesTest extends WPCMTestCase {
 	 */
 	public function test_player_gallery_unnumbered_players_shown_ordered_last() {
 		$this->player( 'Num Ten', array( 'wpcm_number' => '10' ) );
-		$this->player( 'No Number Zed' );  // no squad number
+		$this->player( 'Zed Player' );  // wpcm_number row left as empty string.
 		$this->player( 'Num Two', array( 'wpcm_number' => '2' ) );
-		$this->player( 'No Number Abe' );  // no squad number
+		$abe = $this->player( 'Abe Player' );  // wpcm_number meta row deleted entirely.
+		delete_post_meta( $abe, 'wpcm_number' );
 
 		$html = $this->render( 'WPCM_Shortcode_Player_Gallery', array( 'id' => $this->roster ) );
 
 		// All four players must appear.
 		$this->assertStringContainsString( 'Num Ten', $this->text( $html ) );
-		$this->assertStringContainsString( 'No Number Zed', $this->text( $html ) );
+		$this->assertStringContainsString( 'Zed Player', $this->text( $html ) );
 		$this->assertStringContainsString( 'Num Two', $this->text( $html ) );
-		$this->assertStringContainsString( 'No Number Abe', $this->text( $html ) );
+		$this->assertStringContainsString( 'Abe Player', $this->text( $html ) );
 
 		// Numbered players first (2, 10), then unnumbered alphabetically (Abe, Zed).
 		$this->assertSame(
-			array( 'Num Two', 'Num Ten', 'No Number Abe', 'No Number Zed' ),
-			$this->order_of( $html, array( 'Num Ten', 'No Number Zed', 'Num Two', 'No Number Abe' ) )
+			array( 'Num Two', 'Num Ten', 'Abe Player', 'Zed Player' ),
+			$this->order_of( $html, array( 'Num Ten', 'Zed Player', 'Num Two', 'Abe Player' ) )
 		);
 	}
 
@@ -559,7 +561,7 @@ class PeopleShortcodesTest extends WPCMTestCase {
 
 		$a = self::factory()->post->create( array( 'post_type' => 'wpcm_player', 'post_title' => 'League Alpha', 'post_status' => 'publish' ) );
 		$b = self::factory()->post->create( array( 'post_type' => 'wpcm_player', 'post_title' => 'League Bravo', 'post_status' => 'publish' ) );
-		$c = self::factory()->post->create( array( 'post_type' => 'wpcm_player', 'post_title' => 'Other Club Player', 'post_status' => 'publish' ) );
+		$c = self::factory()->post->create( array( 'post_type' => 'wpcm_player', 'post_title' => 'Outside Player', 'post_status' => 'publish' ) );
 		update_post_meta( $a, '_wpcm_player_club', (string) $club );
 		update_post_meta( $a, 'wpcm_number', '1' );
 		update_post_meta( $b, '_wpcm_player_club', (string) $club );
@@ -569,7 +571,7 @@ class PeopleShortcodesTest extends WPCMTestCase {
 
 		$this->assertStringContainsString( 'League Alpha', $this->text( $html ) );
 		$this->assertStringContainsString( 'League Bravo', $this->text( $html ) );
-		$this->assertStringNotContainsString( 'Other Club Player', $this->text( $html ) );
+		$this->assertStringNotContainsString( 'Outside Player', $this->text( $html ) );
 	}
 
 	// -----------------------------------------------------------------------

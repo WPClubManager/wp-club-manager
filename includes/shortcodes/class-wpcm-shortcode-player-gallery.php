@@ -112,17 +112,12 @@ class WPCM_Shortcode_Player_Gallery {
 			if ( is_club_mode() ) {
 				$query_args['post__in'] = $selected_players;
 			} elseif ( '' !== (string) $id ) {
-				// League mode: filter by club. Include players without a club
-				// meta so unassigned players are not silently dropped.
+				// League mode: filter strictly by club. Players without a club
+				// meta belong to no club and must not appear in another club's gallery.
 				$query_args['meta_query'] = array( // phpcs:ignore
-					'relation' => 'OR',
 					array(
 						'key'   => '_wpcm_player_club',
 						'value' => $id,
-					),
-					array(
-						'key'     => '_wpcm_player_club',
-						'compare' => 'NOT EXISTS',
 					),
 				);
 			}
@@ -151,7 +146,7 @@ class WPCM_Shortcode_Player_Gallery {
 				foreach ( $players as $player ) {
 					$squad_numbers[ $player->ID ] = get_post_meta( $player->ID, 'wpcm_number', true );
 				}
-				usort( $players, function( $a, $b ) use ( $squad_numbers, $order ) {
+				usort( $players, function ( $a, $b ) use ( $squad_numbers, $order ) {
 					$na = $squad_numbers[ $a->ID ];
 					$nb = $squad_numbers[ $b->ID ];
 					$ha = '' !== $na;
