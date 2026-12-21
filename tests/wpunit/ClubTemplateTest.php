@@ -45,7 +45,7 @@ class ClubTemplateTest extends WPCMTestCase {
 		setup_postdata( $post );
 
 		ob_start();
-		wpclubmanager_get_template( 'content-single-club.php' );
+		include WPCM()->plugin_path() . '/templates/content-single-club.php';
 		$html = ob_get_clean();
 
 		wp_reset_postdata();
