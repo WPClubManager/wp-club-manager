@@ -211,8 +211,7 @@ test.describe( 'Admin: players', () => {
 		expect( player.wpcm_position ).toEqual( [] );
 	} );
 
-	// BUG: Player nationality flag URL is broken on the profile, see findings/e2e.md
-	test.fixme( 'the profile shows the nationality flag image', async ( { page, rest } ) => {
+	test( 'the profile shows the nationality flag image', async ( { page, rest } ) => {
 		const id = await createPlayer( page, rest, { first: 'Flag', last: `Bearer${ uid() }`, natl: 'fr' } );
 		const player = await rest.get( `wp/v2/wpcm_player/${ id }` );
 		await visit( page, player.link );

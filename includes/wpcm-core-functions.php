@@ -698,3 +698,18 @@ function wpcm_prevent_slug_duplicates( $slug, $post_ID, $post_status, $post_type
 	return $slug;
 }
 add_filter( 'wp_unique_post_slug', 'wpcm_prevent_slug_duplicates', 10, 6 );
+
+/**
+ * Flag image for a nationality.
+ *
+ * @param string $country_code Two letter country code as stored in wpcm_natl.
+ * @return string Escaped img tag, or an empty string when there is no flag for the code.
+ */
+function wpcm_get_flag_image( $country_code ) {
+	$country_code = strtolower( preg_replace( '/[^A-Za-z]/', '', (string) $country_code ) );
+	if ( '' === $country_code || ! file_exists( WPCM()->plugin_path() . '/assets/images/flags/' . $country_code . '.png' ) ) {
+		return '';
+	}
+
+	return '<img class="flag" src="' . esc_url( WPCM_URL . 'assets/images/flags/' . $country_code . '.png' ) . '" alt="' . esc_attr( strtoupper( $country_code ) ) . '" />';
+}

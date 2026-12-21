@@ -227,7 +227,7 @@ class WPCM_Shortcode_Player_List {
 									$player_details[ $player->ID ][ $stat ] = '<a href="' . get_permalink( $player->ID ) . '">' . wpcm_get_player_thumbnail( $player->ID, 'player_thumbnail' ) . '</a>';
 									break;
 								case 'flag':
-									$player_details[ $player->ID ][ $stat ] = '<img class="flag" src="' . WPCM_URL . 'assets/images/flags/' . get_post_meta( $player->ID, 'wpcm_natl', true ) . '.png" />';
+									$player_details[ $player->ID ][ $stat ] = wpcm_get_flag_image( get_post_meta( $player->ID, 'wpcm_natl', true ) );
 									break;
 								case 'number':
 									$player_details[ $player->ID ][ $stat ] = get_post_meta( $player->ID, 'wpcm_number', true );
@@ -259,7 +259,7 @@ class WPCM_Shortcode_Player_List {
 									$player_details[ $player->ID ][ $stat ] = get_post_meta( $player->ID, 'wpcm_weight', true );
 									break;
 								case 'hometown':
-									$player_details[ $player->ID ][ $stat ] = '<img class="flag" src="' . WPCM_URL . 'assets/images/flags/' . get_post_meta( $player->ID, 'wpcm_natl', true ) . '.png" /> ' . get_post_meta( $player->ID, 'wpcm_hometown', true );
+									$player_details[ $player->ID ][ $stat ] = wpcm_get_flag_image( get_post_meta( $player->ID, 'wpcm_natl', true ) ) . ' ' . get_post_meta( $player->ID, 'wpcm_hometown', true );
 									break;
 								case 'joined':
 									$player_details[ $player->ID ][ $stat ] = date_i18n( get_option( 'date_format' ), strtotime( $player->post_date ) );

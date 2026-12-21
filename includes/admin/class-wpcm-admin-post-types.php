@@ -789,7 +789,7 @@ if ( ! class_exists( 'WPCM_Admin_Post_Types' ) ) :
 					break;
 				case 'flag':
 					$nationality = get_post_meta( $post->ID, 'wpcm_natl', true );
-					echo '<img class="flag" src="' . esc_url( WPCM_URL . 'assets/images/flags/' . $nationality ) . '.png" />';
+					echo wpcm_get_flag_image( $nationality ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in wpcm_get_flag_image().
 					break;
 				case 'age':
 					$dob = get_post_meta( $post->ID, 'wpcm_dob', true );
@@ -878,7 +878,7 @@ if ( ! class_exists( 'WPCM_Admin_Post_Types' ) ) :
 					break;
 				case 'flag':
 					$nationality = get_post_meta( $post->ID, 'wpcm_natl', true );
-					echo '<img class="flag" src="' . esc_url( WPCM_URL . 'assets/images/flags/' . $nationality ) . '.png" />';
+					echo wpcm_get_flag_image( $nationality ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in wpcm_get_flag_image().
 					break;
 				case 'age':
 					$dob = get_post_meta( $post->ID, 'wpcm_dob', true );

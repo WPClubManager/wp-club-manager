@@ -257,4 +257,32 @@ class CoreFunctionsTest extends WPCMTestCase {
 		$this->assertArrayHasKey( 'subs', $labels );
 		$this->assertArrayHasKey( 'appearances', $labels );
 	}
+
+	public function test_flag_image_uses_the_country_code_as_the_file_name() {
+		$html = wpcm_get_flag_image( 'FR' );
+		$this->assertStringContainsString( 'src="' . WPCM_URL . 'assets/images/flags/fr.png"', $html );
+		$this->assertStringContainsString( 'class="flag"', $html );
+	}
+
+	public function test_flag_image_is_empty_without_a_known_country() {
+		$this->assertSame( '', wpcm_get_flag_image( '' ) );
+		$this->assertSame( '', wpcm_get_flag_image( 'zz' ) );
+		$this->assertSame( '', wpcm_get_flag_image( '../../readme' ) );
+	}
+
+	public function test_player_profile_flag_is_not_mangled_into_a_url() {
+		update_option( 'wpcm_player_profile_show_nationality', 'yes' );
+		$player = self::factory()->post->create( array( 'post_type' => 'wpcm_player' ) );
+		update_post_meta( $player, 'wpcm_natl', 'us' );
+		$GLOBALS['post'] = get_post( $player );
+		setup_postdata( $GLOBALS['post'] );
+
+		ob_start();
+		wpclubmanager_get_template( 'single-player/meta.php' );
+		$html = ob_get_clean();
+		wp_reset_postdata();
+
+		$this->assertStringContainsString( 'assets/images/flags/us.png', $html );
+		$this->assertStringNotContainsString( 'flags/http', $html );
+	}
 }

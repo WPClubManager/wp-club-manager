@@ -123,7 +123,7 @@ class WPCM_Shortcode_Staff_List {
 								$staff_details[ $employee->ID ][ $stat ] = '<a href="' . get_permalink( $employee->ID ) . '">' . wpcm_get_player_thumbnail( $employee->ID, 'staff_thumbnail' ) . '</a>';
 								break;
 							case 'flag':
-								$staff_details[ $employee->ID ][ $stat ] = '<img class="flag" src="' . WPCM_URL . 'assets/images/flags/' . get_post_meta( $employee->ID, 'wpcm_natl', true ) . '.png" />';
+								$staff_details[ $employee->ID ][ $stat ] = wpcm_get_flag_image( get_post_meta( $employee->ID, 'wpcm_natl', true ) );
 								break;
 							case 'name':
 								$staff_details[ $employee->ID ][ $stat ] = '<a href="' . get_permalink( $employee->ID ) . '">' . get_player_title( $employee->ID, $name_format ) . '</a>';
