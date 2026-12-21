@@ -411,6 +411,36 @@ class AdminPostTypesTest extends WPCMTestCase {
 		$this->assertStringNotContainsString( '<script>x', $html );
 	}
 
+	public function test_match_inline_data_uses_attendance_class_not_typo() {
+		$match = self::factory()->post->create( array( 'post_type' => 'wpcm_match' ) );
+		update_post_meta( $match, 'wpcm_attendance', '500' );
+
+		$html = $this->render( 'render_match_columns', $match, 'name' );
+
+		// The class was misspelled "attenance" so the JS never prefilled the field.
+		$this->assertStringContainsString( 'class="attendance"', $html );
+		$this->assertStringNotContainsString( 'class="attenance"', $html );
+		$this->assertMatchesRegularExpression( '/class="attendance"[^>]*>\s*500\s*<\/div>/', $html );
+	}
+
+	public function test_match_inline_data_uses_comp_slug_not_name() {
+		$match = self::factory()->post->create( array( 'post_type' => 'wpcm_match' ) );
+		$comp  = self::factory()->term->create(
+			array(
+				'taxonomy' => 'wpcm_comp',
+				'name'     => 'Premier League',
+				'slug'     => 'premier-league',
+			)
+		);
+		wp_set_object_terms( $match, array( $comp ), 'wpcm_comp' );
+
+		$html = $this->render( 'render_match_columns', $match, 'name' );
+
+		// The inline data used ->name instead of ->slug, so the select never matched.
+		$this->assertMatchesRegularExpression( '/class="comp"[^>]*>\s*premier-league\s*<\/div>/', $html );
+		$this->assertStringNotContainsString( 'Premier League', $html );
+	}
+
 	public function test_other_columns_render() {
 		$club   = $this->club( 'Admin Cols' );
 		$player = self::factory()->post->create( array( 'post_type' => 'wpcm_player' ) );
