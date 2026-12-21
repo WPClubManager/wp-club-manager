@@ -38,22 +38,15 @@ async function updateTerm( page: Page ) {
 }
 
 /**
- * BUG: Venue edit screen geocodes the address on every view and warns, see
- * findings/e2e.md. Ignored here; asserted by the venue fixme test below.
- */
-const VENUE_GEOCODER_WARNINGS = /Attempt to read property "(lat|lng)" on|Undefined variable \$(latitude|longitude)|class-wpcm-geocoder\.php/;
-
-/**
  * The address as the server rendered it. On the venue screen the Google
- * location picker rewrites the field in the browser (see the fixme below).
+ * location picker may rewrite the field in the browser when an API key is set.
  */
 async function renderedValue( page: Page, field: string ): Promise<string> {
 	return page.locator( `#edittag [name="${ field }"]` ).evaluate( ( el: HTMLInputElement ) => el.defaultValue );
 }
 
 for ( const c of CASES ) {
-	test( `${ c.label }: add with extra fields, list, edit and save`, async ( { page, rest, guard } ) => {
-		guard.ignore.push( VENUE_GEOCODER_WARNINGS );
+	test( `${ c.label }: add with extra fields, list, edit and save`, async ( { page, rest } ) => {
 		const u = uid();
 		const name = `E2E ${ c.label } ${ u }`;
 		const addMeta = Object.fromEntries( ( c.meta || [] ).map( ( m ) => [ m.field, m.add ] ) );
@@ -110,8 +103,7 @@ test( 'terms created through REST (or the importer and wizard) list and edit wit
 	}
 } );
 
-// BUG: Venue edit screen geocodes the address on every view and clears it without a Maps API key, see findings/e2e.md
-test.fixme( 'the venue edit screen keeps the address and raises no warnings', async ( { page, rest } ) => {
+test( 'the venue edit screen keeps the address and raises no warnings', async ( { page, rest } ) => {
 	const u = uid();
 	const id = await addTerm( page, rest, 'wpcm_venue', `Keep Address ${ u }`, { 'term_meta[wpcm_address]': '3 Keep Lane, Hull' } );
 	await editTerm( page, 'wpcm_venue', id );
