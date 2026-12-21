@@ -245,6 +245,23 @@ class MatchesIcalFeedTest extends MatchesTestCase {
 		$this->assertStringContainsString( 'SUMMARY:Postponed: Home Town vs Away Rovers', $ics );
 	}
 
+	public function test_walkover_match_has_confirmed_status_and_no_postponed_prefix() {
+		$match = $this->create_match( $this->home, $this->away, array(
+			'post_date' => $this->site_date( '+3 days' ),
+			'meta'      => array(
+				'_wpcm_postponed' => '1',
+				'_wpcm_walkover'  => 'home_win',
+			),
+		) );
+
+		$ics = $this->unfold( $this->feed->generate() );
+
+		$this->assertStringContainsString( 'wpcm-match-' . $match . '@', $ics );
+		$this->assertStringContainsString( 'STATUS:CONFIRMED', $ics );
+		$this->assertStringNotContainsString( 'STATUS:TENTATIVE', $ics );
+		$this->assertStringNotContainsString( 'SUMMARY:Postponed:', $ics );
+	}
+
 	public function test_normal_match_has_confirmed_status() {
 		$match = $this->create_match( $this->home, $this->away, array(
 			'post_date' => $this->site_date( '+3 days' ),

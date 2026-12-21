@@ -184,10 +184,14 @@ class WPCM_ICal_Feed {
 		$played     = get_post_meta( $match->ID, 'wpcm_played', true );
 
 		$postponed = get_post_meta( $match->ID, '_wpcm_postponed', true );
+		$walkover  = get_post_meta( $match->ID, '_wpcm_walkover', true );
+		// Walkovers are decided results even though _wpcm_postponed is set; only
+		// matches with no walkover outcome are genuinely awaiting rescheduling.
+		$is_postponed = $postponed && '' === (string) $walkover;
 
 		$sides   = wpcm_get_match_clubs( $match->ID, false );
 		$summary = '' === (string) $sides[1] ? $sides[0] : $sides[0] . ' vs ' . $sides[1];
-		if ( $postponed ) {
+		if ( $is_postponed ) {
 			/* translators: %s: match summary (e.g. "Home Town vs Away Rovers") */
 			$summary = sprintf( __( 'Postponed: %s', 'wp-club-manager' ), $summary );
 		}
@@ -230,7 +234,7 @@ class WPCM_ICal_Feed {
 
 		$lines[] = 'URL:' . $url;
 
-		if ( $postponed ) {
+		if ( $is_postponed ) {
 			$lines[] = 'STATUS:TENTATIVE';
 		} else {
 			$lines[] = 'STATUS:CONFIRMED';
