@@ -274,6 +274,52 @@ class AdminTaxonomiesTest extends WPCMTestCase {
 		$this->assertSame( '53.74', $saved['wpcm_latitude'] );
 	}
 
+	public function test_save_venue_with_google_geocodes_when_address_changed_and_coords_are_stale() {
+		update_option( 'wpcm_map_select', 'google' );
+		$venue = $this->term( 'wpcm_venue', 'Admin Google Stale Coords Venue' );
+		update_option(
+			'taxonomy_term_' . $venue,
+			array(
+				'wpcm_address'   => 'Old Road',
+				'wpcm_latitude'  => '50.0',
+				'wpcm_longitude' => '-1.0',
+			)
+		);
+		$requests = $this->stub_http(
+			$this->http_json(
+				array(
+					'status'  => 'OK',
+					'results' => array(
+						array(
+							'geometry' => array(
+								'location' => array(
+									'lat' => 51.5,
+									'lng' => -0.1,
+								),
+							),
+						),
+					),
+				)
+			)
+		);
+		$this->set_post(
+			array(
+				'term_meta' => array(
+					'wpcm_address'   => 'New Road',
+					'wpcm_latitude'  => '50.0',
+					'wpcm_longitude' => '-1.0',
+					'wpcm_capacity'  => '',
+				),
+			)
+		);
+
+		$this->tax->save_venue_extra_fields( $venue );
+
+		$saved = get_option( 'taxonomy_term_' . $venue );
+		$this->assertCount( 1, $requests, 'Should geocode when address changed but submitted coords match stored (picker was disabled).' );
+		$this->assertEquals( 51.5, $saved['wpcm_latitude'] );
+	}
+
 	public function test_save_venue_with_osm_geocodes_when_address_changes() {
 		update_option( 'wpcm_map_select', 'osm' );
 		$venue = $this->term( 'wpcm_venue', 'Admin OSM Change Venue' );

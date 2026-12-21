@@ -506,7 +506,7 @@ class WPCM_Admin_Taxonomies {
 			<td>
 				<input type="text" class="wpcm-address" name="term_meta[wpcm_address]" id="term_meta[wpcm_address]" value="<?php echo ( isset( $term_meta['wpcm_address'] ) && ! empty( $term_meta['wpcm_address'] ) ) ? esc_html( $term_meta['wpcm_address'] ) : ''; ?>">
 				<?php
-				if ( 'google' === $map_service && get_option( 'wpcm_google_map_api' ) ) {
+				if ( 'google' === $map_service && get_option( 'wpcm_google_map_api' ) && ! empty( $latitude ) && ! empty( $longitude ) ) {
 					?>
 					<p><div class="wpcm-location-picker"></div></p>
 					<p class="description">
@@ -562,10 +562,23 @@ class WPCM_Admin_Taxonomies {
 				$location                        = new WPCM_Geocoder( $address );
 				$term_meta_value['wpcm_latitude']  = $location->lat;
 				$term_meta_value['wpcm_longitude'] = $location->lng;
+			} elseif ( $has_coords && $address === $stored_address ) {
+				// Address unchanged and coordinates stored — preserve existing coordinates.
+				$term_meta_value['wpcm_latitude']  = $term_meta['wpcm_latitude'];
+				$term_meta_value['wpcm_longitude'] = $term_meta['wpcm_longitude'];
 			}
 		} elseif ( 'google' === $map_service ) {
-			// Geocode from address when no coordinates were submitted (picker not used or no API key).
-			if ( $address && empty( $term_meta_value['wpcm_latitude'] ) && empty( $term_meta_value['wpcm_longitude'] ) ) {
+			$stored_address = isset( $term_meta['wpcm_address'] ) ? $term_meta['wpcm_address'] : '';
+			$stored_lat     = isset( $term_meta['wpcm_latitude'] ) ? $term_meta['wpcm_latitude'] : '';
+			$stored_lng     = isset( $term_meta['wpcm_longitude'] ) ? $term_meta['wpcm_longitude'] : '';
+			$submitted_lat  = isset( $term_meta_value['wpcm_latitude'] ) ? $term_meta_value['wpcm_latitude'] : '';
+			$submitted_lng  = isset( $term_meta_value['wpcm_longitude'] ) ? $term_meta_value['wpcm_longitude'] : '';
+
+			// Geocode when no coordinates were submitted (new venue), or when the address changed
+			// but the submitted coordinates are unchanged (picker was disabled — hidden inputs echoed back stale values).
+			$no_coords     = empty( $submitted_lat ) && empty( $submitted_lng );
+			$stale_coords  = $address !== $stored_address && $submitted_lat === $stored_lat && $submitted_lng === $stored_lng;
+			if ( $address && ( $no_coords || $stale_coords ) ) {
 				$location                        = new WPCM_Geocoder( $address );
 				$term_meta_value['wpcm_latitude']  = $location->lat;
 				$term_meta_value['wpcm_longitude'] = $location->lng;
