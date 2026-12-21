@@ -305,28 +305,43 @@ if ( ! function_exists( 'get_wpcm_player_auto_stats' ) ) {
 
 		$stats_labels = wpcm_get_preset_labels();
 
-		$club_id = get_default_club();
-		$output  = get_wpcm_player_stats_empty_row();
+		$output = get_wpcm_player_stats_empty_row();
 
 		$args = array(
 			'post_type'  => 'wpcm_match',
 			'tax_query'  => array(),
 			'showposts'  => -1,
 			'meta_query' => array(
+				'relation' => 'AND',
+				// Only played matches.
+				array(
+					'key'   => 'wpcm_played',
+					'value' => '1',
+				),
+				// Not a friendly. Matches without the meta (e.g. CSV imports) count as competitive.
 				array(
 					'relation' => 'OR',
 					array(
-						'key'   => 'wpcm_home_club',
-						'value' => $club_id,
-					),
-					array(
-						'key'   => 'wpcm_away_club',
-						'value' => $club_id,
+						'key'     => 'wpcm_friendly',
+						'compare' => 'NOT EXISTS',
 					),
 					array(
 						'key'     => 'wpcm_friendly',
-						'value'   => array( '', null ),
-						'compare' => 'IN',
+						'value'   => '1',
+						'compare' => '!=',
+					),
+				),
+				// Not postponed.
+				array(
+					'relation' => 'OR',
+					array(
+						'key'     => '_wpcm_postponed',
+						'compare' => 'NOT EXISTS',
+					),
+					array(
+						'key'     => '_wpcm_postponed',
+						'value'   => '1',
+						'compare' => '!=',
 					),
 				),
 			),
