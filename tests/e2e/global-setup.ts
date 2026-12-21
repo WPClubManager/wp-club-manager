@@ -22,10 +22,20 @@ export default async function globalSetup() {
 	const context = await browser.newContext( { baseURL: BASE_URL } );
 	const page = await context.newPage();
 
-	await page.goto( '/wp-login.php' );
-	await page.fill( '#user_login', ADMIN_USER );
-	await page.fill( '#user_pass', ADMIN_PASS );
-	await Promise.all( [ page.waitForURL( /\/wp-admin\/?/ ), page.click( '#wp-submit' ) ] );
+	// Retry: a submit that lands while the login page is still loading is lost.
+	for ( let attempt = 1; ; attempt++ ) {
+		try {
+			await page.goto( '/wp-login.php', { waitUntil: 'load' } );
+			await page.fill( '#user_login', ADMIN_USER );
+			await page.fill( '#user_pass', ADMIN_PASS );
+			await Promise.all( [ page.waitForURL( /\/wp-admin\/?/, { timeout: 30_000 } ), page.click( '#wp-submit' ) ] );
+			break;
+		} catch ( e ) {
+			if ( attempt >= 3 ) {
+				throw e;
+			}
+		}
+	}
 
 	await context.storageState( { path: AUTH_FILE } );
 	await browser.close();
