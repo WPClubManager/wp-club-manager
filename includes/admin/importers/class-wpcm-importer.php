@@ -177,7 +177,6 @@ if ( class_exists( 'WP_Importer' ) ) {
 
 			endif;
 
-			ini_set( 'auto_detect_line_endings', '1' );
 			$handle = fopen( $file, 'r' );
 			if ( false !== $handle ) :
 
