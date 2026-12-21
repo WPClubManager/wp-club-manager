@@ -419,11 +419,12 @@ class StandingsLeagueTableShortcodeTest extends StandingsTestCase {
 		$atts = array( 'id' => (string) $this->table );
 
 		$first = $this->render_league_table( $atts );
-		$this->make_match( $this->clubs['Foxtrot'], $this->clubs['Alpha'], '9', '0' );
 
+		// Second render with no intervening invalidating save — must come from the transient.
 		$this->assertSame( $first, $this->render_league_table( $atts ), 'Second render comes from the transient.' );
 
-		do_action( 'delete_plugin_transients' );
+		// Adding a match bumps the version automatically; output should update.
+		$this->make_match( $this->clubs['Foxtrot'], $this->clubs['Alpha'], '9', '0' );
 
 		$this->assertNotSame( $first, $this->render_league_table( $atts ) );
 	}

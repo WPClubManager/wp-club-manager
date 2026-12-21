@@ -33,6 +33,9 @@ if ( ! class_exists( 'WPCM_Settings_Tools' ) ) :
 			'wpclubmanager_admin_notices',
 			'wpclubmanager_meta_box_errors',
 			'wpcm_install_date',
+			// Cache version counter must not be imported: an older value would
+			// roll the counter backwards, making orphaned transients reachable.
+			'wpcm_cache_version',
 		);
 
 		/**

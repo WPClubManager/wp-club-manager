@@ -611,11 +611,6 @@ parameters:
 			path: includes/class-wpcm-autoloader.php
 
 		-
-			message: "#^Action callback returns string but should not return anything\\.$#"
-			count: 1
-			path: includes/class-wpcm-cache-helper.php
-
-		-
 			message: "#^Call to static method confirm\\(\\) on an unknown class WP_CLI\\.$#"
 			count: 1
 			path: includes/class-wpcm-cli.php
