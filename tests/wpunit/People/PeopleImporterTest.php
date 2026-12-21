@@ -371,6 +371,15 @@ class PeopleImporterTest extends WPCMTestCase {
 		$this->assertSame( 60, $importer->bump_request_timeout( 5 ) );
 	}
 
+	public function test_preview_parses_cr_only_line_endings() {
+		$importer = new WPCM_Club_Importer();
+		// CR-only line endings (classic Mac format) must parse identically to LF.
+		$html = $this->preview( $importer, $this->csv( "Name,Venue\rFC Test,Wembley\r" ) );
+
+		$this->assertStringContainsString( 'value="FC Test"', $html );
+		$this->assertStringContainsString( 'value="Wembley"', $html );
+	}
+
 	/**
 	 * PHP 8.1 deprecated ini_set('auto_detect_line_endings'). The importer
 	 * must not trigger that deprecation during import_table() (the preview step).

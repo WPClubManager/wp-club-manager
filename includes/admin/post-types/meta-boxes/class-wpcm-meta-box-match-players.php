@@ -271,8 +271,7 @@ class WPCM_Meta_Box_Match_Players {
 
 			$args = array(
 				'post_type'      => 'wpcm_player',
-				'meta_key'       => 'wpcm_number',
-				'orderby'        => 'menu_order meta_value_num',
+				'orderby'        => 'menu_order',
 				'order'          => 'ASC',
 				'posts_per_page' => -1,
 				'tax_query'      => array(),

@@ -177,7 +177,20 @@ if ( class_exists( 'WP_Importer' ) ) {
 
 			endif;
 
-			$handle = fopen( $file, 'r' );
+			// Normalize CR-only and CRLF line endings to LF before fgetcsv(), which
+			// only splits on \n. PHP's auto_detect_line_endings ini setting was
+			// deprecated in 8.1 and removed in 8.4, so we handle it ourselves.
+			$raw = file_get_contents( $file ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+			if ( false !== $raw ) {
+				$normalized = str_replace( array( "\r\n", "\r" ), "\n", $raw );
+				$handle     = fopen( 'php://temp', 'r+b' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen
+				if ( false !== $handle ) {
+					fwrite( $handle, $normalized ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite
+					rewind( $handle ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rewind
+				}
+			} else {
+				$handle = false;
+			}
 			if ( false !== $handle ) :
 
 				$header = fgetcsv( $handle, 0, $this->delimiter );
