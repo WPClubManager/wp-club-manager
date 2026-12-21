@@ -167,7 +167,8 @@ class WPCM_Meta_Box_Player_Details {
 		// WordPress's tax_input mechanism never receives the key (browser
 		// omits unselected multiple-select values), so terms are left
 		// unchanged.  Detect that case here and clear them explicitly.
-		if ( isset( $_POST['_wpcm_position_submitted'] ) && ! isset( $_POST['tax_input']['wpcm_position'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified above.
+		if ( isset( $_POST['_wpcm_position_submitted'] ) && ! isset( $_POST['tax_input']['wpcm_position'] ) // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified above.
+			&& current_user_can( 'assign_wpcm_player_terms' ) ) {
 			wp_set_post_terms( $post_id, array(), 'wpcm_position' );
 		}
 
