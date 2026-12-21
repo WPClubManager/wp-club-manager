@@ -30,8 +30,12 @@ export const test = base.extend<Fixtures>( {
 			guard.attach( page );
 			await use( guard );
 			await guard.settle();
-			const problems = [ ...guard.php.map( ( e ) => `PHP ${ e }` ), ...guard.js ];
-			expect( problems, 'PHP or JS errors were raised while the test ran' ).toEqual( [] );
+			const problems = [
+				...guard.php.map( ( e ) => `PHP ${ e }` ),
+				...guard.js,
+				...guard.migrate.map( ( e ) => `MIGRATE ${ e }` ),
+			];
+			expect( problems, 'PHP, JS, or jQuery Migrate errors were raised while the test ran' ).toEqual( [] );
 		},
 		{ auto: true },
 	],
