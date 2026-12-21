@@ -260,13 +260,15 @@ if ( ! class_exists( 'WPCM_Install' ) ) :
 			// after a remove_cap() call returns a stale view that still shows removed caps.
 			$capabilities = $this->get_core_capabilities();
 
-			foreach ( $capabilities as $cap_group ) {
-				foreach ( $cap_group as $cap ) {
-					if ( isset( $wp_roles->roles['staff'] ) && ! array_key_exists( $cap, $wp_roles->roles['staff']['capabilities'] ) ) {
-						$wp_roles->add_cap( 'staff', $cap );
-					}
-					if ( isset( $wp_roles->roles['administrator'] ) && ! array_key_exists( $cap, $wp_roles->roles['administrator']['capabilities'] ) ) {
-						$wp_roles->add_cap( 'administrator', $cap );
+			if ( $wp_roles instanceof WP_Roles ) {
+				foreach ( $capabilities as $cap_group ) {
+					foreach ( $cap_group as $cap ) {
+						if ( isset( $wp_roles->roles['staff'] ) && ! array_key_exists( $cap, $wp_roles->roles['staff']['capabilities'] ) ) {
+							$wp_roles->add_cap( 'staff', $cap );
+						}
+						if ( isset( $wp_roles->roles['administrator'] ) && ! array_key_exists( $cap, $wp_roles->roles['administrator']['capabilities'] ) ) {
+							$wp_roles->add_cap( 'administrator', $cap );
+						}
 					}
 				}
 			}
