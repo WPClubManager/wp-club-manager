@@ -78,6 +78,7 @@ function sameOrigin( url: string ): boolean {
 export class ErrorGuard {
 	php: string[] = [];
 	js: string[] = [];
+	migrate: string[] = [];
 	/** Extra PHP or JS error patterns a test expects (and therefore ignores). */
 	ignore: RegExp[] = [];
 	private pending: Promise<void>[] = [];
@@ -117,6 +118,15 @@ export class ErrorGuard {
 	}
 
 	private onConsole( m: ConsoleMessage, page: Page ) {
+		if ( m.type() === 'warning' ) {
+			const text = m.text();
+			if ( text.startsWith( 'JQMIGRATE:' ) ) {
+				if ( ! this.ignore.some( ( re ) => re.test( text ) ) ) {
+					this.migrate.push( `${ text } (${ m.location()?.url || page.url() })` );
+				}
+			}
+			return;
+		}
 		if ( m.type() !== 'error' ) {
 			return;
 		}
