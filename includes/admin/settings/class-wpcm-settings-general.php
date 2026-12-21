@@ -107,6 +107,14 @@ if ( ! class_exists( 'WPCM_Settings_General' ) ) :
 			);
 
 			$settings[] = array(
+				'title'   => __( 'Delete Data on Uninstall', 'wp-club-manager' ),
+				'desc'    => __( 'Delete all WP Club Manager data - clubs, players, matches, settings and more - when the plugin is deleted. This cannot be undone.', 'wp-club-manager' ),
+				'id'      => 'wpcm_delete_data_on_uninstall',
+				'default' => 'no',
+				'type'    => 'checkbox',
+			);
+
+			$settings[] = array(
 				'type' => 'sectionend',
 				'id'   => 'general_options',
 			);
