@@ -182,7 +182,6 @@ class WPCM_Shortcode_Standings {
 			wp_reset_postdata();
 			if ( 'no' === $disable_cache && 'widget' !== $type ) {
 				set_transient( $transient_name, $output, 4 * WEEK_IN_SECONDS );
-				do_action( 'update_plugin_transient_keys', $transient_name );
 			}
 		}
 
