@@ -422,8 +422,8 @@ function wpcm_get_core_supported_themes() {
  */
 if ( ! function_exists( 'wpcm_get_team_name' ) ) {
 	/**
-	 * @param WP_Post $post
-	 * @param int     $id
+	 * @param WP_Post|string|int $post Club post object or ID.
+	 * @param int                $id   Match post ID used to look up team terms.
 	 *
 	 * @return mixed|string
 	 */
@@ -431,7 +431,13 @@ if ( ! function_exists( 'wpcm_get_team_name' ) ) {
 
 		$club = get_default_club();
 
-		if ( $post === $club ) {
+		// Normalise to integer IDs before comparing: $post may arrive as a
+		// WP_Post object (from get_post()) or as a string ID (from get_option()),
+		// while $club is always the string stored in wpcm_default_club.
+		$post_id = $post instanceof WP_Post ? $post->ID : (int) $post;
+		$club_id = (int) $club;
+
+		if ( $club && $post_id === $club_id ) {
 
 			$teams = wp_get_object_terms( $id, 'wpcm_team' );
 

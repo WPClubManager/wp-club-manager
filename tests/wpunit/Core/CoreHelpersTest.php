@@ -348,7 +348,10 @@ class CoreHelpersTest extends WPCMTestCase {
 		wp_set_object_terms( $match, array( $team ), 'wpcm_team' );
 		update_option( 'wpcm_default_club', (string) $club );
 
+		// String ID input.
 		$this->assertSame( 'Under 18s', wpcm_get_team_name( (string) $club, $match ) );
+		// WP_Post input — the form passed by class-wpcm-admin-post-types.
+		$this->assertSame( 'Under 18s', wpcm_get_team_name( get_post( $club ), $match ) );
 	}
 
 	public function test_get_team_name_without_label_uses_club_title() {
