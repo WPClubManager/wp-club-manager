@@ -714,6 +714,22 @@ class PeopleMetaBoxSaveTest extends WPCMTestCase {
 		$this->assertSame( $expected, $ids );
 	}
 
+	public function test_roster_staff_saves_list_and_assigns_terms() {
+		$roster = $this->roster_with_terms( $season, $team );
+		$a      = $this->post( 'wpcm_staff' );
+		$b      = $this->post( 'wpcm_staff' );
+		$this->submit( array(
+			'wpcm_roster_staff_submitted' => '1',
+			'wpcm_roster_staff'           => array( (string) $a, (string) $b ),
+		) );
+
+		WPCM_Meta_Box_Roster_Staff::save( $roster, get_post( $roster ) );
+
+		$this->assertSame( array( $a, $b ), wpcm_get_roster_post_ids( $roster, '_wpcm_roster_staff' ) );
+		$this->assertSame( array( $team ), wp_get_post_terms( $b, 'wpcm_team', array( 'fields' => 'ids' ) ) );
+		$this->assertSame( array( $season ), wp_get_post_terms( $b, 'wpcm_season', array( 'fields' => 'ids' ) ) );
+	}
+
 	public function test_roster_staff_saves_and_empties_list() {
 		$roster = $this->roster_with_terms( $season, $team );
 		$staff  = $this->post( 'wpcm_staff' );
