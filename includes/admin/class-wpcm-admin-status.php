@@ -22,7 +22,7 @@ class WPCM_Admin_Status {
 	 */
 	public static function output() {
 
-		include_once 'views/html-admin-page-status.php';
+		include 'views/html-admin-page-status.php';
 	}
 
 	/**

@@ -98,6 +98,20 @@ class AdminMenusStatusTest extends WPCMTestCase {
 		$this->assertStringContainsString( 'WP Club Manager', $html );
 	}
 
+	public function test_status_page_shows_site_url_without_php_notice() {
+		require_once WPCM()->plugin_path() . '/includes/admin/class-wpcm-admin-status.php';
+		$this->login_as( 'administrator' );
+		$this->stub_http( $this->http_json( array() ) );
+
+		update_option( 'siteurl', 'http://example.org' );
+
+		ob_start();
+		WPCM_Admin_Status::output();
+		$html = ob_get_clean();
+
+		$this->assertStringContainsString( 'http://example.org', $html, 'Site URL must be rendered in the status table.' );
+	}
+
 	public function test_help_tabs_on_plugin_screens_only() {
 		$help = $this->fresh( 'WPCM_Admin_Help', 'class-wpcm-admin-help.php' );
 

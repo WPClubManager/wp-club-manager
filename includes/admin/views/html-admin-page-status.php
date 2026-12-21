@@ -39,11 +39,11 @@ if ( ! defined( 'ABSPATH' ) ) {
 					<tbody>
 						<tr>
 							<td data-export-label="Home URL"><?php esc_html_e( 'Home URL', 'wp-club-manager' ); ?>:</td>
-							<td><?php esc_html( form_option( 'home' ) ); ?></td>
+							<td><?php echo esc_url( (string) get_option( 'home' ) ); ?></td>
 						</tr>
 						<tr>
 							<td data-export-label="Site URL"><?php esc_html_e( 'Site URL', 'wp-club-manager' ); ?>:</td>
-							<td><?php esc_url( form_option( 'siteurl' ) ); ?></td>
+							<td><?php echo esc_url( (string) get_option( 'siteurl' ) ); ?></td>
 						</tr>
 						<tr>
 							<td data-export-label="WPCM Version"><?php esc_html_e( 'WPCM Version', 'wp-club-manager' ); ?>:</td>
@@ -51,7 +51,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 						</tr>
 						<tr>
 							<td data-export-label="WP Version"><?php esc_html_e( 'WP Version', 'wp-club-manager' ); ?>:</td>
-							<td><?php esc_html( bloginfo( 'version' ) ); ?></td>
+							<td><?php echo esc_html( get_bloginfo( 'version' ) ); ?></td>
 						</tr>
 						<tr>
 							<td data-export-label="WP Multisite"><?php esc_html_e( 'WP Multisite', 'wp-club-manager' ); ?>:</td>
