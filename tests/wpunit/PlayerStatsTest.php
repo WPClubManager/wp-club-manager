@@ -297,4 +297,81 @@ class PlayerStatsTest extends WPCMTestCase {
 
 		$this->assertStringContainsString( '10', $stat );
 	}
+
+	// -----------------------------------------------------------------------
+	// stats-table.php template: PHP 8 fatal when _wpcm_custom_player_stats
+	// is not an array (#163).
+	// -----------------------------------------------------------------------
+
+	/**
+	 * Render the stats-table template for a given player and return the HTML.
+	 *
+	 * @param int $player_id Player post ID.
+	 * @return string
+	 */
+	private function render_stats_table( $player_id ) {
+		$GLOBALS['post'] = get_post( $player_id );
+		setup_postdata( $GLOBALS['post'] );
+		$stats  = get_wpcm_player_stats( $player_id );
+		ob_start();
+		wpclubmanager_get_template(
+			'single-player/stats-table.php',
+			array(
+				'stats'  => $stats,
+				'team'   => 0,
+				'season' => 0,
+			)
+		);
+		$html = ob_get_clean();
+		wp_reset_postdata();
+		return $html;
+	}
+
+	/**
+	 * A player created without going through the edit screen has no
+	 * _wpcm_custom_player_stats meta.  The template must not fatal in PHP 8.
+	 */
+	public function test_stats_table_renders_when_custom_stats_meta_is_missing() {
+		update_option( 'wpcm_sport', 'soccer' );
+		update_option( 'wpcm_show_stats_goals', 'yes' );
+
+		// No _wpcm_custom_player_stats set — get_post_meta returns ''.
+		$html = $this->render_stats_table( $this->player_id );
+
+		$this->assertStringContainsString( '<table>', $html );
+		$this->assertStringContainsString( 'data-index="goals"', $html );
+	}
+
+	/**
+	 * If the meta was somehow saved as a plain string (e.g. via an older
+	 * version), the template must not fatal in PHP 8.
+	 */
+	public function test_stats_table_renders_when_custom_stats_meta_is_a_string() {
+		update_option( 'wpcm_sport', 'soccer' );
+		update_option( 'wpcm_show_stats_goals', 'yes' );
+
+		update_post_meta( $this->player_id, '_wpcm_custom_player_stats', 'legacy-string' );
+
+		$html = $this->render_stats_table( $this->player_id );
+
+		$this->assertStringContainsString( '<table>', $html );
+	}
+
+	/**
+	 * When the player has display preferences saved (array meta), only stats
+	 * whose key is in the array are shown.
+	 */
+	public function test_stats_table_respects_saved_custom_stats_array() {
+		update_option( 'wpcm_sport', 'soccer' );
+		update_option( 'wpcm_show_stats_goals', 'yes' );
+		update_option( 'wpcm_show_stats_assists', 'yes' );
+
+		// Only 'goals' is in the saved preferences, not 'assists'.
+		update_post_meta( $this->player_id, '_wpcm_custom_player_stats', array( 'goals' => '' ) );
+
+		$html = $this->render_stats_table( $this->player_id );
+
+		$this->assertStringContainsString( 'data-index="goals"', $html );
+		$this->assertStringNotContainsString( 'data-index="assists"', $html );
+	}
 }

@@ -20,7 +20,11 @@ endif;
 
 $stats_labels = wpcm_get_player_stats_labels();
 
-$custom_stats = get_post_meta( $post->ID, '_wpcm_custom_player_stats', true ); ?>
+$custom_stats = get_post_meta( $post->ID, '_wpcm_custom_player_stats', true );
+if ( ! is_array( $custom_stats ) ) {
+	// Not saved through the edit screen yet — show all visible stats (matches the default checked state).
+	$custom_stats = array_fill_keys( array_keys( $stats_labels ), '' );
+} ?>
 
 <table>
 	<thead>

@@ -128,8 +128,7 @@ test.describe( 'Admin: CSV importers', () => {
 		expect( await selectedValues( page.locator( 'select[name="wpcm_natl"]' ) ) ).toEqual( [ 'ec' ] );
 	} );
 
-	// BUG: Player profile fatals for players not saved through the edit screen, see findings/e2e.md
-	test.fixme( 'an imported player has a working profile page', async ( { page, rest } ) => {
+	test( 'an imported player has a working profile page', async ( { page, rest } ) => {
 		const u = uid();
 		try {
 			await importSample( page, rest, 'player', u, [ 2, 3 ] );
