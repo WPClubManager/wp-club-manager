@@ -93,6 +93,10 @@ if ( class_exists( 'WP_Importer' ) ) {
 				// Flag as import
 				update_post_meta( $id, '_wpcm_import', 1 );
 
+				// Initialise display preferences to show all stats (same as the edit screen default).
+				$stats_labels = wpcm_get_player_stats_names();
+				update_post_meta( $id, '_wpcm_custom_player_stats', array_fill_keys( array_keys( $stats_labels ), '' ) );
+
 				// Update number
 				update_post_meta( $id, 'wpcm_number', wpcm_array_value( $meta, 'wpcm_number' ) );
 

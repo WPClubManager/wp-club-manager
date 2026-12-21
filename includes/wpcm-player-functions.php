@@ -565,3 +565,21 @@ function wpcm_get_staff_hometown( $post_id ) {
 
 	return (string) get_post_meta( $post_id, '_wpcm_staff_hometown', true );
 }
+
+/**
+ * Initialise player display preferences when a player is created via the REST API.
+ *
+ * The edit-screen save writes _wpcm_custom_player_stats for every new player.
+ * REST inserts skip that path, so without this hook the profile page fatals in
+ * PHP 8 when the template calls array_key_exists() on a non-array.
+ *
+ * @param WP_Post $post Inserted or updated player post object.
+ */
+function wpcm_init_player_display_meta_on_rest( $post ) {
+	if ( metadata_exists( 'post', $post->ID, '_wpcm_custom_player_stats' ) ) {
+		return;
+	}
+	$stats_labels = wpcm_get_player_stats_names();
+	update_post_meta( $post->ID, '_wpcm_custom_player_stats', array_fill_keys( array_keys( $stats_labels ), '' ) );
+}
+add_action( 'rest_after_insert_wpcm_player', 'wpcm_init_player_display_meta_on_rest' );
