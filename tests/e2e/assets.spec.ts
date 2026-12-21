@@ -24,8 +24,7 @@ test.describe( 'Built assets', () => {
 		}
 	} );
 
-	// BUG: meta-boxes.min.js is stale, so the bulk add fix (#74) is not live in production, see findings/e2e.md
-	test.fixme( 'the minified meta box script includes the bulk add fix from its source', async ( { page } ) => {
+	test( 'the minified meta box script includes the bulk add fix from its source', async ( { page } ) => {
 		const urls = await scriptUrls( page, '/wp-admin/post-new.php?post_type=wpcm_table', 'wpclubmanager_admin_meta_boxes' );
 		const source = await ( await page.request.get( urls.source ) ).text();
 		const minified = await ( await page.request.get( urls.minified ) ).text();
