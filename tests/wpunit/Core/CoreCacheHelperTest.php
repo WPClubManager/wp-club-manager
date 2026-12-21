@@ -1,7 +1,7 @@
 <?php
 /**
- * Tests for WPCM_Cache_Helper: transient naming, key tracking, invalidation
- * and the "clear transients" AJAX action.
+ * Tests for WPCM_Cache_Helper: transient naming, key tracking, invalidation,
+ * cache version system, and the "clear transients" AJAX action.
  */
 
 class CoreCacheHelperTest extends WPCMTestCase {
@@ -9,6 +9,7 @@ class CoreCacheHelperTest extends WPCMTestCase {
 	public function _setUp() {
 		parent::_setUp();
 		delete_option( 'wpcm_transient_keys' );
+		delete_option( 'wpcm_cache_version' );
 	}
 
 	public function _tearDown() {
@@ -51,10 +52,10 @@ class CoreCacheHelperTest extends WPCMTestCase {
 	// -----------------------------------------------------------------------
 
 	public function test_actions_are_registered() {
-		$this->assertNotFalse( has_action( 'create_plugin_transient_name', array( 'WPCM_Cache_Helper', 'create_plugin_transient_name' ) ) );
-		$this->assertNotFalse( has_action( 'update_plugin_transient_keys', array( 'WPCM_Cache_Helper', 'update_plugin_transient_keys' ) ) );
 		$this->assertNotFalse( has_action( 'delete_plugin_transients', array( 'WPCM_Cache_Helper', 'delete_plugin_transients' ) ) );
 		$this->assertNotFalse( has_action( 'wp_ajax_wpcm_clear_transients' ) );
+		// update_plugin_transient_keys is kept as a no-op for backwards compat.
+		$this->assertNotFalse( has_action( 'update_plugin_transient_keys' ) );
 	}
 
 	public function test_clear_transients_is_not_available_to_logged_out_users() {
@@ -144,68 +145,45 @@ class CoreCacheHelperTest extends WPCMTestCase {
 	// update_plugin_transient_keys() / delete_plugin_transients()
 	// -----------------------------------------------------------------------
 
-	public function test_update_keys_starts_list_when_option_missing() {
-		WPCM_Cache_Helper::update_plugin_transient_keys( 'wpcm_players_abc' );
-		$this->assertSame( array( 'wpcm_players_abc' ), get_option( 'wpcm_transient_keys' ) );
-	}
-
-	public function test_update_keys_appends() {
-		WPCM_Cache_Helper::update_plugin_transient_keys( 'wpcm_a' );
-		WPCM_Cache_Helper::update_plugin_transient_keys( 'wpcm_b' );
-		$this->assertSame( array( 'wpcm_a', 'wpcm_b' ), get_option( 'wpcm_transient_keys' ) );
-	}
-
 	/**
-	 * Every cache miss re-adds the same name; without de-duplication the
-	 * option grows forever.
+	 * update_plugin_transient_keys is a no-op — versioning replaces key tracking.
+	 * Calling it must not write the wpcm_transient_keys option.
 	 */
-	public function test_update_keys_does_not_store_duplicates() {
-		WPCM_Cache_Helper::update_plugin_transient_keys( 'wpcm_a' );
-		WPCM_Cache_Helper::update_plugin_transient_keys( 'wpcm_a' );
-		WPCM_Cache_Helper::update_plugin_transient_keys( 'wpcm_a' );
-		$this->assertSame( array( 'wpcm_a' ), get_option( 'wpcm_transient_keys' ) );
-	}
-
-	public function test_update_keys_via_action() {
-		do_action( 'update_plugin_transient_keys', 'wpcm_via_action' );
-		$this->assertContains( 'wpcm_via_action', get_option( 'wpcm_transient_keys' ) );
-	}
-
-	public function test_delete_transients_removes_tracked_transients() {
-		set_transient( 'wpcm_players_one', 'cached', HOUR_IN_SECONDS );
-		set_transient( 'wpcm_players_two', 'cached', HOUR_IN_SECONDS );
-		set_transient( 'not_tracked', 'kept', HOUR_IN_SECONDS );
-		WPCM_Cache_Helper::update_plugin_transient_keys( 'wpcm_players_one' );
-		WPCM_Cache_Helper::update_plugin_transient_keys( 'wpcm_players_two' );
-
-		do_action( 'delete_plugin_transients' );
-
-		$this->assertFalse( get_transient( 'wpcm_players_one' ) );
-		$this->assertFalse( get_transient( 'wpcm_players_two' ) );
-		$this->assertSame( 'kept', get_transient( 'not_tracked' ) );
-		$this->assertSame( array(), get_option( 'wpcm_transient_keys' ) );
-	}
-
-	public function test_delete_transients_is_noop_when_nothing_tracked() {
-		WPCM_Cache_Helper::delete_plugin_transients();
+	public function test_update_keys_is_noop_does_not_write_option() {
+		WPCM_Cache_Helper::update_plugin_transient_keys( 'wpcm_players_abc' );
 		$this->assertFalse( get_option( 'wpcm_transient_keys' ) );
 	}
 
-	public function test_delete_transients_tolerates_non_array_option() {
-		update_option( 'wpcm_transient_keys', 'corrupt' );
+	/**
+	 * delete_plugin_transients now bumps the cache version rather than
+	 * deleting individual transients. The shortcode will generate a new key
+	 * on the next request, so stale data becomes unreachable.
+	 */
+	public function test_delete_transients_bumps_version() {
+		$before = WPCM_Cache_Helper::get_cache_version();
 		WPCM_Cache_Helper::delete_plugin_transients();
-		$this->assertSame( array(), get_option( 'wpcm_transient_keys' ) );
+		$this->assertGreaterThan( $before, WPCM_Cache_Helper::get_cache_version() );
 	}
 
+	/**
+	 * After delete_plugin_transients fires, a shortcode using the same
+	 * attributes will get a different transient key, so the old cached
+	 * output is unreachable (effectively invalidated).
+	 */
 	public function test_saving_a_player_shortcode_cache_is_invalidated_by_delete_action() {
 		update_option( 'wpcm_disable_cache', 'no' );
-		$name = WPCM_Cache_Helper::create_plugin_transient_name( array( 'id' => '1' ), 'players' );
-		set_transient( $name, 'stale', HOUR_IN_SECONDS );
-		do_action( 'update_plugin_transient_keys', $name );
+		$atts        = array( 'id' => '1' );
+		$name_before = WPCM_Cache_Helper::create_plugin_transient_name( $atts, 'players' );
+		set_transient( $name_before, 'stale', HOUR_IN_SECONDS );
 
 		do_action( 'delete_plugin_transients' );
 
-		$this->assertFalse( get_transient( $name ) );
+		$name_after = WPCM_Cache_Helper::create_plugin_transient_name( $atts, 'players' );
+		$this->assertNotSame( $name_before, $name_after, 'Key must change after delete action so old cache is unreachable' );
+		// The old transient data is now orphaned (will expire naturally).
+		$this->assertSame( 'stale', get_transient( $name_before ), 'Orphaned transient still exists under old key' );
+		// The new key has no cached value yet.
+		$this->assertFalse( get_transient( $name_after ), 'New key must not return stale data' );
 	}
 
 	// -----------------------------------------------------------------------
@@ -265,12 +243,209 @@ class CoreCacheHelperTest extends WPCMTestCase {
 		wp_set_current_user( $admin );
 		$_POST['wpcm_nonce'] = wp_create_nonce( 'wpcm-nonce' );
 		$_REQUEST['wpcm_nonce'] = $_POST['wpcm_nonce'];
-		set_transient( 'wpcm_players_gone', 'cached', HOUR_IN_SECONDS );
-		WPCM_Cache_Helper::update_plugin_transient_keys( 'wpcm_players_gone' );
+
+		$before = WPCM_Cache_Helper::get_cache_version();
 
 		list( , $died ) = $this->run_ajax( array( 'WPCM_Cache_Helper', 'wpcm_clear_transients' ) );
 
 		$this->assertTrue( $died, 'Handler should end the request through wp_die()' );
-		$this->assertFalse( get_transient( 'wpcm_players_gone' ) );
+		$this->assertGreaterThan( $before, WPCM_Cache_Helper::get_cache_version(), 'Cache version should be bumped after AJAX clear' );
+	}
+
+	// -----------------------------------------------------------------------
+	// Cache version system (#146)
+	// -----------------------------------------------------------------------
+
+	public function test_cache_version_starts_at_one_on_fresh_install() {
+		$this->assertSame( 1, WPCM_Cache_Helper::get_cache_version() );
+	}
+
+	public function test_bump_cache_version_increments_the_version() {
+		$before = WPCM_Cache_Helper::get_cache_version();
+		WPCM_Cache_Helper::bump_cache_version();
+		$this->assertSame( $before + 1, WPCM_Cache_Helper::get_cache_version() );
+	}
+
+	public function test_transient_name_includes_cache_version() {
+		$name = WPCM_Cache_Helper::create_plugin_transient_name( array( 'limit' => '5' ), 'match_list' );
+		$version = WPCM_Cache_Helper::get_cache_version();
+		$this->assertStringContainsString( (string) $version, $name );
+	}
+
+	public function test_transient_name_changes_after_bump() {
+		$atts = array( 'comp' => '1' );
+		$before = WPCM_Cache_Helper::create_plugin_transient_name( $atts, 'match_list' );
+		WPCM_Cache_Helper::bump_cache_version();
+		$after = WPCM_Cache_Helper::create_plugin_transient_name( $atts, 'match_list' );
+		$this->assertNotSame( $before, $after );
+	}
+
+	// -----------------------------------------------------------------------
+	// Invalidation triggers (#146)
+	// -----------------------------------------------------------------------
+
+	public function test_saving_a_match_bumps_cache_version() {
+		$before  = WPCM_Cache_Helper::get_cache_version();
+		$post_id = self::factory()->post->create( array( 'post_type' => 'wpcm_match', 'post_status' => 'publish' ) );
+		$this->assertGreaterThan( $before, WPCM_Cache_Helper::get_cache_version() );
+	}
+
+	public function test_saving_a_player_bumps_cache_version() {
+		$before  = WPCM_Cache_Helper::get_cache_version();
+		self::factory()->post->create( array( 'post_type' => 'wpcm_player', 'post_status' => 'publish' ) );
+		$this->assertGreaterThan( $before, WPCM_Cache_Helper::get_cache_version() );
+	}
+
+	public function test_saving_a_staff_bumps_cache_version() {
+		$before = WPCM_Cache_Helper::get_cache_version();
+		self::factory()->post->create( array( 'post_type' => 'wpcm_staff', 'post_status' => 'publish' ) );
+		$this->assertGreaterThan( $before, WPCM_Cache_Helper::get_cache_version() );
+	}
+
+	public function test_saving_a_club_bumps_cache_version() {
+		$before = WPCM_Cache_Helper::get_cache_version();
+		self::factory()->post->create( array( 'post_type' => 'wpcm_club', 'post_status' => 'publish' ) );
+		$this->assertGreaterThan( $before, WPCM_Cache_Helper::get_cache_version() );
+	}
+
+	public function test_trashing_a_match_bumps_cache_version() {
+		$post_id = self::factory()->post->create( array( 'post_type' => 'wpcm_match', 'post_status' => 'publish' ) );
+		// Reset version after the create above.
+		delete_option( 'wpcm_cache_version' );
+		$before = WPCM_Cache_Helper::get_cache_version();
+
+		wp_trash_post( $post_id );
+
+		$this->assertGreaterThan( $before, WPCM_Cache_Helper::get_cache_version() );
+	}
+
+	public function test_untrashing_a_match_bumps_cache_version() {
+		$post_id = self::factory()->post->create( array( 'post_type' => 'wpcm_match', 'post_status' => 'publish' ) );
+		wp_trash_post( $post_id );
+		delete_option( 'wpcm_cache_version' );
+		$before = WPCM_Cache_Helper::get_cache_version();
+
+		wp_untrash_post( $post_id );
+
+		$this->assertGreaterThan( $before, WPCM_Cache_Helper::get_cache_version() );
+	}
+
+	public function test_deleting_a_match_bumps_cache_version() {
+		$post_id = self::factory()->post->create( array( 'post_type' => 'wpcm_match', 'post_status' => 'publish' ) );
+		delete_option( 'wpcm_cache_version' );
+		$before = WPCM_Cache_Helper::get_cache_version();
+
+		wp_delete_post( $post_id, true );
+
+		$this->assertGreaterThan( $before, WPCM_Cache_Helper::get_cache_version() );
+	}
+
+	public function test_saving_wpcm_settings_bumps_cache_version() {
+		$before = WPCM_Cache_Helper::get_cache_version();
+		do_action( 'wpclubmanager_settings_saved' );
+		$this->assertGreaterThan( $before, WPCM_Cache_Helper::get_cache_version() );
+	}
+
+	public function test_import_end_bumps_cache_version() {
+		$before = WPCM_Cache_Helper::get_cache_version();
+		do_action( 'import_end' );
+		$this->assertGreaterThan( $before, WPCM_Cache_Helper::get_cache_version() );
+	}
+
+	public function test_creating_a_wpcm_comp_term_bumps_cache_version() {
+		$before = WPCM_Cache_Helper::get_cache_version();
+		wp_insert_term( 'Test Competition', 'wpcm_comp' );
+		$this->assertGreaterThan( $before, WPCM_Cache_Helper::get_cache_version() );
+	}
+
+	public function test_editing_a_wpcm_season_term_bumps_cache_version() {
+		$term   = wp_insert_term( 'Test Season', 'wpcm_season' );
+		delete_option( 'wpcm_cache_version' );
+		$before = WPCM_Cache_Helper::get_cache_version();
+
+		wp_update_term( $term['term_id'], 'wpcm_season', array( 'name' => 'Test Season Updated' ) );
+
+		$this->assertGreaterThan( $before, WPCM_Cache_Helper::get_cache_version() );
+	}
+
+	public function test_deleting_a_wpcm_venue_term_bumps_cache_version() {
+		$term   = wp_insert_term( 'Test Venue', 'wpcm_venue' );
+		delete_option( 'wpcm_cache_version' );
+		$before = WPCM_Cache_Helper::get_cache_version();
+
+		wp_delete_term( $term['term_id'], 'wpcm_venue' );
+
+		$this->assertGreaterThan( $before, WPCM_Cache_Helper::get_cache_version() );
+	}
+
+	/**
+	 * "Done when: WPUnit tests show a cached [match_list] changes after a match is saved."
+	 */
+	public function test_match_list_cache_key_changes_after_match_save() {
+		$atts   = array( 'limit' => '5' );
+		$before = WPCM_Cache_Helper::create_plugin_transient_name( $atts, 'match_list' );
+
+		delete_option( 'wpcm_cache_version' );
+		self::factory()->post->create( array( 'post_type' => 'wpcm_match', 'post_status' => 'publish' ) );
+
+		$after = WPCM_Cache_Helper::create_plugin_transient_name( $atts, 'match_list' );
+		$this->assertNotSame( $before, $after, 'Cache key must differ after a match is saved' );
+	}
+
+	/**
+	 * "Done when: WPUnit tests show a cached [match_list] changes after trashing a match."
+	 */
+	public function test_match_list_cache_key_changes_after_match_trash() {
+		$post_id = self::factory()->post->create( array( 'post_type' => 'wpcm_match', 'post_status' => 'publish' ) );
+		$atts    = array( 'limit' => '5' );
+
+		delete_option( 'wpcm_cache_version' );
+		$before = WPCM_Cache_Helper::create_plugin_transient_name( $atts, 'match_list' );
+
+		wp_trash_post( $post_id );
+
+		$after = WPCM_Cache_Helper::create_plugin_transient_name( $atts, 'match_list' );
+		$this->assertNotSame( $before, $after, 'Cache key must differ after trashing a match' );
+	}
+
+	/**
+	 * "Done when: WPUnit tests show a cached [match_list] changes after saving settings."
+	 */
+	public function test_match_list_cache_key_changes_after_settings_save() {
+		$atts   = array( 'limit' => '5' );
+		$before = WPCM_Cache_Helper::create_plugin_transient_name( $atts, 'match_list' );
+
+		do_action( 'wpclubmanager_settings_saved' );
+
+		$after = WPCM_Cache_Helper::create_plugin_transient_name( $atts, 'match_list' );
+		$this->assertNotSame( $before, $after, 'Cache key must differ after settings are saved' );
+	}
+
+	/**
+	 * "Done when: old keys are no longer written."
+	 * update_plugin_transient_keys must be a no-op — it must NOT grow the tracked-keys list.
+	 */
+	public function test_update_plugin_transient_keys_is_a_noop() {
+		delete_option( 'wpcm_transient_keys' );
+		do_action( 'update_plugin_transient_keys', 'wpcm_some_key' );
+		$this->assertFalse( get_option( 'wpcm_transient_keys' ), 'Transient key list must not be written — versioning replaces key tracking' );
+	}
+
+	/**
+	 * delete_plugin_transients must bump the version instead of deleting individual transients.
+	 */
+	public function test_delete_plugin_transients_bumps_cache_version() {
+		$before = WPCM_Cache_Helper::get_cache_version();
+		do_action( 'delete_plugin_transients' );
+		$this->assertGreaterThan( $before, WPCM_Cache_Helper::get_cache_version() );
+	}
+
+	/**
+	 * Non-WPCM post types must NOT bump the version.
+	 */
+	public function test_saving_a_regular_post_does_not_bump_cache_version() {
+		$before = WPCM_Cache_Helper::get_cache_version();
+		self::factory()->post->create( array( 'post_type' => 'post', 'post_status' => 'publish' ) );
+		$this->assertSame( $before, WPCM_Cache_Helper::get_cache_version() );
 	}
 }
