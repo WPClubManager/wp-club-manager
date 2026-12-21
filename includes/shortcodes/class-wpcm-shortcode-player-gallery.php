@@ -106,8 +106,12 @@ class WPCM_Shortcode_Player_Gallery {
 				'order'          => $order,
 				'post__in'       => $selected_players,
 			);
-			if ( 'name' === $orderby || 'menu_order' === $orderby ) {
-				$query_args['orderby'] = $orderby;
+			if ( 'name' === $orderby ) {
+				// 'name' sorts alphabetically by displayed title, not URL slug.
+				$query_args['orderby'] = 'title';
+				unset( $query_args['meta_key'] );
+			} elseif ( 'menu_order' === $orderby ) {
+				$query_args['orderby'] = 'menu_order';
 				unset( $query_args['meta_key'] );
 			}
 

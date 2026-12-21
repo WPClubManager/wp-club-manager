@@ -559,11 +559,9 @@ function wpcm_get_staff_jobs( $post ) {
  * @return string
  */
 function wpcm_get_staff_hometown( $post_id ) {
-	$hometown = get_post_meta( $post_id, '_wpcm_staff_hometown', true );
-
-	if ( '' === $hometown || false === $hometown ) {
-		$hometown = get_post_meta( $post_id, 'wpcm_hometown', true );
+	if ( ! metadata_exists( 'post', $post_id, '_wpcm_staff_hometown' ) ) {
+		return (string) get_post_meta( $post_id, 'wpcm_hometown', true );
 	}
 
-	return (string) $hometown;
+	return (string) get_post_meta( $post_id, '_wpcm_staff_hometown', true );
 }

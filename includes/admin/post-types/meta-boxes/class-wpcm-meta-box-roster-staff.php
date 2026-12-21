@@ -32,10 +32,11 @@ class WPCM_Meta_Box_Roster_Staff {
 		$season  = ( is_array( $seasons ) && $seasons ) ? $seasons[0]->term_id : 0;
 		$teams   = get_the_terms( $post->ID, 'wpcm_team' );
 		$team    = ( is_array( $teams ) && $teams ) ? $teams[0]->term_id : 0;
-		$staff   = maybe_unserialize( get_post_meta( $post->ID, '_wpcm_roster_staff', true ) );
+		$staff       = maybe_unserialize( get_post_meta( $post->ID, '_wpcm_roster_staff', true ) );
+		$meta_exists = metadata_exists( 'post', $post->ID, '_wpcm_roster_staff' );
 
-		if ( empty( $staff ) ) {
-
+		if ( ! $meta_exists ) {
+			// Roster was never saved: pre-populate from the team/season as a convenience.
 			$args = array(
 				'post_type'      => 'wpcm_staff',
 				'posts_per_page' => -1,
@@ -59,8 +60,8 @@ class WPCM_Meta_Box_Roster_Staff {
 
 			$staff = get_posts( $args );
 
-		} else {
-
+		} elseif ( ! empty( $staff ) ) {
+			// Roster has been saved with staff: load their post objects.
 			$args = array(
 				'post_type'      => 'wpcm_staff',
 				'numberposts'    => -1,
@@ -69,7 +70,9 @@ class WPCM_Meta_Box_Roster_Staff {
 			);
 
 			$staff = get_posts( $args );
-
+		} else {
+			// Roster was explicitly cleared: show nothing, do not repopulate.
+			$staff = array();
 		} ?>
 
 		<input type="hidden" name="wpcm_roster_staff_submitted" value="1" />

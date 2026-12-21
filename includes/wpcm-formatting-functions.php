@@ -368,7 +368,7 @@ function get_age( $p_str_date ) {
 	$m = str_pad( $parts[2], 2, '0', STR_PAD_LEFT );
 	$d = str_pad( $parts[3], 2, '0', STR_PAD_LEFT );
 
-	return( gmdate( 'md' ) < $m . $d ? (int) gmdate( 'Y' ) - $y - 1 : (int) gmdate( 'Y' ) - $y );
+	return( wp_date( 'md' ) < $m . $d ? (int) wp_date( 'Y' ) - $y - 1 : (int) wp_date( 'Y' ) - $y );
 }
 
 /**

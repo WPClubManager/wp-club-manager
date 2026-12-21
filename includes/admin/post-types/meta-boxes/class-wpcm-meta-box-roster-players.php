@@ -32,10 +32,11 @@ class WPCM_Meta_Box_Roster_Players {
 		$season  = ( is_array( $seasons ) && $seasons ) ? $seasons[0]->term_id : 0;
 		$teams   = get_the_terms( $post->ID, 'wpcm_team' );
 		$team    = ( is_array( $teams ) && $teams ) ? $teams[0]->term_id : 0;
-		$players = maybe_unserialize( get_post_meta( $post->ID, '_wpcm_roster_players', true ) );
+		$players     = maybe_unserialize( get_post_meta( $post->ID, '_wpcm_roster_players', true ) );
+		$meta_exists = metadata_exists( 'post', $post->ID, '_wpcm_roster_players' );
 
-		if ( empty( $players ) ) {
-
+		if ( ! $meta_exists ) {
+			// Roster was never saved: pre-populate from the team/season as a convenience.
 			$args = array(
 				'post_type'      => 'wpcm_player',
 				'posts_per_page' => -1,
@@ -59,14 +60,17 @@ class WPCM_Meta_Box_Roster_Players {
 
 			$players = get_posts( $args );
 
-		} else {
-
+		} elseif ( ! empty( $players ) ) {
+			// Roster has been saved with players: load their post objects.
 			$args    = array(
 				'post_type'      => 'wpcm_player',
 				'posts_per_page' => -1,
 				'post__in'       => $players,
 			);
 			$players = get_posts( $args );
+		} else {
+			// Roster was explicitly cleared: show nothing, do not repopulate.
+			$players = array();
 		}
 		?>
 

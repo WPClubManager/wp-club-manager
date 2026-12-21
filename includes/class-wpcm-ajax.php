@@ -1119,7 +1119,7 @@ class WPCM_AJAX {
 	 * for users who can edit posts.
 	 */
 	private static function check_dialog_permission() {
-		if ( ! current_user_can( 'edit_posts' ) ) {
+		if ( ! current_user_can( 'edit_posts' ) && ! current_user_can( 'edit_pages' ) ) {
 			wp_die( '-1' );
 		}
 	}

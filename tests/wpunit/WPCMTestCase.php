@@ -32,11 +32,14 @@ class WPCMTestCase extends \Codeception\TestCase\WPTestCase {
 	 * Run _tearDown() inside the test transaction, then roll it back.
 	 */
 	protected function tearDown(): void {
-		\Codeception\PHPUnit\TestCase::tearDown();
+		try {
+			\Codeception\PHPUnit\TestCase::tearDown();
 
-		$this->call_wp_browser_private( 'removeAttachmentsAddedDuringTest' );
-		$this->restoreAdditionalGlobals();
-		$this->tear_down();
+			$this->call_wp_browser_private( 'removeAttachmentsAddedDuringTest' );
+			$this->restoreAdditionalGlobals();
+		} finally {
+			$this->tear_down();
+		}
 	}
 
 	/**

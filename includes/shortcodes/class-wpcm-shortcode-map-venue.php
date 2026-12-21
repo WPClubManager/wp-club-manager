@@ -48,14 +48,14 @@ class WPCM_Shortcode_Map_Venue {
 		$latitude  = ( isset( $term_meta['wpcm_latitude'] ) ? $term_meta['wpcm_latitude'] : null );
 		$longitude = ( isset( $term_meta['wpcm_longitude'] ) ? $term_meta['wpcm_longitude'] : null );
 
-		if ( ! $latitude && ! $longitude && '' !== $address ) {
+		if ( ( ! is_numeric( $latitude ) || ! is_numeric( $longitude ) ) && '' !== $address ) {
 			$coordinates = new WPCM_Geocoder( $address );
 			$latitude    = $coordinates->lat;
 			$longitude   = $coordinates->lng;
 		}
 
-		// Nothing to show without a location (unknown venue or failed lookup).
-		if ( ! $latitude && ! $longitude ) {
+		// Nothing to show without a full location (unknown venue or failed lookup).
+		if ( ! is_numeric( $latitude ) || ! is_numeric( $longitude ) ) {
 			return;
 		}
 

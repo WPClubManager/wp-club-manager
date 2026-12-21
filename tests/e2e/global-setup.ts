@@ -8,6 +8,7 @@
  */
 
 import { chromium } from '@playwright/test';
+import { execSync } from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
 import { ADMIN_PASS, ADMIN_USER, AUTH_FILE, BASE_URL, STATE_FILE } from './helpers/env';
@@ -39,4 +40,22 @@ export default async function globalSetup() {
 
 	await context.storageState( { path: AUTH_FILE } );
 	await browser.close();
+
+	// wp-env starts WordPress with plain (non-pretty) permalinks. Custom post
+	// type URLs like /club/my-club return 404 until pretty permalinks are
+	// enabled and rewrite rules are flushed. Only needed in the wp-env
+	// environment (CI); on local setups wp-env may not be in use.
+	try {
+		execSync(
+			"npx @wordpress/env run tests-cli wp option update permalink_structure '/%postname%/'",
+			{ stdio: 'pipe' }
+		);
+		execSync(
+			'npx @wordpress/env run tests-cli wp rewrite flush --hard',
+			{ stdio: 'pipe' }
+		);
+	} catch {
+		// Best-effort: outside a wp-env environment permalinks should already
+		// be configured correctly by the site owner.
+	}
 }
