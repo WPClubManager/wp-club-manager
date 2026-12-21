@@ -98,10 +98,12 @@ class WPCM_Shortcode_Match_Opponents {
 		if ( false === $output ) {
 
 			if ( is_club_mode() ) {
-				$club = get_default_club();
+				$default_club = get_default_club();
 			} else {
-				$club = $id;
+				$default_club = null;
 			}
+			$club = $default_club ? $default_club : $id;
+
 			$post_status = array( 'publish', 'future' );
 			if ( 'fixtures' === $format ) {
 				$post_status = 'future';
@@ -129,7 +131,61 @@ class WPCM_Shortcode_Match_Opponents {
 				);
 			}
 
-			if ( isset( $venue ) && 'home' === $venue ) {
+			if ( $default_club && '' !== $id ) {
+				// Club mode with a specific opponent: filter matches where
+				// the default club plays the given opponent on either side.
+				if ( isset( $venue ) && 'home' === $venue ) {
+					$meta_query[] = array(
+						'relation' => 'AND',
+						array(
+							'key'   => 'wpcm_home_club',
+							'value' => $default_club,
+						),
+						array(
+							'key'   => 'wpcm_away_club',
+							'value' => $id,
+						),
+					);
+				} elseif ( isset( $venue ) && 'away' === $venue ) {
+					$meta_query[] = array(
+						'relation' => 'AND',
+						array(
+							'key'   => 'wpcm_home_club',
+							'value' => $id,
+						),
+						array(
+							'key'   => 'wpcm_away_club',
+							'value' => $default_club,
+						),
+					);
+				} else {
+					$meta_query[] = array(
+						'relation' => 'OR',
+						array(
+							'relation' => 'AND',
+							array(
+								'key'   => 'wpcm_home_club',
+								'value' => $default_club,
+							),
+							array(
+								'key'   => 'wpcm_away_club',
+								'value' => $id,
+							),
+						),
+						array(
+							'relation' => 'AND',
+							array(
+								'key'   => 'wpcm_home_club',
+								'value' => $id,
+							),
+							array(
+								'key'   => 'wpcm_away_club',
+								'value' => $default_club,
+							),
+						),
+					);
+				}
+			} elseif ( isset( $venue ) && 'home' === $venue ) {
 				$meta_query[] = array(
 					'key'   => 'wpcm_home_club',
 					'value' => $club,
