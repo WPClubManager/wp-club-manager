@@ -31,6 +31,10 @@ export const KNOWN_ISSUES: KnownIssue[] = [
 		finding: 'wpcm_dropdown_taxonomies() passes null to strpos() (PHP 8.1+)',
 	},
 	{
+		pattern: /Hook block_categories is (<strong>)?deprecated/,
+		finding: 'Block editor raises a deprecated block_categories hook notice',
+	},
+	{
 		pattern: /File Theme without (header|footer|sidebar)\.php is deprecated/,
 		finding: 'Single club, player, staff, match and table pages are broken on block themes',
 	},
