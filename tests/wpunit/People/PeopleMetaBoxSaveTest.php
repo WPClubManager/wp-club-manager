@@ -214,18 +214,35 @@ class PeopleMetaBoxSaveTest extends WPCMTestCase {
 
 	public function test_player_users_links_existing_user_and_sets_player_role() {
 		$player = $this->post( 'wpcm_player' );
-		$user   = self::factory()->user->create( array( 'role' => 'subscriber' ) );
+		$editor = self::factory()->user->create( array( 'role' => 'editor' ) );
 		$this->submit( array(
-			'wpcm_link_users'      => (string) $user,
+			'wpcm_link_users'      => (string) $editor,
 			'wpcm_create_user'     => '',
 			'wpcm_create_username' => '',
 		) );
 
 		WPCM_Meta_Box_Player_Users::save( $player, get_post( $player ) );
 
-		$this->assertSame( (string) $user, get_post_meta( $player, '_wpcm_link_users', true ) );
-		$this->assertSame( array( $player ), wpcm_get_linked_players( $user ) );
-		$this->assertSame( array( 'player' ), get_userdata( $user )->roles );
+		$this->assertSame( (string) $editor, get_post_meta( $player, '_wpcm_link_users', true ) );
+		$this->assertSame( array( $player ), wpcm_get_linked_players( $editor ) );
+		$roles = get_userdata( $editor )->roles;
+		sort( $roles );
+		$this->assertSame( array( 'editor', 'player' ), $roles, 'Editor keeps editor role and gains player role.' );
+	}
+
+	public function test_player_users_new_user_gets_only_player_role() {
+		$player = $this->post( 'wpcm_player' );
+		$this->submit( array(
+			'wpcm_link_users'      => '-1',
+			'wpcm_create_user'     => 'newroletest@example.com',
+			'wpcm_create_username' => 'newroletest',
+		) );
+
+		WPCM_Meta_Box_Player_Users::save( $player, get_post( $player ) );
+
+		$user = get_user_by( 'email', 'newroletest@example.com' );
+		$this->assertInstanceOf( WP_User::class, $user );
+		$this->assertSame( array( 'player' ), $user->roles, 'Newly created users get only the player role.' );
 	}
 
 	public function test_player_users_never_changes_an_administrator_role() {
