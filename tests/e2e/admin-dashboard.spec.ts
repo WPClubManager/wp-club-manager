@@ -52,16 +52,13 @@ test.describe( 'Admin: dashboards', () => {
 		await expect( page.locator( '#wpclubmanager_dashboard_upcoming h2, #wpclubmanager_dashboard_upcoming .hndle' ).first() ).toContainText( "This Week's Upcoming Matches" );
 	} );
 
-	test( 'the status page lists the environment', async ( { page, guard } ) => {
-		// BUG: Status page passes null to esc_url(), see findings/e2e.md
-		guard.ignore.push( /ltrim\(\): Passing null to parameter #1/ );
+	test( 'the status page lists the environment', async ( { page } ) => {
 		await page.goto( '/wp-admin/admin.php?page=wpcm-status' );
 		await expect( page.locator( '#wpbody-content' ) ).toContainText( 'Active Plugins' );
 		await expect( page.locator( '#wpbody-content' ) ).toContainText( 'WP Club Manager' );
 	} );
 
-	// BUG: Status page passes null to esc_url(), see findings/e2e.md
-	test.fixme( 'the status page loads without PHP notices and shows the site URL', async ( { page } ) => {
+	test( 'the status page loads without PHP notices and shows the site URL', async ( { page } ) => {
 		await page.goto( '/wp-admin/admin.php?page=wpcm-status' );
 		const siteRow = page.locator( 'tr', { has: page.locator( 'td', { hasText: /^\s*Site URL/ } ) } ).first();
 		await expect( siteRow ).toContainText( new URL( page.url() ).host );
