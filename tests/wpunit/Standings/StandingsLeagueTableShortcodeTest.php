@@ -495,11 +495,62 @@ class StandingsLeagueTableShortcodeTest extends StandingsTestCase {
 		$this->assertSame( array(), $this->parse_rows( $this->render_league_table( array( 'id' => $table ) ) ) );
 	}
 
-	/**
-	 * The notes attribute and the widget's "Display Notes" checkbox are
-	 * accepted, but no template prints _wpcm_table_notes.
-	 */
-	public function test_notes_attribute_displays_table_notes() {
-		$this->markTestSkipped( 'Proposed: notes are never rendered; needs a template change (see findings/standings.md).' );
+	// -------------------------------------------------------------------
+	// Notes display
+	// -------------------------------------------------------------------
+
+	/** Notes stored in post meta appear below the table. */
+	public function test_notes_are_shown_when_non_empty() {
+		update_post_meta( $this->table, '_wpcm_table_notes', 'Points deduction applied to Foxtrot.' );
+
+		$html = $this->render_league_table( array( 'id' => $this->table ) );
+
+		$this->assertStringContainsString( 'wpcm-league-table-notes', $html );
+		$this->assertStringContainsString( 'Points deduction applied to Foxtrot.', $html );
+	}
+
+	/** No notes block is rendered when the meta value is empty. */
+	public function test_empty_notes_not_rendered() {
+		update_post_meta( $this->table, '_wpcm_table_notes', '' );
+
+		$html = $this->render_league_table( array( 'id' => $this->table ) );
+
+		$this->assertStringNotContainsString( 'wpcm-league-table-notes', $html );
+	}
+
+	/** show_notes=0 suppresses the block even when notes are present. */
+	public function test_show_notes_zero_suppresses_notes() {
+		update_post_meta( $this->table, '_wpcm_table_notes', 'Some notes.' );
+
+		$html = $this->render_league_table( array(
+			'id'         => $this->table,
+			'show_notes' => '0',
+		) );
+
+		$this->assertStringNotContainsString( 'wpcm-league-table-notes', $html );
+		$this->assertStringNotContainsString( 'Some notes.', $html );
+	}
+
+	/** Line breaks in notes are converted to <p>/<br> by wpautop(). */
+	public function test_line_breaks_preserved_in_notes() {
+		update_post_meta( $this->table, '_wpcm_table_notes', "Line one.\n\nLine two." );
+
+		$html = $this->render_league_table( array( 'id' => $this->table ) );
+
+		$this->assertStringContainsString( 'Line one.', $html );
+		$this->assertStringContainsString( 'Line two.', $html );
+		// wpautop wraps in <p> tags — verify paragraph structure.
+		$this->assertMatchesRegularExpression( '/<p[^>]*>Line one\.<\/p>/', $html );
+	}
+
+	/** Dangerous HTML in notes is stripped; plain text and allowed tags survive. */
+	public function test_script_tags_stripped_from_notes() {
+		update_post_meta( $this->table, '_wpcm_table_notes', 'Safe text <script>alert(1)</script> end.' );
+
+		$html = $this->render_league_table( array( 'id' => $this->table ) );
+
+		$this->assertStringNotContainsString( '<script>', $html );
+		$this->assertStringContainsString( 'Safe text', $html );
+		$this->assertStringContainsString( 'end.', $html );
 	}
 }
