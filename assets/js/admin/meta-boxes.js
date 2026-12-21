@@ -38,7 +38,7 @@ jQuery( function($){
 	}
 
 	// stats tabs
-	jQuery('.wpcm_stats-tabs a').click(function(){
+	jQuery('.wpcm_stats-tabs a').on('click', function(){
 		var t = jQuery(this).attr('href');
 		jQuery(this).parent().addClass('tabs').siblings('li').removeClass('tabs');
 		jQuery(this).parent().parent().parent().find('.tabs-panel').hide();
@@ -51,7 +51,7 @@ jQuery( function($){
 
 		jQuery( function() {
 			// Prevent inputs in meta box headings opening/closing contents.
-			jQuery( '#wpclubmanager-player-stats' ).find( '.hndle' ).unbind( 'click.postboxes' );
+			jQuery( '#wpclubmanager-player-stats' ).find( '.hndle' ).off( 'click.postboxes' );
 
 			jQuery( '#wpclubmanager-player-stats' ).on( 'click', '.hndle', function( event ) {
 
@@ -89,7 +89,7 @@ jQuery( function($){
 			jQuery('#wpclubmanager-match-report').hide('fast');
 		}
 	});
-	jQuery('#wpclubmanager-match-result #wpcm_played').change();
+	jQuery('#wpclubmanager-match-result #wpcm_played').trigger('change');
 
 	jQuery('#wpclubmanager-match-result').on('change', '#wpcm_shootout', function() {
 		shootout = jQuery(this).prop('checked');
@@ -99,7 +99,7 @@ jQuery( function($){
 			jQuery('#wpclubmanager-match-result .wpcm-results-shootout').hide('fast');
 		}
 	});
-	jQuery('#wpclubmanager-match-result #wpcm_shootout').change();
+	jQuery('#wpclubmanager-match-result #wpcm_shootout').trigger('change');
 
 	jQuery('#wpclubmanager-match-result').on('change', '#_wpcm_postponed', function() {
 		postponed_result = jQuery('#_wpcm_postponed').prop('checked');
@@ -111,7 +111,7 @@ jQuery( function($){
 			//jQuery('#wpclubmanager-match-result #results-table').show('fast');
 		}
 	});
-	jQuery('#wpclubmanager-match-result #_wpcm_postponed').change();
+	jQuery('#wpclubmanager-match-result #_wpcm_postponed').trigger('change');
 
 	// match player lineup
 	jQuery('#wpcm_players table .names input[type="checkbox"]').on('change', function() {
@@ -122,11 +122,11 @@ jQuery( function($){
 		jQuery(this).closest('tr').find('input[type="radio"]').prop('disabled', !jQuery(this).prop('checked'));
 	});
 
-	jQuery('#wpcm_players table td.mvp input[type="radio"]').click(function() {
+	jQuery('#wpcm_players table td.mvp input[type="radio"]').on('click', function() {
 	    jQuery('td.mvp input[type="radio"]').prop('checked', false);
 	    jQuery(this).prop('checked', true);
 	});
-	jQuery('#wpcm_players table td.captain input[type="radio"]').click(function() {
+	jQuery('#wpcm_players table td.captain input[type="radio"]').on('click', function() {
 	    jQuery('td.captain input[type="radio"]').prop('checked', false);
 	    jQuery(this).prop('checked', true);
 	});
@@ -154,7 +154,7 @@ jQuery( function($){
 		updateCounter();
 	});
 
-	jQuery('.wpcm-table-add-row').click(function(){
+	jQuery('.wpcm-table-add-row').on('click', function(){
 		var count = jQuery('#wpcm-table-stats table th input.stats-rows' ).val();
 		jQuery('#id option:selected').each(function() {
 			var id = jQuery(this).text();
@@ -168,7 +168,7 @@ jQuery( function($){
 		});
 	});
 
-	jQuery('.wpcm-table-delete-row').click(function(){
+	jQuery('.wpcm-table-delete-row').on('click', function(){
 		jQuery('#wpcm-table-stats table tbody').find('input[name="record"]').each(function(){
 			if(jQuery(this).is(':checked')){
 				jQuery(this).parents('tr').prev('tr').remove();
@@ -178,7 +178,7 @@ jQuery( function($){
 		});
 	});
 
-	jQuery('#wpcm-table-stats input').change(function() {
+	jQuery('#wpcm-table-stats input').on('change', function() {
 		index = jQuery(this).attr('data-index');
 		club = jQuery(this).closest('tr').attr('data-club');
 		value = 0;
@@ -190,7 +190,7 @@ jQuery( function($){
 		jQuery(this).closest('table').find('tr[data-club="' + club + '"] td.wpcm-table-stats-manual input[data-index="' + index + '"]').val(value);
 	});
 
-	jQuery('#wpcm-table-stats input[data-index="f"],#wpcm-table-stats input[data-index="a"]').change(function() {
+	jQuery('#wpcm-table-stats input[data-index="f"],#wpcm-table-stats input[data-index="a"]').on('change', function() {
 		club = jQuery(this).closest('tr').attr('data-club');
 		value = 0;
 		jQuery(this).closest('table').find('tbody').each(function() {
@@ -247,7 +247,7 @@ jQuery( function($){
 	});
 
 	// players roster selection
-	jQuery('.wpcm-player-roster-add-row').click(function(){
+	jQuery('.wpcm-player-roster-add-row').on('click', function(){
 		jQuery('.player-id option:selected').each(function() {
 			var id = jQuery(this).text();
 			var val = jQuery(this).val();
@@ -257,7 +257,7 @@ jQuery( function($){
 		});
 		jQuery('.wpcm-player-roster-delete-row').removeClass('hidden-button');
 	});
-	jQuery('.wpcm-player-roster-delete-row').click(function(){
+	jQuery('.wpcm-player-roster-delete-row').on('click', function(){
 		jQuery('#wpcm-player-roster-stats table tbody').find('input[name="record"]').each(function(){
 			if(jQuery(this).is(':checked')){
 				jQuery(this).parents('tr').remove();
@@ -266,7 +266,7 @@ jQuery( function($){
 	});
 
 	// staff roster selection
-	jQuery('.wpcm-staff-roster-add-row').click(function(){
+	jQuery('.wpcm-staff-roster-add-row').on('click', function(){
 		jQuery('.staff-id option:selected').each(function() {
 			var id = jQuery(this).text();
 			var val = jQuery(this).val();
@@ -276,7 +276,7 @@ jQuery( function($){
 		});
 		jQuery('.wpcm-staff-roster-delete-row').removeClass('hidden-button');
 	});
-	jQuery('.wpcm-staff-roster-delete-row').click(function(){
+	jQuery('.wpcm-staff-roster-delete-row').on('click', function(){
 		jQuery('#wpcm-staff-roster-stats table tbody').find('input[name="record"]').each(function(){
 			if(jQuery(this).is(':checked')){
 				jQuery(this).parents('tr').remove();
@@ -290,27 +290,27 @@ jQuery( function($){
 		},
 		hide: true,
 		border: true
-	}).click( function() {
+	}).on( 'click', function() {
 		jQuery( '.iris-picker' ).hide();
 		jQuery( this ).closest( 'p' ).find( '.iris-picker' ).show();
 	});
 
-	jQuery( 'body' ).click( function() {
+	jQuery( 'body' ).on( 'click', function() {
 		jQuery( '.iris-picker' ).hide();
 	});
 
-	jQuery( '.colorpick' ).click( function( event ) {
+	jQuery( '.colorpick' ).on( 'click', function( event ) {
 		event.stopPropagation();
 	});
 
 	// Video embed
-	jQuery(".wpcm-add-video").click(function() {
+	jQuery(".wpcm-add-video").on('click', function() {
 		jQuery(this).closest("fieldset").hide().siblings(".wpcm-video-field").show();
 		return false;
 	});
 
 	// Removing video embed
-	jQuery(".wpcm-remove-video").click(function() {
+	jQuery(".wpcm-remove-video").on('click', function() {
 		jQuery(this).closest("fieldset").hide().siblings(".wpcm-video-adder").show().siblings(".wpcm-video-field").find("input").val(null);
 		return false;
 	});
@@ -338,7 +338,7 @@ jQuery( function($){
 	$(document).ready(function(){
 		$(".combify-input").combify();
 		$(".wpcm-match-players-table td input").on("click", function() {
-			$(this).focus();
+			$(this).trigger('focus');
 		});
 	});
 

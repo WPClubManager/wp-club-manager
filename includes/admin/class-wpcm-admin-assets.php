@@ -140,12 +140,7 @@ class WPCM_Admin_Assets {
 			wp_enqueue_script( 'wpclubmanager_admin_meta_boxes' );
 		}
 
-		// System status
-		if ( 'club-manager_page_wpcm-status' === $screen_id ) {
-			wp_enqueue_script( 'zeroclipboard', WPCM()->plugin_url() . '/assets/js/vendor/zeroclipboard/jquery.zeroclipboard' . $suffix . '.js', array( 'jquery' ), WPCM_VERSION );
-		}
-
-		if ( in_array( $screen_id, array( 'toplevel_page_wpcm-dashboard' ), true ) ) {
+if ( in_array( $screen_id, array( 'toplevel_page_wpcm-dashboard' ), true ) ) {
 			wp_enqueue_script( 'wpclubmanager_dashboard_js', WPCM()->plugin_url() . '/assets/js/admin/wpcm-dashboard.js', array( 'jquery' ), WPCM_VERSION );
 		}
 	}

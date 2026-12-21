@@ -31,7 +31,7 @@
 							'meta_key'     => 'tax_position',
 							'meta_compare' => 'NUMERIC',
 							'orderby'      => 'meta_value_num',
-							'class'        => 'ui dropdown',
+							'class'        => '',
 							'selected'     => $team,
 							'hide_empty'   => false,
 						);
