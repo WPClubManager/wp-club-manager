@@ -370,4 +370,54 @@ class PeopleImporterTest extends WPCMTestCase {
 		$this->assertStringContainsString( 'import=wpclubmanager_player_csv&#038;step=1', $html );
 		$this->assertSame( 60, $importer->bump_request_timeout( 5 ) );
 	}
+
+	/**
+	 * CR-only line endings (classic Mac format) must parse correctly without
+	 * ini_set('auto_detect_line_endings'), which was deprecated in PHP 8.1.
+	 */
+	public function test_preview_parses_cr_only_line_endings() {
+		$importer = new WPCM_Club_Importer();
+		$html     = $this->preview( $importer, $this->csv( "Name,Venue\rBarcelona,Nou Camp\r" ) );
+
+		$this->assertSame( 1, $importer->imported );
+		$this->assertStringContainsString( 'value="Barcelona"', $html );
+		$this->assertStringContainsString( 'value="Nou Camp"', $html );
+	}
+
+	/**
+	 * CRLF line endings (Windows format) must parse correctly.
+	 */
+	public function test_preview_parses_crlf_line_endings() {
+		$importer = new WPCM_Club_Importer();
+		$html     = $this->preview( $importer, $this->csv( "Name,Venue\r\nBarcelona,Nou Camp\r\n" ) );
+
+		$this->assertSame( 1, $importer->imported );
+		$this->assertStringContainsString( 'value="Barcelona"', $html );
+	}
+
+	/**
+	 * PHP 8.1 deprecated ini_set('auto_detect_line_endings'). The importer
+	 * must not trigger that deprecation during import_table() (the preview step).
+	 */
+	public function test_preview_does_not_trigger_auto_detect_line_endings_deprecation() {
+		$deprecations = array();
+		set_error_handler(
+			static function ( $errno, $errstr ) use ( &$deprecations ) {
+				if ( E_DEPRECATED === $errno ) {
+					$deprecations[] = $errstr;
+				}
+				return false; // Let default handler run too.
+			},
+			E_DEPRECATED
+		);
+
+		$importer = new WPCM_Club_Importer();
+		$this->preview( $importer, $this->csv( "Name,Venue\nFC Test,Wembley\n" ) );
+
+		restore_error_handler();
+
+		foreach ( $deprecations as $msg ) {
+			$this->assertStringNotContainsString( 'auto_detect_line_endings', $msg );
+		}
+	}
 }

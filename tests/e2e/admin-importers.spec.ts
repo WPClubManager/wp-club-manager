@@ -67,18 +67,8 @@ async function trackByUid( rest: Rest, u: string ) {
 	}
 }
 
-/** BUG: Importer preview raises a PHP 8.1 deprecation, see findings/e2e.md */
-const PREVIEW_DEPRECATION = /auto_detect_line_endings is deprecated/;
-
 test.describe( 'Admin: CSV importers', () => {
-	test.beforeEach( async ( { guard }, testInfo ) => {
-		if ( ! testInfo.title.includes( 'without PHP notices' ) ) {
-			guard.ignore.push( PREVIEW_DEPRECATION );
-		}
-	} );
-
-	// BUG: Importer preview raises a PHP 8.1 deprecation, see findings/e2e.md
-	test.fixme( 'the import preview renders without PHP notices', async ( { page, rest } ) => {
+	test( 'the import preview renders without PHP notices', async ( { page, rest } ) => {
 		const u = uid();
 		try {
 			await importSample( page, rest, 'club', u, [ 0, 1 ] );
@@ -161,8 +151,7 @@ test.describe( 'Admin: CSV importers', () => {
 		expect( await selectedValues( page.locator( 'select[name="wpcm_natl"]' ) ) ).toEqual( [ 'us' ] );
 	} );
 
-	// BUG: Match importer fails on the bundled sample CSV, see findings/e2e.md
-	test.fixme( 'the match sample imports a played match with its lineup', async ( { page, rest } ) => {
+	test( 'the match sample imports a played match with its lineup', async ( { page, rest } ) => {
 		const u = uid();
 		// Suffix clubs, competition, season, team, venue and referee, and every lineup name.
 		const lineup = ( v: string ) => v.replace( /([^|-]+)-/g, `$1 ${ u }-` );

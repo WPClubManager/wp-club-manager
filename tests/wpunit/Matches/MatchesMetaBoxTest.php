@@ -658,6 +658,49 @@ class MatchesMetaBoxTest extends MatchesTestCase {
 		$this->assertMatchesRegularExpression( '/<option value="' . $squad[0] . '" selected>/', $html );
 	}
 
+	/**
+	 * Players created by the match importer have no wpcm_number meta. They
+	 * must still appear in the lineup list and show as checked when the saved
+	 * wpcm_players data includes them.
+	 */
+	public function test_players_output_includes_unnumbered_imported_players_as_checked() {
+		$season = $this->create_term( 'Import Season', 'wpcm_season' );
+		$team   = $this->create_term( 'Import Team', 'wpcm_team' );
+
+		// Create players the way the match importer does: no wpcm_number.
+		$player_ids = array();
+		foreach ( array( 'Ludek Miklosko', 'Julian Dicks', 'Alvin Martin' ) as $name ) {
+			$id = wp_insert_post( array(
+				'post_type'   => 'wpcm_player',
+				'post_status' => 'publish',
+				'post_title'  => $name,
+			) );
+			update_post_meta( $id, '_wpcm_import', 1 );
+			wp_set_object_terms( $id, array( $season ), 'wpcm_season' );
+			wp_set_object_terms( $id, array( $team ), 'wpcm_team' );
+			$player_ids[] = $id;
+		}
+
+		wp_set_object_terms( $this->match, array( $season ), 'wpcm_season' );
+		wp_set_object_terms( $this->match, array( $team ), 'wpcm_team' );
+
+		$lineup = array();
+		foreach ( $player_ids as $id ) {
+			$lineup[ $id ] = array( 'checked' => '1' );
+		}
+		update_post_meta( $this->match, 'wpcm_players', array( 'lineup' => $lineup ) );
+
+		$html = $this->render_box( 'WPCM_Meta_Box_Match_Players' );
+
+		foreach ( $player_ids as $id ) {
+			$this->assertMatchesRegularExpression(
+				'/name="wpcm_players\[lineup\]\[' . $id . '\]\[checked\]" class="player-select" value="1"\s+checked/',
+				$html,
+				"Player $id is checked in the lineup."
+			);
+		}
+	}
+
 	public function test_players_output_uses_roster_when_one_exists() {
 		$squad  = $this->create_squad();
 		$roster = self::factory()->post->create( array(
@@ -672,6 +715,64 @@ class MatchesMetaBoxTest extends MatchesTestCase {
 
 		$this->assertStringContainsString( 'Bob Back', $html );
 		$this->assertStringNotContainsString( 'Alan Keeper', $html );
+	}
+
+	/**
+	 * Drag-and-drop reordering stores menu_order on each player. Without a
+	 * roster, players must appear in that order even when squad numbers suggest
+	 * otherwise, so saved arrangements survive a page reload.
+	 */
+	public function test_players_output_respects_manual_drag_and_drop_order() {
+		$season = $this->create_term( 'DnD Season', 'wpcm_season' );
+		$team   = $this->create_term( 'DnD Team', 'wpcm_team' );
+
+		// Player #1 dragged to last position (menu_order 2).
+		$p1 = self::factory()->post->create( array(
+			'post_type'   => 'wpcm_player',
+			'post_title'  => 'Alpha Player',
+			'post_status' => 'publish',
+			'menu_order'  => 2,
+		) );
+		update_post_meta( $p1, 'wpcm_number', '1' );
+		wp_set_object_terms( $p1, array( $season ), 'wpcm_season' );
+		wp_set_object_terms( $p1, array( $team ), 'wpcm_team' );
+
+		// Player #9 dragged to first position (menu_order 0).
+		$p9 = self::factory()->post->create( array(
+			'post_type'   => 'wpcm_player',
+			'post_title'  => 'Beta Player',
+			'post_status' => 'publish',
+			'menu_order'  => 0,
+		) );
+		update_post_meta( $p9, 'wpcm_number', '9' );
+		wp_set_object_terms( $p9, array( $season ), 'wpcm_season' );
+		wp_set_object_terms( $p9, array( $team ), 'wpcm_team' );
+
+		// Player #5 dragged to second position (menu_order 1).
+		$p5 = self::factory()->post->create( array(
+			'post_type'   => 'wpcm_player',
+			'post_title'  => 'Gamma Player',
+			'post_status' => 'publish',
+			'menu_order'  => 1,
+		) );
+		update_post_meta( $p5, 'wpcm_number', '5' );
+		wp_set_object_terms( $p5, array( $season ), 'wpcm_season' );
+		wp_set_object_terms( $p5, array( $team ), 'wpcm_team' );
+
+		wp_set_object_terms( $this->match, array( $season ), 'wpcm_season' );
+		wp_set_object_terms( $this->match, array( $team ), 'wpcm_team' );
+
+		$html = $this->render_box( 'WPCM_Meta_Box_Match_Players' );
+
+		$pos_beta  = strpos( $html, 'Beta Player' );
+		$pos_gamma = strpos( $html, 'Gamma Player' );
+		$pos_alpha = strpos( $html, 'Alpha Player' );
+
+		$this->assertNotFalse( $pos_beta );
+		$this->assertNotFalse( $pos_gamma );
+		$this->assertNotFalse( $pos_alpha );
+		$this->assertLessThan( $pos_gamma, $pos_beta, 'Beta (#9, menu_order 0) appears before Gamma (#5, menu_order 1).' );
+		$this->assertLessThan( $pos_alpha, $pos_gamma, 'Gamma (#5, menu_order 1) appears before Alpha (#1, menu_order 2).' );
 	}
 
 	public function test_players_subs_dropdown_without_seasons_does_not_error() {

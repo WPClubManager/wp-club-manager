@@ -271,11 +271,10 @@ class WPCM_Meta_Box_Match_Players {
 
 			$args = array(
 				'post_type'      => 'wpcm_player',
-				'meta_key'       => 'wpcm_number',
-				'orderby'        => 'menu_order meta_value_num',
+				'orderby'        => 'menu_order',
 				'order'          => 'ASC',
 				'posts_per_page' => -1,
-				'tax_query'      => array(),
+				'tax_query'      => array(), // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query
 			);
 
 			if ( $team ) {
@@ -296,6 +295,34 @@ class WPCM_Meta_Box_Match_Players {
 
 			$players = get_posts( $args );
 
+			// Sort by squad number in PHP so players without a number are
+			// included (meta_key in WP_Query uses an INNER JOIN that excludes
+			// players without that meta) and appear after numbered players.
+			if ( $players ) {
+				$squad_numbers = array();
+				foreach ( $players as $player ) {
+					$squad_numbers[ $player->ID ] = get_post_meta( $player->ID, 'wpcm_number', true );
+				}
+				usort(
+					$players,
+					static function ( $a, $b ) use ( $squad_numbers ) {
+						if ( $a->menu_order !== $b->menu_order ) {
+							return $a->menu_order - $b->menu_order;
+						}
+						$na = $squad_numbers[ $a->ID ];
+						$nb = $squad_numbers[ $b->ID ];
+						$ha = '' !== $na;
+						$hb = '' !== $nb;
+						if ( $ha !== $hb ) {
+							return $ha ? -1 : 1;
+						}
+						if ( $ha ) {
+							return (int) $na - (int) $nb;
+						}
+						return strcmp( $a->post_title, $b->post_title );
+					}
+				);
+			}
 		} else {
 
 			$post_id = $roster[0]->ID;
