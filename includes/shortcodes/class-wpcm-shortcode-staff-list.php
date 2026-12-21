@@ -172,7 +172,6 @@ class WPCM_Shortcode_Staff_List {
 					wp_reset_postdata();
 					if ( 'no' === $disable_cache ) {
 						set_transient( $transient_name, $output, 4 * WEEK_IN_SECONDS );
-						do_action( 'update_plugin_transient_keys', $transient_name );
 					}
 				}
 			}

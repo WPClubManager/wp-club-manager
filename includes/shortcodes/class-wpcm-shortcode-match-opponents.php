@@ -283,7 +283,6 @@ class WPCM_Shortcode_Match_Opponents {
 				wp_reset_postdata();
 				if ( $use_cache ) {
 					set_transient( $transient_name, $output, $cache_expiry );
-					do_action( 'update_plugin_transient_keys', $transient_name );
 				}
 			}
 		}
