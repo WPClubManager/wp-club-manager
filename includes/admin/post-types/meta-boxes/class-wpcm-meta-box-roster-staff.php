@@ -168,6 +168,17 @@ class WPCM_Meta_Box_Roster_Staff {
 
 		$staff = array_values( array_unique( array_filter( $staff ) ) );
 
+		$teams   = wp_get_post_terms( $post_id, 'wpcm_team', array( 'fields' => 'ids' ) );
+		$seasons = wp_get_post_terms( $post_id, 'wpcm_season', array( 'fields' => 'ids' ) );
+		foreach ( $staff as $employee ) {
+			if ( ! empty( $teams ) && is_array( $teams ) ) {
+				wp_set_post_terms( $employee, array( $teams[0] ), 'wpcm_team', true );
+			}
+			if ( ! empty( $seasons ) && is_array( $seasons ) ) {
+				wp_set_post_terms( $employee, array( $seasons[0] ), 'wpcm_season', true );
+			}
+		}
+
 		update_post_meta( $post_id, '_wpcm_roster_staff', maybe_serialize( $staff ) );
 
 		do_action( 'delete_plugin_transients' );

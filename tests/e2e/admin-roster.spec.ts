@@ -81,8 +81,7 @@ test.describe( 'Admin: rosters', () => {
 		await expect( page.locator( '.wpcm-players-shortcode' ) ).toContainText( `Bea Roster${ s.u }` );
 	} );
 
-	// BUG: Staff added to a roster do not get its season and team, see findings/e2e.md
-	test.fixme( 'rostered staff get the roster season and team', async ( { page, rest } ) => {
+	test( 'rostered staff get the roster season and team', async ( { page, rest } ) => {
 		const s = await rosterSetup( page, rest );
 		await createRoster( page, rest, { title: `Staff terms ${ s.u }`, season: s.season, team: s.team }, [], [ s.staff ] );
 		const post = await rest.get( `wp/v2/wpcm_staff/${ s.staff }` );
@@ -90,8 +89,7 @@ test.describe( 'Admin: rosters', () => {
 		expect( post.wpcm_team ).toContain( s.team );
 	} );
 
-	// BUG: A roster cannot be emptied, see findings/e2e.md
-	test.fixme( 'removing every player and staff member empties the roster', async ( { page, rest } ) => {
+	test( 'removing every player and staff member empties the roster', async ( { page, rest } ) => {
 		const s = await rosterSetup( page, rest );
 		const id = await createRoster( page, rest, { title: `Empty ${ s.u }`, season: s.season, team: s.team }, [ s.p1 ], [ s.staff ] );
 		await editPost( page, id );
