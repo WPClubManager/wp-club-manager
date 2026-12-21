@@ -37,17 +37,11 @@ async function canvas( page: Page ): Promise<Page | Frame> {
 async function openEditor( page: Page ) {
 	await page.goto( '/wp-admin/post-new.php?post_type=page' );
 	await page.waitForFunction( () => ( window as any ).wp?.data?.select( 'core/block-editor' ) && ( window as any ).wp?.blocks?.getBlockTypes().length > 0 );
-	// Close the welcome guide and the "Choose a pattern" modal a fresh site shows for new pages.
+	// Close the welcome guide if it shows.
 	await page.evaluate( () => {
 		const wp = ( window as any ).wp;
 		wp.data.dispatch( 'core/preferences' )?.set( 'core/edit-post', 'welcomeGuide', false );
-		wp.data.dispatch( 'core/preferences' )?.set( 'core', 'enableChoosePatternModal', false );
 	} );
-	const overlay = page.locator( '.components-modal__screen-overlay' );
-	if ( await overlay.waitFor( { state: 'visible', timeout: 3_000 } ).then( () => true, () => false ) ) {
-		await page.keyboard.press( 'Escape' );
-		await expect( overlay ).toBeHidden();
-	}
 }
 
 async function insertBlock( page: Page, name: string, attributes: Record<string, string> ) {
@@ -90,14 +84,21 @@ test.describe( 'Blocks', () => {
 	} );
 
 	test( 'a block can be found and inserted with the block inserter', async ( { page, rest } ) => {
-		await openEditor( page );
+		// Edit a page that has content: a new empty page opens the "Choose a pattern" modal, which covers the inserter.
+		const existing = await rest.createPage( `Inserter ${ Date.now() }`, '<!-- wp:paragraph --><p>Start</p><!-- /wp:paragraph -->' );
+		await page.goto( `/wp-admin/post.php?post=${ existing.id }&action=edit` );
+		await page.waitForFunction( () => ( window as any ).wp?.data?.select( 'core/block-editor' ) && ( window as any ).wp?.blocks?.getBlockTypes().length > 0 );
+		await page.evaluate( () => ( window as any ).wp.data.dispatch( 'core/preferences' )?.set( 'core/edit-post', 'welcomeGuide', false ) );
+		const guide = page.getByRole( 'dialog', { name: /Welcome to the/i } );
+		if ( await guide.isVisible() ) {
+			await guide.getByRole( 'button', { name: /Close/i } ).first().click();
+		}
 		await page.getByRole( 'button', { name: /Toggle block inserter|Block Inserter|Add block/i } ).first().click();
 		await page.getByRole( 'searchbox', { name: /Search/i } ).fill( 'League Table' );
 		await page.getByRole( 'option', { name: /League Table/ } ).first().click();
 		const c = await canvas( page );
 		await expect( c.locator( '[data-type="wpcm/league-table"]' ) ).toHaveCount( 1 );
 		await expect( c.locator( '[data-type="wpcm/league-table"]' ) ).not.toContainText( 'This block has encountered an error' );
-		void rest;
 	} );
 
 	for ( const b of BLOCKS ) {
