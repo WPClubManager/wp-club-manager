@@ -416,14 +416,20 @@ class PeopleMetaBoxSaveTest extends WPCMTestCase {
 		$player   = $this->post( 'wpcm_player' );
 		$position = $this->term( 'wpcm_position', 'Defender' );
 		wp_set_post_terms( $player, array( $position ), 'wpcm_position' );
-		// Remove the taxonomy assignment capability from the current user.
-		$user = wp_get_current_user();
-		$user->remove_cap( 'assign_wpcm_player_terms' );
+		// Use user_has_cap filter to deny assign_wpcm_player_terms (remove_cap
+		// does not strip capabilities granted through the administrator role).
+		$deny = function( $allcaps, $caps ) {
+			if ( in_array( 'assign_wpcm_player_terms', (array) $caps, true ) ) {
+				$allcaps['assign_wpcm_player_terms'] = false;
+			}
+			return $allcaps;
+		};
+		add_filter( 'user_has_cap', $deny, 10, 2 );
 		$this->submit( array( '_wpcm_position_submitted' => '1' ) );
 
 		WPCM_Meta_Box_Player_Details::save( $player, get_post( $player ) );
 
-		$user->add_cap( 'assign_wpcm_player_terms' );
+		remove_filter( 'user_has_cap', $deny, 10 );
 		$this->assertSame( array( $position ), wp_get_post_terms( $player, 'wpcm_position', array( 'fields' => 'ids' ) ) );
 	}
 
@@ -529,14 +535,20 @@ class PeopleMetaBoxSaveTest extends WPCMTestCase {
 		$staff = $this->post( 'wpcm_staff' );
 		$job   = $this->term( 'wpcm_jobs', 'Physio' );
 		wp_set_post_terms( $staff, array( $job ), 'wpcm_jobs' );
-		// Remove the taxonomy assignment capability from the current user.
-		$user = wp_get_current_user();
-		$user->remove_cap( 'assign_wpcm_staff_terms' );
+		// Use user_has_cap filter to deny assign_wpcm_staff_terms (remove_cap
+		// does not strip capabilities granted through the administrator role).
+		$deny = function( $allcaps, $caps ) {
+			if ( in_array( 'assign_wpcm_staff_terms', (array) $caps, true ) ) {
+				$allcaps['assign_wpcm_staff_terms'] = false;
+			}
+			return $allcaps;
+		};
+		add_filter( 'user_has_cap', $deny, 10, 2 );
 		$this->submit( array( '_wpcm_jobs_submitted' => '1' ) );
 
 		WPCM_Meta_Box_Staff_Details::save( $staff, get_post( $staff ) );
 
-		$user->add_cap( 'assign_wpcm_staff_terms' );
+		remove_filter( 'user_has_cap', $deny, 10 );
 		$this->assertSame( array( $job ), wp_get_post_terms( $staff, 'wpcm_jobs', array( 'fields' => 'ids' ) ) );
 	}
 
