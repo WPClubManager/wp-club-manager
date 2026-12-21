@@ -37,11 +37,17 @@ async function canvas( page: Page ): Promise<Page | Frame> {
 async function openEditor( page: Page ) {
 	await page.goto( '/wp-admin/post-new.php?post_type=page' );
 	await page.waitForFunction( () => ( window as any ).wp?.data?.select( 'core/block-editor' ) && ( window as any ).wp?.blocks?.getBlockTypes().length > 0 );
-	// Close the welcome guide if it shows.
+	// Close the welcome guide and the "Choose a pattern" modal a fresh site shows for new pages.
 	await page.evaluate( () => {
 		const wp = ( window as any ).wp;
 		wp.data.dispatch( 'core/preferences' )?.set( 'core/edit-post', 'welcomeGuide', false );
+		wp.data.dispatch( 'core/preferences' )?.set( 'core', 'enableChoosePatternModal', false );
 	} );
+	const overlay = page.locator( '.components-modal__screen-overlay' );
+	if ( await overlay.waitFor( { state: 'visible', timeout: 3_000 } ).then( () => true, () => false ) ) {
+		await page.keyboard.press( 'Escape' );
+		await expect( overlay ).toBeHidden();
+	}
 }
 
 async function insertBlock( page: Page, name: string, attributes: Record<string, string> ) {
