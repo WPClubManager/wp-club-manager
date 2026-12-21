@@ -68,6 +68,26 @@ if ( ! defined( 'ABSPATH' ) ) {
 					</span>
 					<?php
 				}
+				if ( $show_venue ) {
+					$match_venue = wpcm_get_match_venue( $match->ID );
+					if ( ! empty( $match_venue['name'] ) ) {
+						?>
+					<span class="wpcm-matches-list-col wpcm-matches-list-venue">
+						<?php echo esc_html( $match_venue['name'] ); ?>
+					</span>
+						<?php
+					}
+				}
+				if ( $show_team ) {
+					$match_team = wpcm_get_match_team( $match->ID );
+					if ( ! empty( $match_team[0] ) ) {
+						?>
+					<span class="wpcm-matches-list-col wpcm-matches-list-team">
+						<?php echo esc_html( $match_team[0] ); ?>
+					</span>
+						<?php
+					}
+				}
 				?>
 			</a>
 		</li>
