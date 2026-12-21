@@ -5,7 +5,11 @@ Donate link: https://www.paypal.com/cgi-bin/webscr?cmd=_s-xclick&hosted_button_i
 Requires at least: 4.9
 Tested up to: 7.2
 Requires PHP: 7.4
+<<<<<<< HEAD
 Stable Tag: 2.4.2
+=======
+Stable Tag: 2.4.1
+>>>>>>> origin/master
 License: GPLv3
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 
@@ -174,6 +178,11 @@ You can report security bugs through the Patchstack Vulnerability Disclosure Pro
 = 2.4.2 - 21st December 2026 =
 
 * Fix: Empty roster lists every player or staff member
+
+= 2.4.1 - 17th December 2026 =
+
+* Fix: Staff CSV importer skips every row
+* Fix: Double output on match, player, and staff pages
 
 = 2.4.0 - 25th May 2026 =
 
