@@ -1536,7 +1536,17 @@ parameters:
 			path: templates/shortcodes/match-list.php
 
 		-
+			message: "#^Variable \\$show_team might not be defined\\.$#"
+			count: 1
+			path: templates/shortcodes/match-list.php
+
+		-
 			message: "#^Variable \\$show_thumb might not be defined\\.$#"
+			count: 1
+			path: templates/shortcodes/match-list.php
+
+		-
+			message: "#^Variable \\$show_venue might not be defined\\.$#"
 			count: 1
 			path: templates/shortcodes/match-list.php
 

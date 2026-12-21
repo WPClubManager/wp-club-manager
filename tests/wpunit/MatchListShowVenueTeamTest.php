@@ -7,6 +7,8 @@
  * team name when the respective flag is enabled.
  */
 
+require_once __DIR__ . '/Matches/MatchesTestCase.php';
+
 class MatchListShowVenueTeamTest extends MatchesTestCase {
 
 	/** @var int */

@@ -8,6 +8,8 @@
  * against the specified opponent are returned.
  */
 
+require_once __DIR__ . '/Matches/MatchesTestCase.php';
+
 class MatchOpponentsFilterTest extends MatchesTestCase {
 
 	/** @var int */
