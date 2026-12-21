@@ -246,6 +246,29 @@ function wpcm_dropdown_taxonomies( $args = array() ) {
 	$get_terms_args = $args;
 	unset( $get_terms_args['name'] );
 
+	// When ordering by a meta value, use a LEFT-JOIN meta_query so that terms
+	// created outside wp-admin (REST, importers, WP-CLI) that have no
+	// tax_position meta are still included in the list.
+	if ( ! empty( $get_terms_args['meta_key'] ) && empty( $get_terms_args['meta_query'] ) ) {
+		$meta_key = $get_terms_args['meta_key'];
+		unset( $get_terms_args['meta_key'] );
+		unset( $get_terms_args['meta_compare'] );
+		$get_terms_args['meta_query'] = array(
+			'relation'       => 'OR',
+			'position_order' => array(
+				'key'     => $meta_key,
+				'type'    => 'NUMERIC',
+				'compare' => 'EXISTS',
+			),
+			array(
+				'key'     => $meta_key,
+				'compare' => 'NOT EXISTS',
+			),
+		);
+		$get_terms_args['orderby'] = 'position_order';
+		$get_terms_args['order']   = 'ASC';
+	}
+
 	$terms = get_terms( $get_terms_args );
 	$name  = ( $args['name'] ) ? $args['name'] : $args['taxonomy'];
 	$id    = ( $args['id'] ) ? $args['id'] : $name;
@@ -272,6 +295,16 @@ function wpcm_dropdown_taxonomies( $args = array() ) {
 	$selected  = ( false !== strpos( $attribute, 'multiple' ) ) ? (array) $selected : $selected;
 
 	if ( $terms && ! is_wp_error( $terms ) ) :
+
+		// For multiple selects, emit a hidden input with the base name (no "[]")
+		// before the <select>. When nothing is selected the browser sends only
+		// this field, ensuring tax_input[taxonomy] is present in $_POST so
+		// WordPress clears the terms instead of leaving them unchanged.
+		if ( false !== strpos( $attribute, 'multiple' ) ) {
+			$name_str    = (string) $name;
+			$hidden_name = ( '[]' === substr( $name_str, -2 ) ) ? substr( $name_str, 0, -2 ) : $name_str;
+			printf( '<input type="hidden" name="%s" value="">', esc_attr( $hidden_name ) );
+		}
 
 		printf( '<select name="%s" class="postform %s" %s>', esc_attr( $name ), esc_attr( $class . ( $chosen ? ' chosen_select' : '' ) ), ( null !== $placeholder ? 'data-placeholder="' . esc_html( $placeholder ) . '" ' : '' ) . esc_html( $attribute ) );
 

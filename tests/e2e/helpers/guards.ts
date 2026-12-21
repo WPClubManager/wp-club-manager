@@ -27,10 +27,6 @@ export const KNOWN_ISSUES: KnownIssue[] = [
 		finding: 'Shortcode button language file throws a JS error on every classic edit screen',
 	},
 	{
-		pattern: /strpos\(\): Passing null to parameter #1 \(\$haystack\) of type string is deprecated in \S*wpcm-formatting-functions\.php/,
-		finding: 'wpcm_dropdown_taxonomies() passes null to strpos() (PHP 8.1+)',
-	},
-	{
 		pattern: /Hook block_categories is (<strong>)?deprecated/,
 		finding: 'Block editor raises a deprecated block_categories hook notice',
 	},
