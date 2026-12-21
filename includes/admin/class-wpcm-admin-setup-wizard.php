@@ -84,7 +84,8 @@ class WPCM_Admin_Setup_Wizard {
 			$this->step = current( array_keys( $this->steps ) );
 		}
 
-		$google_maps_url = 'https://maps.googleapis.com/maps/api/js';
+		// The location picker uses Places autocomplete on the address field.
+		$google_maps_url = 'https://maps.googleapis.com/maps/api/js?libraries=places';
 		$api_key         = get_option( 'wpcm_google_map_api' );
 		if ( $api_key ) {
 			$google_maps_url = add_query_arg( 'key', $api_key, $google_maps_url );
@@ -122,6 +123,10 @@ class WPCM_Admin_Setup_Wizard {
 	 * Setup Wizard Header.
 	 */
 	public function setup_wizard_header() {
+		// WordPress 6.4+ keeps these hooked only for old admin pages and unhooks them on
+		// admin_enqueue_scripts, which this standalone page never fires. They are deprecated.
+		remove_action( 'admin_print_styles', 'print_emoji_styles' );
+		remove_action( 'admin_head', 'wp_admin_bar_header' );
 		?>
 		<!DOCTYPE html>
 		<html <?php language_attributes(); ?>>

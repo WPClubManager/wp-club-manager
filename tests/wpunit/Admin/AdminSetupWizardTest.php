@@ -330,4 +330,30 @@ class AdminSetupWizardTest extends WPCMTestCase {
 		// It pointed at assets/js/locationpicker.jquery.js, which does not exist.
 		$this->assertFileExists( $path );
 	}
+
+	public function test_google_maps_loads_the_places_library_the_location_picker_needs() {
+		$this->set_get(
+			array(
+				'page' => 'wpcm-setup',
+				'step' => 'club',
+			)
+		);
+		$this->set_post(
+			array(
+				'save_step'    => 'Save',
+				'_wpnonce'     => wp_create_nonce( 'wpcm-setup' ),
+				'default_club' => '',
+			)
+		);
+		update_option( 'wpcm_google_map_api', 'test-key' );
+		wp_deregister_script( 'google-maps' );
+		$wizard = new WPCM_Admin_Setup_Wizard();
+		$this->run_capturing( array( $wizard, 'setup_wizard' ) );
+
+		// The picker calls google.maps.places.Autocomplete, which throws without libraries=places.
+		$query = wp_parse_url( wp_scripts()->registered['google-maps']->src, PHP_URL_QUERY );
+		parse_str( (string) $query, $args );
+		$this->assertSame( 'places', $args['libraries'] ?? '' );
+		$this->assertSame( 'test-key', $args['key'] ?? '' );
+	}
 }

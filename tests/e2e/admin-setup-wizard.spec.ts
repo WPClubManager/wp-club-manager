@@ -100,8 +100,7 @@ test.describe( 'Admin: setup wizard', () => {
 		}
 	} );
 
-	// BUG: Setup wizard screens raise PHP deprecations and JS errors, see findings/e2e.md
-	test.fixme( 'every wizard screen loads without PHP or JS errors', async ( { page } ) => {
+	test( 'every wizard screen loads without PHP or JS errors', async ( { page } ) => {
 		for ( const step of [ '', 'general', 'club', 'venue', 'next_steps' ] ) {
 			await page.goto( `/wp-admin/admin.php?page=wpcm-setup${ step ? `&step=${ step }` : '' }` );
 			await expect( page.locator( 'body' ) ).toBeVisible();
@@ -145,8 +144,7 @@ test.describe( 'Admin: setup wizard', () => {
 		await expect( page.locator( '.wpcm-standings' ) ).toContainText( names.opponent );
 	} );
 
-	// BUG: Setup wizard warns when competition or season is left blank, see findings/e2e.md
-	test.fixme( 'the club step works with only a club name', async ( { page, rest, guard } ) => {
+	test( 'the club step works with only a club name', async ( { page, rest, guard } ) => {
 		allowWizardErrors( guard );
 		const u = uid();
 		try {
