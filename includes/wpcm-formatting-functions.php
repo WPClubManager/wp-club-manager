@@ -257,7 +257,6 @@ function wpcm_dropdown_taxonomies( $args = array() ) {
 			'relation'       => 'OR',
 			'position_order' => array(
 				'key'     => $meta_key,
-				'type'    => 'NUMERIC',
 				'compare' => 'EXISTS',
 			),
 			array(
@@ -265,8 +264,11 @@ function wpcm_dropdown_taxonomies( $args = array() ) {
 				'compare' => 'NOT EXISTS',
 			),
 		);
-		$get_terms_args['orderby'] = 'position_order';
-		$get_terms_args['order']   = 'ASC';
+		// Only replace the default meta_value_num orderby with the named clause;
+		// preserve any custom orderby and order the caller already supplied.
+		if ( 'meta_value_num' === $get_terms_args['orderby'] ) {
+			$get_terms_args['orderby'] = 'position_order';
+		}
 	}
 
 	$terms = get_terms( $get_terms_args );
