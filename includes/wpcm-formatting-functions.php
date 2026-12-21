@@ -246,10 +246,13 @@ function wpcm_dropdown_taxonomies( $args = array() ) {
 	$get_terms_args = $args;
 	unset( $get_terms_args['name'] );
 
-	// When ordering by a meta value, use a LEFT-JOIN meta_query so that terms
-	// created outside wp-admin (REST, importers, WP-CLI) that have no
-	// tax_position meta are still included in the list.
-	if ( ! empty( $get_terms_args['meta_key'] ) && empty( $get_terms_args['meta_query'] ) ) {
+	// When ordering by a meta value with the default meta_value_num orderby,
+	// convert to a LEFT-JOIN meta_query so that terms created outside wp-admin
+	// (REST, importers, WP-CLI) that have no tax_position meta are still
+	// included in the list.  Only do this when the caller hasn't supplied a
+	// custom orderby, so we never overwrite caller-supplied sorting.
+	if ( ! empty( $get_terms_args['meta_key'] ) && empty( $get_terms_args['meta_query'] )
+		&& 'meta_value_num' === $get_terms_args['orderby'] ) {
 		$meta_key = $get_terms_args['meta_key'];
 		unset( $get_terms_args['meta_key'] );
 		unset( $get_terms_args['meta_compare'] );
@@ -257,6 +260,7 @@ function wpcm_dropdown_taxonomies( $args = array() ) {
 			'relation'       => 'OR',
 			'position_order' => array(
 				'key'     => $meta_key,
+				'type'    => 'NUMERIC',
 				'compare' => 'EXISTS',
 			),
 			array(
@@ -264,11 +268,7 @@ function wpcm_dropdown_taxonomies( $args = array() ) {
 				'compare' => 'NOT EXISTS',
 			),
 		);
-		// Only replace the default meta_value_num orderby with the named clause;
-		// preserve any custom orderby and order the caller already supplied.
-		if ( 'meta_value_num' === $get_terms_args['orderby'] ) {
-			$get_terms_args['orderby'] = 'position_order';
-		}
+		$get_terms_args['orderby'] = 'position_order';
 	}
 
 	$terms = get_terms( $get_terms_args );
@@ -297,16 +297,6 @@ function wpcm_dropdown_taxonomies( $args = array() ) {
 	$selected  = ( false !== strpos( $attribute, 'multiple' ) ) ? (array) $selected : $selected;
 
 	if ( $terms && ! is_wp_error( $terms ) ) :
-
-		// For multiple selects, emit a hidden input with the base name (no "[]")
-		// before the <select>. When nothing is selected the browser sends only
-		// this field, ensuring tax_input[taxonomy] is present in $_POST so
-		// WordPress clears the terms instead of leaving them unchanged.
-		if ( false !== strpos( $attribute, 'multiple' ) ) {
-			$name_str    = (string) $name;
-			$hidden_name = ( '[]' === substr( $name_str, -2 ) ) ? substr( $name_str, 0, -2 ) : $name_str;
-			printf( '<input type="hidden" name="%s" value="">', esc_attr( $hidden_name ) );
-		}
 
 		printf( '<select name="%s" class="postform %s" %s>', esc_attr( $name ), esc_attr( $class . ( $chosen ? ' chosen_select' : '' ) ), ( null !== $placeholder ? 'data-placeholder="' . esc_html( $placeholder ) . '" ' : '' ) . esc_html( $attribute ) );
 

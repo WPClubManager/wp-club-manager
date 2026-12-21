@@ -399,35 +399,6 @@ class CoreFormattingTest extends WPCMTestCase {
 		$this->assertStringContainsString( 'value="' . $t2 . '" selected', $html );
 		$this->assertStringNotContainsString( 'value="' . $t1 . '" selected', $html );
 		$this->assertStringNotContainsString( 'value="-1"', $html );
-		// Hidden input must come before the select so PHP gives array keys precedence.
-		$this->assertStringContainsString( '<input type="hidden" name="tax_input[wpcm_position]" value="">', $html );
-		$hidden_pos = strpos( $html, '<input type="hidden"' );
-		$select_pos = strpos( $html, '<select' );
-		$this->assertLessThan( $select_pos, $hidden_pos, 'Hidden input must precede the <select>' );
-	}
-
-	public function test_wpcm_dropdown_taxonomies_multiple_emits_hidden_empty_input() {
-		$term = self::factory()->term->create(
-			array(
-				'taxonomy' => 'wpcm_position',
-				'name'     => 'Striker',
-			)
-		);
-		update_term_meta( $term, 'tax_position', 1 );
-
-		ob_start();
-		wpcm_dropdown_taxonomies(
-			array(
-				'taxonomy'  => 'wpcm_position',
-				'name'      => 'tax_input[wpcm_position][]',
-				'selected'  => array(),
-				'values'    => 'term_id',
-				'attribute' => 'multiple',
-			)
-		);
-		$html = ob_get_clean();
-
-		$this->assertStringContainsString( '<input type="hidden" name="tax_input[wpcm_position]" value="">', $html );
 	}
 
 	public function test_wpcm_dropdown_taxonomies_multiple_includes_terms_without_meta() {

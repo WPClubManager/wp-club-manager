@@ -79,6 +79,11 @@ class WPCM_Meta_Box_Player_Details {
 			<p>
 				<label><?php esc_html_e( 'Position', 'wp-club-manager' ); ?></label>
 				<?php
+				// Hidden marker: lets save() detect when the form was submitted
+				// with no positions selected so it can clear the taxonomy.
+				?>
+				<input type="hidden" name="_wpcm_position_submitted" value="1">
+				<?php
 				$args = array(
 					'taxonomy'    => 'wpcm_position',
 					'name'        => 'tax_input[wpcm_position][]',
@@ -157,6 +162,14 @@ class WPCM_Meta_Box_Player_Details {
 		self::update_meta( $post_id, 'wpcm_natl' );
 		self::update_meta( $post_id, 'wpcm_hometown' );
 		self::update_meta( $post_id, 'wpcm_prevclubs' );
+
+		// When the positions form was submitted but nothing was selected,
+		// WordPress's tax_input mechanism never receives the key (browser
+		// omits unselected multiple-select values), so terms are left
+		// unchanged.  Detect that case here and clear them explicitly.
+		if ( isset( $_POST['_wpcm_position_submitted'] ) && ! isset( $_POST['tax_input']['wpcm_position'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified above.
+			wp_set_post_terms( $post_id, array(), 'wpcm_position' );
+		}
 
 		do_action( 'wpclubmanager_after_admin_player_save', $post_id );
 
