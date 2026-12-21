@@ -105,8 +105,7 @@ test( 'the settings tabs and the tools tab load', async ( { page } ) => {
 	}
 } );
 
-// BUG: Settings fields lose a value of 0, see findings/e2e.md
-test.fixme( 'a points value of 0 is kept', async ( { page } ) => {
+test( 'a points value of 0 is kept', async ( { page } ) => {
 	const previous = await setSettings( page, 'standings', { wpcm_standings_draw_points: '0' } );
 	try {
 		await gotoSettings( page, 'standings' );

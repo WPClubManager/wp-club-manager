@@ -72,8 +72,7 @@ test.describe( 'Admin: staff', () => {
 		await expect( page.locator( '#title' ) ).toHaveValue( `New Name${ u }` );
 	} );
 
-	// BUG: Staff hometown is never shown on the profile, see findings/e2e.md
-	test.fixme( 'the staff hometown is shown in the Birthplace row', async ( { page, rest } ) => {
+	test( 'the staff hometown is shown in the Birthplace row', async ( { page, rest } ) => {
 		const u = uid();
 		const id = await createStaff( page, rest, { first: 'Home', last: `Town${ u }`, hometown: `Dundee ${ u }` } );
 		await editPost( page, id );
@@ -83,8 +82,7 @@ test.describe( 'Admin: staff', () => {
 		await expect( page.locator( '.wpcm-profile-meta tr', { hasText: 'Birthplace' } ) ).toContainText( `Dundee ${ u }` );
 	} );
 
-	// BUG: Club, staff and match fields cannot be cleared, see findings/e2e.md
-	test.fixme( 'clearing email, phone and hometown persists', async ( { page, rest } ) => {
+	test( 'clearing email, phone and hometown persists', async ( { page, rest } ) => {
 		const u = uid();
 		const id = await createStaff( page, rest, {
 			first: 'Clear',
@@ -103,8 +101,7 @@ test.describe( 'Admin: staff', () => {
 		await expect( page.locator( '#_wpcm_staff_hometown' ) ).toHaveValue( '' );
 	} );
 
-	// BUG: Staff list fatal error when a staff member has no date of birth, see findings/e2e.md
-	test.fixme( 'the staff list loads when a staff member has no date of birth', async ( { page, rest } ) => {
+	test( 'the staff list loads when a staff member has no date of birth', async ( { page, rest } ) => {
 		const u = uid();
 		const staff = await rest.createPost( 'wpcm_staff', { title: `No Dob ${ u }` } );
 		await listScreen( page, 'wpcm_staff' );

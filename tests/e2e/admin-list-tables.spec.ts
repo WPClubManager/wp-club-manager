@@ -111,8 +111,7 @@ test.describe( 'Admin: list tables', () => {
 		await expect( page.locator( '#_wpcm_firstname' ) ).toHaveValue( 'Speedy' );
 	} );
 
-	// BUG: Quick edit never saves staff names, see findings/e2e.md
-	test.fixme( 'quick edit of a staff member saves the first and last name', async ( { page, rest } ) => {
+	test( 'quick edit of a staff member saves the first and last name', async ( { page, rest } ) => {
 		const u = uid();
 		const id = await createStaff( page, rest, { first: 'Quick', last: `Staff${ u }` } );
 		await listScreen( page, 'wpcm_staff' );

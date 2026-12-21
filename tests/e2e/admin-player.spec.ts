@@ -187,8 +187,7 @@ test.describe( 'Admin: players', () => {
 		await expect( page.locator( '#wpclubmanager-player-users .edit-user-player a' ) ).toHaveAttribute( 'href', new RegExp( `user_id=${ users[ 0 ].id }` ) );
 	} );
 
-	// BUG: Player profile fatal error (division by zero) when a player has no appearances, see findings/e2e.md
-	test.fixme( 'a rostered player with no appearances yet has a working profile', async ( { page, rest } ) => {
+	test( 'a rostered player with no appearances yet has a working profile', async ( { page, rest } ) => {
 		const u = uid();
 		const season = await addTerm( page, rest, 'wpcm_season', `New Signing Season ${ u }` );
 		const team = await addTerm( page, rest, 'wpcm_team', `New Signing Team ${ u }` );
@@ -222,8 +221,7 @@ test.describe( 'Admin: players', () => {
 		expect( await flag.evaluate( ( img: HTMLImageElement ) => img.naturalWidth ) ).toBeGreaterThan( 0 );
 	} );
 
-	// BUG: Unticking every "Player Stats Display" box raises a PHP warning, see findings/e2e.md
-	test.fixme( 'unticking every display statistic saves without errors', async ( { page, rest, guard } ) => {
+	test( 'unticking every display statistic saves without errors', async ( { page, rest, guard } ) => {
 		const id = await createPlayer( page, rest, { first: 'No', last: `Stats${ uid() }` } );
 		await editPost( page, id );
 		for ( const box of await page.locator( '#wpclubmanager-player-display input[type="checkbox"]' ).all() ) {

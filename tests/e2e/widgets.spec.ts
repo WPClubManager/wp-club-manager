@@ -118,8 +118,7 @@ test.describe( 'Widgets', () => {
 		await expect( w ).not.toContainText( `Birthday Later${ u }` );
 	} );
 
-	// BUG: Birthdays widget warns "Undefined variable $post" for today's birthdays, see findings/e2e.md
-	test.fixme( 'Birthdays widget renders today\'s birthday without PHP warnings', async ( { page, rest } ) => {
+	test( 'Birthdays widget renders today\'s birthday without PHP warnings', async ( { page, rest } ) => {
 		const today = new Date().toISOString().slice( 5, 10 );
 		const u = uid();
 		const player = await createPlayer( page, rest, { first: 'Warn', last: `Free${ u }`, dob: `1996-${ today }` } );
@@ -145,8 +144,7 @@ test.describe( 'Widgets', () => {
 		await expect( link.locator( 'img' ) ).toHaveCount( 1 );
 	} );
 
-	// BUG: Sponsors widget "open in new window" prints an escaped target attribute, see findings/e2e.md
-	test.fixme( 'Sponsors widget opens the link in a new window when set', async ( { page, rest } ) => {
+	test( 'Sponsors widget opens the link in a new window when set', async ( { page, rest } ) => {
 		const u = uid();
 		await newPost( page, 'wpcm_sponsor' );
 		await page.fill( '#title', `New window ${ u }` );

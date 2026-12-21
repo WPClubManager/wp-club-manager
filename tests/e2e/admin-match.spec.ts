@@ -256,8 +256,7 @@ test.describe( 'Admin: matches', () => {
 		await expect( page.locator( '#wpcm_video' ) ).toHaveValue( 'https://www.youtube.com/watch?v=aqz-KE-bpKQ' );
 	} );
 
-	// BUG: Match lineup captain marker "(c)" is never shown, see findings/e2e.md
-	test.fixme( 'the captain is marked (c) in the lineup on the match page', async ( { page, rest } ) => {
+	test( 'the captain is marked (c) in the lineup on the match page', async ( { page, rest } ) => {
 		const s = await matchSetup( page, rest );
 		const roster = await createRoster( page, rest, { title: `Captain Roster ${ s.u }`, season: s.season, team: s.team } );
 		const captain = await createPlayer( page, rest, { first: 'Club', last: `Captain${ s.u }`, roster } );
@@ -294,8 +293,7 @@ test.describe( 'Admin: matches', () => {
 		await expect( page.locator( '#wpcm_attendance' ) ).toHaveValue( '' );
 	} );
 
-	// BUG: Walkover result cannot be reset to "To be rescheduled", see findings/e2e.md
-	test.fixme( 'a walkover can be changed back to "To be rescheduled"', async ( { page, rest } ) => {
+	test( 'a walkover can be changed back to "To be rescheduled"', async ( { page, rest } ) => {
 		const s = await matchSetup( page, rest );
 		const id = await createMatch( page, rest, {
 			home: s.home,
@@ -313,8 +311,7 @@ test.describe( 'Admin: matches', () => {
 		expect( await cell( page, id, 'score' ) ).toBe( 'P - P' );
 	} );
 
-	// BUG: Removing every player from a match lineup does not save, see findings/e2e.md
-	test.fixme( 'unticking every player clears the lineup', async ( { page, rest } ) => {
+	test( 'unticking every player clears the lineup', async ( { page, rest } ) => {
 		const s = await matchSetup( page, rest );
 		const roster = await createRoster( page, rest, { title: `Clear Roster ${ s.u }`, season: s.season, team: s.team } );
 		const player = await createPlayer( page, rest, { first: 'Dropped', last: `Player${ s.u }`, roster } );
@@ -331,8 +328,7 @@ test.describe( 'Admin: matches', () => {
 		await expect( page.locator( `#wpcm_lineup tr[data-player="${ player }"] input.player-select` ) ).not.toBeChecked();
 	} );
 
-	// BUG: Match edit screen warns "Undefined variable $season" in the substitutes tab, see findings/e2e.md
-	test.fixme( 'the substitutes tab renders without PHP warnings', async ( { page, rest, guard } ) => {
+	test( 'the substitutes tab renders without PHP warnings', async ( { page, rest, guard } ) => {
 		const s = await matchSetup( page, rest );
 		const roster = await createRoster( page, rest, { title: `Subs Roster ${ s.u }`, season: s.season, team: s.team } );
 		await createPlayer( page, rest, { first: 'Subs', last: `Tab${ s.u }`, roster } );

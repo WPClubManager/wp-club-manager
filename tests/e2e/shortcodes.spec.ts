@@ -69,8 +69,7 @@ test.describe( 'Shortcodes', () => {
 		await expect( page.locator( '.wpcm-matches-list' ) ).toContainText( ds.names.team );
 	} );
 
-	// BUG: format="results" in [match_list] and [match_opponents] also lists unplayed matches, see findings/e2e.md
-	test.fixme( '[match_list format="results"] leaves out a past match with no result', async ( { page, rest } ) => {
+	test( '[match_list format="results"] leaves out a past match with no result', async ( { page, rest } ) => {
 		const pending = await createMatch( page, rest, { home: ds.home, away: ds.third, date: isoDate( -2 ), time: '15:00', comp: ds.comp, season: ds.season, team: ds.team } );
 		await render( page, rest, `[match_list season="${ ds.season }" format="results"]` );
 		await expect( page.locator( '.wpcm-matches-list-item' ) ).toHaveCount( 1 );
@@ -131,8 +130,7 @@ test.describe( 'Shortcodes', () => {
 		await expect( page.locator( '.sc-pg1 .wpcm-players-gallery-li' ) ).toHaveCount( 1 );
 	} );
 
-	// BUG: [staff_gallery] warns "Undefined variable $position", see findings/e2e.md
-	test.fixme( '[staff_gallery] shows the roster staff', async ( { page, rest } ) => {
+	test( '[staff_gallery] shows the roster staff', async ( { page, rest } ) => {
 		await render( page, rest, `<div class="sc-sg">[staff_gallery id="${ ds.roster }" title="Staff"]</div>` );
 		await expect( page.locator( '.sc-sg .wpcm-staff-gallery-li' ) ).toHaveCount( 1 );
 		await expect( page.locator( '.sc-sg' ) ).toContainText( ds.names.staff );
@@ -186,8 +184,7 @@ test.describe( 'Shortcodes', () => {
 		await expect( page.locator( '.sc-t' ) ).toContainText( ds.names.third );
 	} );
 
-	// BUG: Legacy [wpcm_map] fatals (undefined wpcm_decode_address), see findings/e2e.md
-	test.fixme( 'legacy [wpcm_map] renders a map for an address', async ( { page, rest } ) => {
+	test( 'legacy [wpcm_map] renders a map for an address', async ( { page, rest } ) => {
 		await render( page, rest, '[wpcm_map address="Elland Road, Leeds" lat="53.7778" lng="-1.5721" width="300" height="200"]' );
 		await expect( page.locator( 'iframe, .wpcm-google-map, .wpcm-map' ).first() ).toBeAttached();
 	} );

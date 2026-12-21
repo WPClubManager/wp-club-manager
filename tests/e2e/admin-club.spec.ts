@@ -111,8 +111,7 @@ test.describe( 'Admin: clubs', () => {
 		expect( ( await rest.get( `wp/v2/wpcm_club/${ id }` ) ).status ).toBe( 'publish' );
 	} );
 
-	// BUG: Club honours lose their line breaks, see findings/e2e.md
-	test.fixme( 'honours keep their line breaks', async ( { page, rest } ) => {
+	test( 'honours keep their line breaks', async ( { page, rest } ) => {
 		const id = await createClub( page, rest, { title: `Trophy Hunters ${ uid() }`, honours: 'FA Cup 1999\nLeague 2001' } );
 		await editPost( page, id );
 		await expect( page.locator( '#_wpcm_club_honours' ) ).toHaveValue( 'FA Cup 1999\nLeague 2001' );
@@ -123,8 +122,7 @@ test.describe( 'Admin: clubs', () => {
 		expect( await honours.innerText() ).toMatch( /FA Cup 1999\s*\n\s*League 2001/ );
 	} );
 
-	// BUG: Club, staff and match fields cannot be cleared, see findings/e2e.md
-	test.fixme( 'clearing a club detail removes it', async ( { page, rest } ) => {
+	test( 'clearing a club detail removes it', async ( { page, rest } ) => {
 		const id = await createClub( page, rest, {
 			title: `Clearable ${ uid() }`,
 			formed: '1901',
@@ -138,8 +136,7 @@ test.describe( 'Admin: clubs', () => {
 		await expect( page.locator( '#_wpcm_club_honours' ) ).toHaveValue( '' );
 	} );
 
-	// BUG: Clubs list "Badge" column prints a mangled URL instead of the badge, see findings/e2e.md
-	test.fixme( 'the Badge column shows the club badge image', async ( { page, rest } ) => {
+	test( 'the Badge column shows the club badge image', async ( { page, rest } ) => {
 		const media = await rest.uploadMedia( `badge-${ uid() }.png`, PNG_1PX );
 		const club = await rest.createPost( 'wpcm_club', { title: `Badge FC ${ uid() }`, featured_media: media.id } );
 		await listScreen( page, 'wpcm_club' );

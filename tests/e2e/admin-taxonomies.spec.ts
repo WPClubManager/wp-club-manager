@@ -100,8 +100,7 @@ for ( const c of CASES ) {
 	} );
 }
 
-// BUG: Team, competition and venue screens warn for terms created outside the admin screens, see findings/e2e.md
-test.fixme( 'terms created through REST (or the importer and wizard) list and edit without warnings', async ( { page, rest } ) => {
+test( 'terms created through REST (or the importer and wizard) list and edit without warnings', async ( { page, rest } ) => {
 	const u = uid();
 	for ( const taxonomy of [ 'wpcm_team', 'wpcm_comp', 'wpcm_venue' ] ) {
 		const term = await rest.createTerm( taxonomy, { name: `REST ${ taxonomy } ${ u }` } );

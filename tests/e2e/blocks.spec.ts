@@ -78,8 +78,7 @@ test.describe( 'Blocks', () => {
 		}
 	} );
 
-	// BUG: Block editor raises a deprecated block_categories hook notice, see findings/e2e.md
-	test.fixme( 'the block editor loads without the deprecated block_categories notice', async ( { page } ) => {
+	test( 'the block editor loads without the deprecated block_categories notice', async ( { page } ) => {
 		const res = await page.goto( '/wp-admin/post-new.php?post_type=page' );
 		expect( await res!.text() ).not.toContain( 'Hook block_categories is' );
 	} );

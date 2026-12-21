@@ -49,8 +49,7 @@ test.describe( 'League tables', () => {
 		await expectEditScreenStats( page );
 	} );
 
-	// BUG: League table edit screen shows zeros for clubs just added, see findings/e2e.md
-	test.fixme( 'a club added with "Add club" shows its results on the edit screen', async ( { page, rest } ) => {
+	test( 'a club added with "Add club" shows its results on the edit screen', async ( { page, rest } ) => {
 		// Clubs that played in the competition are listed automatically, so
 		// take one out and add it back the way a user adds a new club.
 		const id = await createTable( page, rest, { title: `Re-add Table ${ uid() }`, comp: ds.comp, season: ds.season, team: ds.team } );
@@ -84,8 +83,7 @@ test.describe( 'League tables', () => {
 		await expect( standingsRow( page, ds.names.away ).locator( 'td.l' ) ).toHaveText( '1' );
 	} );
 
-	// BUG: Default club is never highlighted in league tables, see findings/e2e.md
-	test.fixme( 'the default club is highlighted in the table', async ( { page, rest } ) => {
+	test( 'the default club is highlighted in the table', async ( { page, rest } ) => {
 		const table = await rest.get( `wp/v2/wpcm_table/${ ds.table }` );
 		await visit( page, table.link );
 		await expect( standingsRow( page, ds.names.home ) ).toHaveClass( /highlighted/ );
