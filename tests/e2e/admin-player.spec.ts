@@ -234,8 +234,7 @@ test.describe( 'Admin: players', () => {
 		}
 	} );
 
-	// BUG: Player profile fatals for players not saved through the edit screen, see findings/e2e.md
-	test.fixme( 'a player created outside the edit screen (REST, importer) has a working profile', async ( { page, rest } ) => {
+	test( 'a player created outside the edit screen (REST, importer) has a working profile', async ( { page, rest } ) => {
 		const u = uid();
 		const season = await rest.createTerm( 'wpcm_season', { name: `Rest Season ${ u }` } );
 		const player = await rest.createPost( 'wpcm_player', { title: `Rest Player ${ u }`, wpcm_season: [ season.id ] } );
