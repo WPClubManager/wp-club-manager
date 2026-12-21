@@ -71,16 +71,6 @@ parameters:
 			path: includes/admin/class-wpcm-admin-dashboard.php
 
 		-
-			message: "#^Parameter \\#1 \\$args of function get_posts expects array\\{numberposts\\?\\: int, category\\?\\: int\\|string, include\\?\\: array\\<int\\>, exclude\\?\\: array\\<int\\>, suppress_filters\\?\\: bool, attachment_id\\?\\: int, author\\?\\: int\\|string, author_name\\?\\: string, \\.\\.\\.\\}\\|null, array\\{post_type\\: 'wpcm_player', orderby\\: 'title', order\\: 'ASC', posts_per_page\\: \\-1, suppress_filters\\: 0, post__in\\: array\\} given\\.$#"
-			count: 1
-			path: includes/admin/class-wpcm-admin-dashboard.php
-
-		-
-			message: "#^Parameter \\#1 \\$args of function get_posts expects array\\{numberposts\\?\\: int, category\\?\\: int\\|string, include\\?\\: array\\<int\\>, exclude\\?\\: array\\<int\\>, suppress_filters\\?\\: bool, attachment_id\\?\\: int, author\\?\\: int\\|string, author_name\\?\\: string, \\.\\.\\.\\}\\|null, array\\{post_type\\: 'wpcm_staff', order\\: 'ASC', posts_per_page\\: \\-1, suppress_filters\\: 0, post__in\\: array\\} given\\.$#"
-			count: 1
-			path: includes/admin/class-wpcm-admin-dashboard.php
-
-		-
 			message: "#^Parameter \\#1 \\$term of function get_term expects int\\|object, string given\\.$#"
 			count: 1
 			path: includes/admin/class-wpcm-admin-dashboard.php
@@ -1361,11 +1351,6 @@ parameters:
 			path: includes/shortcodes/class-wpcm-shortcode-staff-list.php
 
 		-
-			message: "#^Parameter \\#1 \\$args of function get_posts expects array\\{numberposts\\?\\: int, category\\?\\: int\\|string, include\\?\\: array\\<int\\>, exclude\\?\\: array\\<int\\>, suppress_filters\\?\\: bool, attachment_id\\?\\: int, author\\?\\: int\\|string, author_name\\?\\: string, \\.\\.\\.\\}\\|null, array\\{post_type\\: 'wpcm_staff', tax_query\\: array\\{\\}\\|array\\{array\\{taxonomy\\: 'wpcm_jobs', terms\\: mixed, field\\: 'term_id'\\}\\}, posts_per_page\\: mixed, order\\: string, orderby\\: string, suppress_filters\\: 0, post__in\\: array\\} given\\.$#"
-			count: 1
-			path: includes/shortcodes/class-wpcm-shortcode-staff-list.php
-
-		-
 			message: "#^Strict comparison using \\=\\=\\= between '2' and mixed~\\('1'\\|'2'\\|'3'\\|null\\) will always evaluate to false\\.$#"
 			count: 1
 			path: includes/shortcodes/legacy/class-wpcm-shortcode-matches.php
@@ -1441,17 +1426,7 @@ parameters:
 			path: includes/widgets/class-wpcm-birthdays-widget.php
 
 		-
-			message: "#^Parameter \\#1 \\$args of function get_posts expects array\\{numberposts\\?\\: int, category\\?\\: int\\|string, include\\?\\: array\\<int\\>, exclude\\?\\: array\\<int\\>, suppress_filters\\?\\: bool, attachment_id\\?\\: int, author\\?\\: int\\|string, author_name\\?\\: string, \\.\\.\\.\\}\\|null, array\\{numberposts\\: \\-1, posts_per_page\\: \\-1, order\\: 'ASC', post_type\\: 'wpcm_player'\\|array\\{'wpcm_player', 'wpcm_staff'\\}, suppress_filters\\: 0, post__in\\: array\\} given\\.$#"
-			count: 1
-			path: includes/widgets/class-wpcm-birthdays-widget.php
-
-		-
 			message: "#^Variable \\$posts in empty\\(\\) always exists and is not falsy\\.$#"
-			count: 1
-			path: includes/widgets/class-wpcm-birthdays-widget.php
-
-		-
-			message: "#^Variable \\$posts might not be defined\\.$#"
 			count: 1
 			path: includes/widgets/class-wpcm-birthdays-widget.php
 

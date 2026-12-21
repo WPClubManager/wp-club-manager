@@ -89,12 +89,12 @@ class WPCM_Birthdays_Widget extends WPCM_Widget {
 
 		if ( $include_staff ) {
 			$post_types       = array( 'wpcm_player', 'wpcm_staff' );
-			$selected_players = (array) maybe_unserialize( get_post_meta( $id, '_wpcm_roster_players', true ) );
-			$selected_staff   = (array) maybe_unserialize( get_post_meta( $id, '_wpcm_roster_staff', true ) );
+			$selected_players = wpcm_get_roster_post_ids( $id, '_wpcm_roster_players' );
+			$selected_staff   = wpcm_get_roster_post_ids( $id, '_wpcm_roster_staff' );
 			$selected         = array_merge( $selected_players, $selected_staff );
 		} else {
 			$post_types = 'wpcm_player';
-			$selected   = (array) maybe_unserialize( get_post_meta( $id, '_wpcm_roster_players', true ) );
+			$selected   = wpcm_get_roster_post_ids( $id, '_wpcm_roster_players' );
 		}
 
 		$query_args = array(
@@ -102,11 +102,12 @@ class WPCM_Birthdays_Widget extends WPCM_Widget {
 			'posts_per_page'   => -1,
 			'order'            => 'ASC',
 			'post_type'        => $post_types,
-			'suppress_filters' => 0,
+			'suppress_filters' => false,
 			'post__in'         => $selected,
 		);
 
 		$players = get_posts( $query_args );
+		$posts   = array();
 
 		foreach ( $players as $player ) :
 

@@ -85,7 +85,7 @@ class WPCM_Shortcode_Player_Gallery {
 
 		if ( false === $output ) {
 
-			$selected_players = (array) maybe_unserialize( get_post_meta( $id, '_wpcm_roster_players', true ) );
+			$selected_players = wpcm_get_roster_post_ids( $id, '_wpcm_roster_players' );
 			$seasons          = get_the_terms( $id, 'wpcm_season' );
 			$season           = $seasons[0]->term_id;
 			$teams            = get_the_terms( $id, 'wpcm_team' );

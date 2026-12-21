@@ -70,7 +70,7 @@ class WPCM_Shortcode_Staff_List {
 
 		if ( false === $output ) {
 
-			$selected_staff = (array) maybe_unserialize( get_post_meta( $id, '_wpcm_roster_staff', true ) );
+			$selected_staff = wpcm_get_roster_post_ids( $id, '_wpcm_roster_staff' );
 
 			$stats_labels = wpcm_staff_labels();
 
@@ -99,7 +99,7 @@ class WPCM_Shortcode_Staff_List {
 				'posts_per_page'   => $limit,
 				'order'            => $order,
 				'orderby'          => $orderby,
-				'suppress_filters' => 0,
+				'suppress_filters' => false,
 				'post__in'         => $selected_staff,
 			);
 			if ( $job ) {
