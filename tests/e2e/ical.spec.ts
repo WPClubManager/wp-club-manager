@@ -103,8 +103,7 @@ test.describe( 'iCal feed', () => {
 		expect( none ).toContain( 'END:VCALENDAR' );
 	} );
 
-	// BUG: iCal SUMMARY carries HTML entities for club names with & or quotes, see findings/e2e.md
-	test.fixme( 'club names with an ampersand or apostrophe are plain text in the SUMMARY', async ( { page, rest } ) => {
+	test( 'club names with an ampersand or apostrophe are plain text in the SUMMARY', async ( { page, rest } ) => {
 		const name = `Bob & Son's ${ ds.u }`;
 		const club = await rest.createPost( 'wpcm_club', { title: name, status: 'publish' } );
 		const match = await createMatch( page, rest, { home: ds.home, away: club.id, date: isoDate( 20 ), time: '15:00', comp: ds.comp, season: ds.season, team: ds.team } );
