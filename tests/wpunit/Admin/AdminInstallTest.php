@@ -374,11 +374,24 @@ class AdminInstallTest extends WPCMTestCase {
 		$this->assertNull( get_term( $venue, 'wpcm_venue' ) );
 	}
 
-	/**
-	 * Characterisation: uninstall.php always removes all data. Proposed: make this opt-in.
-	 */
-	public function test_uninstall_removes_roles_and_data() {
+	public function test_uninstall_keeps_data_when_option_is_off() {
 		$ids = $this->seed_plugin_data();
+		update_option( 'wpcm_delete_data_on_uninstall', 'no' );
+		if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
+			define( 'WP_UNINSTALL_PLUGIN', 'wp-club-manager/wpclubmanager.php' );
+		}
+
+		include WPCM()->plugin_path() . '/uninstall.php';
+
+		$this->assertNotNull( get_role( 'staff' ), 'Roles are preserved when opt-in is off.' );
+		$this->assertNotNull( get_role( 'player' ), 'Roles are preserved when opt-in is off.' );
+		$this->assertNotNull( get_post( $ids['club'] ), 'Posts are preserved when opt-in is off.' );
+		$this->assertNotFalse( get_option( 'wpclubmanager_installed' ), 'Options are preserved when opt-in is off.' );
+	}
+
+	public function test_uninstall_removes_roles_and_data_when_option_is_on() {
+		$ids = $this->seed_plugin_data();
+		update_option( 'wpcm_delete_data_on_uninstall', 'yes' );
 		if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
 			define( 'WP_UNINSTALL_PLUGIN', 'wp-club-manager/wpclubmanager.php' );
 		}
