@@ -255,16 +255,17 @@ if ( ! class_exists( 'WPCM_Install' ) ) :
 
 			// Add any WPCM core caps not yet present on these roles (additive only —
 			// never overwrite a key already set to false by a role-editor plugin).
-			$capabilities  = $this->get_core_capabilities();
-			$staff_role    = get_role( 'staff' );
-			$admin_role    = get_role( 'administrator' );
+			// Use $wp_roles->roles (not cached WP_Role objects) because WP_Roles::remove_cap()
+			// updates $wp_roles->roles but does NOT refresh role_objects; reading role_objects
+			// after a remove_cap() call returns a stale view that still shows removed caps.
+			$capabilities = $this->get_core_capabilities();
 
 			foreach ( $capabilities as $cap_group ) {
 				foreach ( $cap_group as $cap ) {
-					if ( $staff_role && ! array_key_exists( $cap, $staff_role->capabilities ) ) {
+					if ( isset( $wp_roles->roles['staff'] ) && ! array_key_exists( $cap, $wp_roles->roles['staff']['capabilities'] ) ) {
 						$wp_roles->add_cap( 'staff', $cap );
 					}
-					if ( $admin_role && ! array_key_exists( $cap, $admin_role->capabilities ) ) {
+					if ( isset( $wp_roles->roles['administrator'] ) && ! array_key_exists( $cap, $wp_roles->roles['administrator']['capabilities'] ) ) {
 						$wp_roles->add_cap( 'administrator', $cap );
 					}
 				}
