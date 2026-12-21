@@ -495,15 +495,8 @@ class WPCM_Admin_Taxonomies {
 	public function venue_edit_extra_fields( $tag ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter
 
 		$term_meta = self::get_term_options( $tag->term_id );
-		$address   = isset( $term_meta['wpcm_address'] ) ? $term_meta['wpcm_address'] : '';
-		$latitude  = '';
-		$longitude = '';
-		// Only look the address up when no coordinates are stored: this screen used to call the geocoding API on every view.
-		if ( $address && ( empty( $term_meta['wpcm_latitude'] ) || empty( $term_meta['wpcm_longitude'] ) ) ) {
-			$coordinates = new WPCM_Geocoder( $address );
-			$latitude    = $coordinates->lat;
-			$longitude   = $coordinates->lng;
-		}
+		$latitude  = isset( $term_meta['wpcm_latitude'] ) ? $term_meta['wpcm_latitude'] : '';
+		$longitude = isset( $term_meta['wpcm_longitude'] ) ? $term_meta['wpcm_longitude'] : '';
 
 		$map_service = get_option( 'wpcm_map_select', 'google' );
 		?>
@@ -513,7 +506,7 @@ class WPCM_Admin_Taxonomies {
 			<td>
 				<input type="text" class="wpcm-address" name="term_meta[wpcm_address]" id="term_meta[wpcm_address]" value="<?php echo ( isset( $term_meta['wpcm_address'] ) && ! empty( $term_meta['wpcm_address'] ) ) ? esc_html( $term_meta['wpcm_address'] ) : ''; ?>">
 				<?php
-				if ( 'google' === $map_service ) {
+				if ( 'google' === $map_service && get_option( 'wpcm_google_map_api' ) ) {
 					?>
 					<p><div class="wpcm-location-picker"></div></p>
 					<p class="description">
@@ -525,9 +518,9 @@ class WPCM_Admin_Taxonomies {
 			</td>
 		</tr>
 
-		<input type="hidden" <?php echo 'google' === $map_service ? 'class="wpcm-latitude"' : ''; ?> name="term_meta[wpcm_latitude]" id="term_meta[wpcm_latitude]" value="<?php echo ( isset( $term_meta['wpcm_latitude'] ) && ! empty( $term_meta['wpcm_latitude'] ) ) ? esc_html( $term_meta['wpcm_latitude'] ) : esc_html( $latitude ); ?>">
+		<input type="hidden" <?php echo 'google' === $map_service ? 'class="wpcm-latitude"' : ''; ?> name="term_meta[wpcm_latitude]" id="term_meta[wpcm_latitude]" value="<?php echo esc_html( $latitude ); ?>">
 
-		<input type="hidden" <?php echo 'google' === $map_service ? 'class="wpcm-longitude"' : ''; ?> name="term_meta[wpcm_longitude]" id="term_meta[wpcm_longitude]" value="<?php echo ( isset( $term_meta['wpcm_longitude'] ) && ! empty( $term_meta['wpcm_longitude'] ) ) ? esc_html( $term_meta['wpcm_longitude'] ) : esc_html( $longitude ); ?>">
+		<input type="hidden" <?php echo 'google' === $map_service ? 'class="wpcm-longitude"' : ''; ?> name="term_meta[wpcm_longitude]" id="term_meta[wpcm_longitude]" value="<?php echo esc_html( $longitude ); ?>">
 
 		<tr class="form-field">
 			<th scope="row" valign="top">
@@ -551,25 +544,35 @@ class WPCM_Admin_Taxonomies {
 	 */
 	public function save_venue_extra_fields( $term_id ) {
 
-		$map_service = get_option( 'wpcm_map_select', 'google' );
-
+		$map_service     = get_option( 'wpcm_map_select', 'google' );
 		$term_meta_value = self::get_posted_term_meta();
 
-		if ( 'osm' === $map_service ) {
-
-			if ( $term_meta_value ) {
-				$term_meta                   = self::get_term_options( $term_id );
-				$address                     = isset( $term_meta_value['wpcm_address'] ) ? $term_meta_value['wpcm_address'] : '';
-				$location                    = new WPCM_Geocoder( $address );
-				$term_meta['wpcm_address']   = $address;
-				$term_meta['wpcm_latitude']  = $location->lat;
-				$term_meta['wpcm_longitude'] = $location->lng;
-				$term_meta['wpcm_capacity']  = isset( $term_meta_value['wpcm_capacity'] ) ? $term_meta_value['wpcm_capacity'] : '';
-				update_option( 'taxonomy_term_' . $term_id, $term_meta );
-			}
-		} elseif ( $term_meta_value ) {
-			update_option( 'taxonomy_term_' . $term_id, array_merge( self::get_term_options( $term_id ), $term_meta_value ) );
+		if ( ! $term_meta_value ) {
+			return;
 		}
+
+		$term_meta = self::get_term_options( $term_id );
+		$address   = isset( $term_meta_value['wpcm_address'] ) ? trim( $term_meta_value['wpcm_address'] ) : '';
+
+		if ( 'osm' === $map_service ) {
+			// Geocode when address is set AND (address changed or no coordinates stored).
+			$stored_address = isset( $term_meta['wpcm_address'] ) ? $term_meta['wpcm_address'] : '';
+			$has_coords     = ! empty( $term_meta['wpcm_latitude'] ) && ! empty( $term_meta['wpcm_longitude'] );
+			if ( $address && ( ! $has_coords || $address !== $stored_address ) ) {
+				$location                        = new WPCM_Geocoder( $address );
+				$term_meta_value['wpcm_latitude']  = $location->lat;
+				$term_meta_value['wpcm_longitude'] = $location->lng;
+			}
+		} elseif ( 'google' === $map_service ) {
+			// Geocode from address when no coordinates were submitted (picker not used or no API key).
+			if ( $address && empty( $term_meta_value['wpcm_latitude'] ) && empty( $term_meta_value['wpcm_longitude'] ) ) {
+				$location                        = new WPCM_Geocoder( $address );
+				$term_meta_value['wpcm_latitude']  = $location->lat;
+				$term_meta_value['wpcm_longitude'] = $location->lng;
+			}
+		}
+
+		update_option( 'taxonomy_term_' . $term_id, array_merge( $term_meta, $term_meta_value ) );
 	}
 
 	/**
