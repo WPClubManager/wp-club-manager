@@ -94,6 +94,9 @@ if ( ! class_exists( 'WPCM_Install' ) ) :
 
 			$this->create_options();
 
+			// Clubs have no post type rewrite of their own, and init has already run on activation.
+			wpcm_club_rewrites();
+
 			if ( apply_filters( 'wpclubmanager_enable_setup_wizard', self::is_new_install() ) ) {
 				WPCM_Admin_Notices::add_notice( 'install' );
 				set_transient( '_wpcm_activation_redirect', 1, 30 );

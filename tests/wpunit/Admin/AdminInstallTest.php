@@ -133,6 +133,27 @@ class AdminInstallTest extends WPCMTestCase {
 		$this->assertNotNull( get_role( 'staff' ), 'Roles are recreated.' );
 	}
 
+	public function test_install_adds_the_club_rewrite_rule_on_activation() {
+		global $wp_rewrite;
+		$structure = get_option( 'permalink_structure' );
+		$this->set_permalink_structure( '/%postname%/' );
+		$club_rule = 'club\\/(.*)';
+		$extra_top = $wp_rewrite->extra_rules_top;
+		// On activation, init (which adds the club rule) has already run without the plugin.
+		unset( $wp_rewrite->extra_rules_top[ $club_rule ] );
+
+		try {
+			$this->installer()->install();
+			$rules = get_option( 'rewrite_rules' );
+		} finally {
+			$wp_rewrite->extra_rules_top = $extra_top;
+			$this->set_permalink_structure( $structure );
+		}
+
+		$this->assertArrayHasKey( $club_rule, $rules );
+		$this->assertSame( 'index.php?post_type=wpcm_club&name=$matches[1]', $rules[ $club_rule ] );
+	}
+
 	public function test_install_on_fresh_site_queues_wizard() {
 		delete_option( 'wpclubmanager_version' );
 		delete_transient( '_wpcm_activation_redirect' );
