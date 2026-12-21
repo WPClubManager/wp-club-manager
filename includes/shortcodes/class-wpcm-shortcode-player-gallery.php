@@ -85,11 +85,16 @@ class WPCM_Shortcode_Player_Gallery {
 
 		if ( false === $output ) {
 
-			$selected_players = wpcm_get_roster_post_ids( $id, '_wpcm_roster_players' );
-			$seasons          = get_the_terms( $id, 'wpcm_season' );
-			$season           = is_array( $seasons ) ? $seasons[0]->term_id : 0;
-			$teams            = get_the_terms( $id, 'wpcm_team' );
-			$team             = is_array( $teams ) ? $teams[0]->term_id : 0;
+			if ( is_club_mode() ) {
+				$selected_players = wpcm_get_roster_post_ids( $id, '_wpcm_roster_players' );
+				$seasons          = get_the_terms( $id, 'wpcm_season' );
+				$season           = is_array( $seasons ) ? $seasons[0]->term_id : 0;
+				$teams            = get_the_terms( $id, 'wpcm_team' );
+				$team             = is_array( $teams ) ? $teams[0]->term_id : 0;
+			} else {
+				$season = 0;
+				$team   = 0;
+			}
 
 			$player_stats_labels = wpcm_get_player_stats_labels();
 
@@ -101,18 +106,32 @@ class WPCM_Shortcode_Player_Gallery {
 				'tax_query'      => array(), // phpcs:ignore
 				'numposts'       => $limit,
 				'posts_per_page' => -1,
-				'orderby'        => 'meta_value_num',
-				'meta_key'       => 'wpcm_number',
 				'order'          => $order,
-				'post__in'       => $selected_players,
 			);
+
+			if ( is_club_mode() ) {
+				$query_args['post__in'] = $selected_players;
+			} elseif ( '' !== (string) $id ) {
+				// League mode: filter by club. Include players without a club
+				// meta so unassigned players are not silently dropped.
+				$query_args['meta_query'] = array( // phpcs:ignore
+					'relation' => 'OR',
+					array(
+						'key'   => '_wpcm_player_club',
+						'value' => $id,
+					),
+					array(
+						'key'     => '_wpcm_player_club',
+						'compare' => 'NOT EXISTS',
+					),
+				);
+			}
+
 			if ( 'name' === $orderby ) {
 				// 'name' sorts alphabetically by displayed title, not URL slug.
 				$query_args['orderby'] = 'title';
-				unset( $query_args['meta_key'] );
 			} elseif ( 'menu_order' === $orderby ) {
 				$query_args['orderby'] = 'menu_order';
-				unset( $query_args['meta_key'] );
 			}
 
 			if ( $position ) {
@@ -124,6 +143,29 @@ class WPCM_Shortcode_Player_Gallery {
 			}
 
 			$players = get_posts( $query_args );
+
+			// When ordering by squad number, sort in PHP so players without a
+			// number are included and appear after the numbered players (by name).
+			if ( 'number' === $orderby && $players ) {
+				$squad_numbers = array();
+				foreach ( $players as $player ) {
+					$squad_numbers[ $player->ID ] = get_post_meta( $player->ID, 'wpcm_number', true );
+				}
+				usort( $players, function( $a, $b ) use ( $squad_numbers, $order ) {
+					$na = $squad_numbers[ $a->ID ];
+					$nb = $squad_numbers[ $b->ID ];
+					$ha = '' !== $na;
+					$hb = '' !== $nb;
+					if ( $ha !== $hb ) {
+						return $ha ? -1 : 1;
+					}
+					if ( $ha ) {
+						$diff = (int) $na - (int) $nb;
+						return 'DESC' === $order ? -$diff : $diff;
+					}
+					return strcmp( $a->post_title, $b->post_title );
+				} );
+			}
 
 			if ( $players ) {
 

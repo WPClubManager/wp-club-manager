@@ -115,8 +115,8 @@ class WPCM_Shortcode_Player_List {
 					'post__in'       => $selected_players,
 				);
 				if ( 'number' === $orderby ) {
-					$args['orderby']  = 'meta_value_num';
-					$args['meta_key'] = 'wpcm_number';
+					// Do not use meta_key — that would exclude players without a
+					// squad number. PHP sorting is applied after the query.
 				}
 				if ( 'name' === $orderby ) {
 					$args['orderby'] = 'name';
@@ -157,8 +157,8 @@ class WPCM_Shortcode_Player_List {
 					);
 				}
 				if ( 'number' === $orderby ) {
-					$args['orderby']  = 'meta_value_num';
-					$args['meta_key'] = 'wpcm_number';
+					// Do not use meta_key — that would exclude players without a
+					// squad number. PHP sorting is applied after the query.
 				}
 				if ( 'name' === $orderby ) {
 					$args['orderby'] = 'name';
@@ -177,6 +177,29 @@ class WPCM_Shortcode_Player_List {
 			}
 
 			$players = get_posts( $args );
+
+			// When ordering by squad number, sort in PHP so players without a
+			// number are included and appear after the numbered players (by name).
+			if ( 'number' === $orderby && $players ) {
+				$squad_numbers = array();
+				foreach ( $players as $player ) {
+					$squad_numbers[ $player->ID ] = get_post_meta( $player->ID, 'wpcm_number', true );
+				}
+				usort( $players, function( $a, $b ) use ( $squad_numbers, $order ) {
+					$na = $squad_numbers[ $a->ID ];
+					$nb = $squad_numbers[ $b->ID ];
+					$ha = '' !== $na;
+					$hb = '' !== $nb;
+					if ( $ha !== $hb ) {
+						return $ha ? -1 : 1;
+					}
+					if ( $ha ) {
+						$diff = (int) $na - (int) $nb;
+						return 'DESC' === $order ? -$diff : $diff;
+					}
+					return strcmp( $a->post_title, $b->post_title );
+				} );
+			}
 
 			$player_details = array();
 
