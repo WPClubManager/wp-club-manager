@@ -1,6 +1,6 @@
 <?php
 /**
- * Update routine for 2.4.1.
+ * One-off update routine: narrow the Staff role.
  *
  * Removes the over-broad capabilities that were bundled with the Staff role
  * since the plugin's initial release. Staff is now content-only.

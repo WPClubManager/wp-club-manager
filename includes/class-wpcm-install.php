@@ -109,6 +109,10 @@ if ( ! class_exists( 'WPCM_Install' ) ) :
 
 			$this->updates( $current_version );
 
+			// New installs get the content-only Staff role from create_roles(), so the one-off
+			// cleanup in updates() must never run on them later.
+			add_option( 'wpcm_staff_caps_narrowed', 'yes' );
+
 			// Update version
 			update_option( 'wpclubmanager_version', WPCM()->version );
 
@@ -150,8 +154,11 @@ if ( ! class_exists( 'WPCM_Install' ) ) :
 				include_once 'updates/wpclubmanager-update-2-0-0.php';
 			}
 
-			if ( version_compare( $version, '2.4.1', '<' ) ) {
-				include_once 'updates/wpclubmanager-update-2-4-1.php';
+			// Runs once per site, whatever version it upgrades from. A version gate would miss
+			// sites already on the version it named (2.4.1 and 2.4.2 were out before this).
+			if ( ! get_option( 'wpcm_staff_caps_narrowed' ) ) {
+				include 'updates/wpclubmanager-update-staff-caps.php';
+				update_option( 'wpcm_staff_caps_narrowed', 'yes' );
 			}
 		}
 

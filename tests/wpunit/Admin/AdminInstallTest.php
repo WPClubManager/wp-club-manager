@@ -137,9 +137,8 @@ class AdminInstallTest extends WPCMTestCase {
 		$this->assertArrayHasKey( 'read_premium_content', $roles['player']['capabilities'], 'Custom player cap preserved.' );
 	}
 
-	/** The 2.4.1 update routine strips the five over-broad caps from an existing staff role. */
-	public function test_update_2_4_1_removes_old_staff_caps() {
-		// Seed the old, over-broad caps onto staff.
+	/** Give the staff role back the five over-broad caps older versions created. */
+	private function seed_old_staff_caps() {
 		$installer = $this->installer();
 		$installer->remove_roles();
 		$installer->create_roles();
@@ -147,14 +146,61 @@ class AdminInstallTest extends WPCMTestCase {
 		foreach ( array( 'edit_users', 'list_users', 'unfiltered_html', 'level_9', 'level_8' ) as $cap ) {
 			$staff->add_cap( $cap );
 		}
+	}
 
-		// Run the update routine.
-		include WPCM()->plugin_path() . '/includes/updates/wpclubmanager-update-2-4-1.php';
+	/** The update routine strips the five over-broad caps from an existing staff role. */
+	public function test_staff_caps_update_removes_old_staff_caps() {
+		$this->seed_old_staff_caps();
+
+		include WPCM()->plugin_path() . '/includes/updates/wpclubmanager-update-staff-caps.php';
 
 		$roles = wp_roles()->roles;
 		foreach ( array( 'edit_users', 'list_users', 'unfiltered_html', 'level_9', 'level_8' ) as $cap ) {
 			$this->assertArrayNotHasKey( $cap, $roles['staff']['capabilities'], "{$cap} removed by update routine." );
 		}
+	}
+
+	/**
+	 * Sites already on 2.4.1 or 2.4.2 must get the cleanup too: it used to be gated on
+	 * "upgrading from below 2.4.1", which those sites never are.
+	 */
+	public function test_install_narrows_staff_caps_on_sites_already_past_2_4_1() {
+		foreach ( array( '2.4.1', '2.4.2' ) as $from ) {
+			$this->seed_old_staff_caps();
+			delete_option( 'wpcm_staff_caps_narrowed' );
+			update_option( 'wpclubmanager_version', $from );
+
+			$this->installer()->install();
+
+			$caps = wp_roles()->roles['staff']['capabilities'];
+			$this->assertArrayNotHasKey( 'edit_users', $caps, "Cleanup ran upgrading from {$from}." );
+			$this->assertArrayNotHasKey( 'unfiltered_html', $caps, "Cleanup ran upgrading from {$from}." );
+			$this->assertSame( 'yes', get_option( 'wpcm_staff_caps_narrowed' ) );
+		}
+	}
+
+	/** Once it has run, a capability the site deliberately gives back to staff is left alone. */
+	public function test_staff_caps_cleanup_runs_only_once() {
+		$this->seed_old_staff_caps();
+		delete_option( 'wpcm_staff_caps_narrowed' );
+		update_option( 'wpclubmanager_version', '2.4.2' );
+		$this->installer()->install();
+
+		get_role( 'staff' )->add_cap( 'list_users' );
+		update_option( 'wpclubmanager_version', '2.4.3' );
+		$this->installer()->install();
+
+		$this->assertArrayHasKey( 'list_users', wp_roles()->roles['staff']['capabilities'] );
+	}
+
+	/** A fresh install marks the cleanup done, so a later update never strips caps an admin added. */
+	public function test_fresh_install_marks_staff_caps_cleanup_done() {
+		delete_option( 'wpclubmanager_version' );
+		delete_option( 'wpcm_staff_caps_narrowed' );
+
+		$this->installer()->install();
+
+		$this->assertSame( 'yes', get_option( 'wpcm_staff_caps_narrowed' ) );
 	}
 
 	// ---------------------------------------------------------------------
