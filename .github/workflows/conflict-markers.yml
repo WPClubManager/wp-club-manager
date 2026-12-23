@@ -1,0 +1,33 @@
+name: Conflict Markers
+
+# No path filter: 2.4.2 shipped with markers in readme.txt, which no other check reads.
+on:
+  pull_request:
+  push:
+    branches:
+      - master
+      - develop
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  conflict-markers:
+    name: Check for merge conflict markers
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Fail if any tracked file has conflict markers
+        run: |
+          status=0
+          git grep -nIE '^(<{7}|[|]{7}|>{7})( |$)' || status=$?
+          if [ "$status" -eq 0 ]; then
+            echo "ERROR: unresolved merge conflict markers in the files above."
+            exit 1
+          elif [ "$status" -ne 1 ]; then
+            echo "ERROR: git grep failed with status $status."
+            exit "$status"
+          fi

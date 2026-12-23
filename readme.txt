@@ -1,6 +1,6 @@
-=== WP Club Manager - WordPress Sports Club Plugin===
+=== WP Club Manager - WordPress Sports Club Plugin ===
 Contributors: wpclubmanager, polevaultweb
-Tags: club, teams, sport, sports club, club management
+Tags: sports club, club management, sports team, league, soccer
 Requires at least: 4.9
 Tested up to: 7.2
 Requires PHP: 7.4
@@ -8,16 +8,16 @@ Stable Tag: 2.4.2
 License: GPLv3
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 
-WP Club Manager is easy to set-up and has everything you need to build and manage an amazing sports club website.
+Build a sports club website with teams, player stats, fixtures and results and league tables, for football, soccer, rugby, hockey, cricket and more.
 
 == Description ==
 = The Sports Club Plugin That's Actively Built =
-WP Club Manager is a multi-sport, club-centred WordPress plugin for building and managing professional sports club websites. Quick to set up and block-ready — all shortcodes are available as native Gutenberg blocks — it covers everything from player profiles and match results to league tables, rosters, and sponsor management. Actively maintained and developed, with regular releases.
+WP Club Manager brings club management to WordPress. Whether you run a football club, a rugby club or a multi-sport club, it helps you build and manage a professional sports club website, from player profiles and match results to league tables, rosters and sponsors. It is quick to set up, with Gutenberg blocks for match lists, league tables, players, staff and venue maps. Actively maintained and developed, with regular releases.
 
 Manage multiple clubs, teams, seasons, and competitions in one place. Works in both club mode (single club, multiple teams) and league mode (multiple clubs in a competition).
 
 = Switching from SportsPress? =
-WP Club Manager covers the same core features — players, matches, tables, staff — with a leaner codebase, block editor support, and active development. Import your existing data via CSV and you'll be up and running quickly.
+WP Club Manager covers the same core features (players, matches, tables and staff) with block editor support and active development. There is no dedicated SportsPress importer yet, but you can bring in clubs, players, staff and matches from CSV files.
 
 = Endorsed by USA Rugby =
 
@@ -32,6 +32,7 @@ Davey Jacobson, *Information Systems Developer*, [USA Rugby](https://www.usa.rug
 * Full player statistics
 * Informative club profiles with club stats
 * Fixtures and results
+* Match calendar with an iCal feed
 * Automatically updated league tables
 * Match statistics and reports
 * Manage club sponsors
@@ -41,7 +42,7 @@ Davey Jacobson, *Information Systems Developer*, [USA Rugby](https://www.usa.rug
 * Easy-to-use Shortcodes
 * Customize appearance with flexible templates
 
-Find out more about all each feature and more, please visit [our site](https://wpclubmanager.com).
+To find out more about each feature, please visit [our site](https://wpclubmanager.com).
 
 = Supported Sports =
 
@@ -63,7 +64,7 @@ Find out more about all each feature and more, please visit [our site](https://w
 * Rugby Union
 * Volleyball
 
-Find extensive [documentation](https://wpclubmanager.com/documentation/) and [friendly support](https://wpclubmanager.com/support/) at our [plugin website](https://wpclubmanager.com).
+Find extensive [documentation](https://wpclubmanager.com/documentation/) at our [plugin website](https://wpclubmanager.com), and get help with the free plugin in the [support forum](https://wordpress.org/support/plugin/wp-club-manager/).
 
 = Themes & Extensions =
 
@@ -122,7 +123,7 @@ Please take a moment to leave a review on WordPress.org. Your feedback is much a
 
 Automatic installation is the easiest option as WordPress handles the file transfers itself and you don’t need to leave your web browser. To do an automatic install of WP Club Manager, log in to your WordPress dashboard, navigate to the Plugins menu and click Add New.
 
-In the search field type “WP Club Manager” and click Search Plugins. Once you’ve found our plugin you can view details about it such as the the point release, rating and description. Most importantly of course, you can install it by simply clicking “Install Now”.
+In the search field type “WP Club Manager” and click Search Plugins. Once you’ve found our plugin you can view details about it such as the point release, rating and description. Most importantly of course, you can install it by simply clicking “Install Now”.
 
 = Manual installation =
 
@@ -140,11 +141,11 @@ Yes. WP Club Manager supports both club mode (a single club with multiple teams)
 
 = My sport is not supported. How can I add my sport? =
 
-If your sport is not supported please [contact us](https://wpclubmanager.com/contact/) with details of your sport, including any information that may be useful, for example player stats info and player positions. If possible we will add it to the list of supported sports.
+If your sport is not supported please [contact us](https://wpclubmanager.com/support/) with details of your sport, including any information that may be useful, for example player stats info and player positions. If possible we will add it to the list of supported sports.
 
 = Where can I find documentation and support for the WP Club Manager plugin? =
 
-You can find documentation for the plugin at [WP Club Manager documentation](https://wpclubmanager.com/documentation/) or get [Support](https://wpclubmanager.com/support/)
+You can find documentation for the plugin at [WP Club Manager documentation](https://wpclubmanager.com/documentation/). For help with the free plugin, please post in the [WordPress.org support forum](https://wordpress.org/support/plugin/wp-club-manager/). If you have bought a theme or extension from us, use our [support page](https://wpclubmanager.com/support/).
 
 = Will WP Club Manager work with my theme? =
 
