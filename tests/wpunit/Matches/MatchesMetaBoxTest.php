@@ -107,6 +107,21 @@ class MatchesMetaBoxTest extends MatchesTestCase {
 		$this->assertStringContainsString( '<option value="Howard Webb" selected>', $html );
 	}
 
+	/**
+	 * The importer saves referees without adding them to the list. The select
+	 * must still show the saved name, or saving the match clears it.
+	 */
+	public function test_details_output_keeps_a_referee_missing_from_the_list() {
+		update_option( 'wpcm_results_show_referee', 'yes' );
+		update_option( 'wpcm_referee_list', array( 'Mike Dean', 'Howard Webb' ) );
+		update_post_meta( $this->match, 'wpcm_referee', 'Bill Jones' );
+
+		$html = $this->render_box( 'WPCM_Meta_Box_Match_Details' );
+
+		$this->assertStringContainsString( '<option value="Bill Jones" selected>', $html );
+		$this->assertStringNotContainsString( '<option value="" selected>', $html );
+	}
+
 	public function test_details_output_new_match_uses_default_time_and_club_venue() {
 		update_option( 'wpcm_match_time', '19:45' );
 		$venue = $this->create_term( 'Home Ground', 'wpcm_venue' );

@@ -12,12 +12,12 @@ WP Club Manager is easy to set-up and has everything you need to build and manag
 
 == Description ==
 = The Sports Club Plugin That's Actively Built =
-WP Club Manager is a multi-sport, club-centred WordPress plugin for building and managing professional sports club websites. Quick to set up and block-ready — all shortcodes are available as native Gutenberg blocks — it covers everything from player profiles and match results to league tables, rosters, and sponsor management. Actively maintained and developed, with regular releases.
+WP Club Manager is a multi-sport, club-centred WordPress plugin for building and managing professional sports club websites. Quick to set up and block-ready (almost every shortcode is also a native block), it covers everything from player profiles and match results to league tables, rosters, and sponsor management. Actively maintained and developed, with regular releases.
 
 Manage multiple clubs, teams, seasons, and competitions in one place. Works in both club mode (single club, multiple teams) and league mode (multiple clubs in a competition).
 
 = Switching from SportsPress? =
-WP Club Manager covers the same core features — players, matches, tables, staff — with a leaner codebase, block editor support, and active development. Import your existing data via CSV and you'll be up and running quickly.
+WP Club Manager covers the same core features (players, matches, tables, staff) with a leaner codebase, block editor support, and active development. Clubs, players, staff and fixtures can be imported from CSV files.
 
 = Endorsed by USA Rugby =
 
@@ -105,7 +105,7 @@ The WP Club Manager plugin has a growing catalogue of themes to add extra functi
 
 Translators can contribute to WP Club Manager translations at [GlotPress](https://translate.wordpress.org/projects/wp-plugins/wp-club-manager).
 
-Extensible, adaptable, and open source — WP Club Manager is created with developers in mind. Contribute on [GitHub](https://github.com/WPClubManager/wp-club-manager).
+Extensible, adaptable, and open source: WP Club Manager is created with developers in mind. Contribute on [GitHub](https://github.com/WPClubManager/wp-club-manager).
 
 = Please Rate and Enjoy! =
 Please take a moment to leave a review on WordPress.org. Your feedback is much appreciated and helps towards the continued improvement of WP Club Manager.

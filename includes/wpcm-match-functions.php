@@ -106,6 +106,74 @@ if ( ! function_exists( 'wpcm_match_post_input' ) ) {
 }
 
 /**
+ * Whether a stored wpcm_friendly value marks a friendly.
+ *
+ * The match edit screen saves "yes" and quick edit saves "1", so any value
+ * other than empty or "0" counts as a friendly.
+ *
+ * @param mixed $value Stored wpcm_friendly meta value.
+ * @return bool
+ */
+function wpcm_is_friendly_value( $value ) {
+	return '' !== (string) $value && '0' !== (string) $value;
+}
+
+/**
+ * Whether a match is a friendly.
+ *
+ * @param int $match_id Match post ID.
+ * @return bool
+ */
+function wpcm_is_friendly( $match_id ) {
+	return wpcm_is_friendly_value( get_post_meta( $match_id, 'wpcm_friendly', true ) );
+}
+
+/**
+ * Meta query clauses that select competitive matches that were played:
+ * result entered, not a friendly, not postponed.
+ *
+ * Player appearances and substitute appearances both use these, so the two
+ * totals always count the same matches.
+ *
+ * @return array List of meta_query clauses, to be combined with relation AND.
+ */
+function wpcm_played_competitive_match_meta_query() {
+	return array(
+		// Only played matches.
+		array(
+			'key'   => 'wpcm_played',
+			'value' => '1',
+		),
+		// Not a friendly. Matches without the meta (e.g. CSV imports) count as competitive.
+		array(
+			'relation' => 'OR',
+			array(
+				'key'     => 'wpcm_friendly',
+				'compare' => 'NOT EXISTS',
+			),
+			array(
+				'key'     => 'wpcm_friendly',
+				'value'   => array( '', '0' ),
+				'compare' => 'IN',
+			),
+		),
+		// Not postponed.
+		array(
+			'relation' => 'OR',
+			array(
+				'key'     => '_wpcm_postponed',
+				'compare' => 'NOT EXISTS',
+			),
+			array(
+				'key'     => '_wpcm_postponed',
+				'value'   => '1',
+				'compare' => '!=',
+			),
+		),
+	);
+}
+
+/**
  * Save ajax menu_order sortable
  *
  * @access public

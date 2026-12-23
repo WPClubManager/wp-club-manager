@@ -356,7 +356,7 @@ if ( ! function_exists( 'wpcm_get_h2h_points' ) ) {
 
 		foreach ( $match_ids as $match_id ) {
 			$played    = (int) get_post_meta( $match_id, 'wpcm_played', true );
-			$friendly  = (int) get_post_meta( $match_id, 'wpcm_friendly', true );
+			$friendly  = wpcm_is_friendly( $match_id );
 			$postponed = (int) get_post_meta( $match_id, '_wpcm_postponed', true );
 			$walkover  = get_post_meta( $match_id, '_wpcm_walkover', true );
 			$overtime  = (int) get_post_meta( $match_id, 'wpcm_overtime', true );

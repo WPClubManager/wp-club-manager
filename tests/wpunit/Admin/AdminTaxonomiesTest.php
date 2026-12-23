@@ -145,6 +145,7 @@ class AdminTaxonomiesTest extends WPCMTestCase {
 
 	public function test_venue_fields_saved_with_google_maps() {
 		update_option( 'wpcm_map_select', 'google' );
+		update_option( 'wpcm_google_map_api', 'test-key' );
 		$venue = $this->term( 'wpcm_venue', 'Admin Ground' );
 		$this->set_post(
 			array(
@@ -254,6 +255,8 @@ class AdminTaxonomiesTest extends WPCMTestCase {
 
 	public function test_save_venue_with_google_does_not_geocode_when_coordinates_submitted() {
 		update_option( 'wpcm_map_select', 'google' );
+		// With a key the location picker loads, so the submitted coordinates are the user's pin.
+		update_option( 'wpcm_google_map_api', 'test-key' );
 		$venue    = $this->term( 'wpcm_venue', 'Admin Google Picker Venue' );
 		$requests = $this->stub_http( $this->http_json( array( 'status' => 'OK', 'results' => array() ) ) );
 		$this->set_post(
@@ -318,6 +321,157 @@ class AdminTaxonomiesTest extends WPCMTestCase {
 		$saved = get_option( 'taxonomy_term_' . $venue );
 		$this->assertCount( 1, $requests, 'Should geocode when address changed but submitted coords match stored (picker was disabled).' );
 		$this->assertEquals( 51.5, $saved['wpcm_latitude'] );
+	}
+
+	private function google_found( $lat, $lng ) {
+		return $this->http_json(
+			array(
+				'status'  => 'OK',
+				'results' => array(
+					array(
+						'geometry' => array(
+							'location' => array(
+								'lat' => $lat,
+								'lng' => $lng,
+							),
+						),
+					),
+				),
+			)
+		);
+	}
+
+	/**
+	 * Coordinates stored by the geocoder are floats, the submitted ones strings.
+	 * A strict comparison never matched, so a second address change kept the old pin.
+	 */
+	public function test_save_venue_with_google_regeocodes_when_stored_coords_are_floats() {
+		update_option( 'wpcm_map_select', 'google' );
+		update_option( 'wpcm_google_map_api', 'test-key' );
+		$venue = $this->term( 'wpcm_venue', 'Admin Google Float Coords Venue' );
+		update_option(
+			'taxonomy_term_' . $venue,
+			array(
+				'wpcm_address'   => 'Old Float Road',
+				'wpcm_latitude'  => 50.25,
+				'wpcm_longitude' => -1.5,
+			)
+		);
+		$requests = $this->stub_http( $this->google_found( 51.5, -0.1 ) );
+		$this->set_post(
+			array(
+				'term_meta' => array(
+					'wpcm_address'   => 'New Float Road',
+					'wpcm_latitude'  => '50.25',
+					'wpcm_longitude' => '-1.5',
+					'wpcm_capacity'  => '',
+				),
+			)
+		);
+
+		$this->tax->save_venue_extra_fields( $venue );
+
+		$saved = get_option( 'taxonomy_term_' . $venue );
+		$this->assertCount( 1, $requests );
+		$this->assertEquals( 51.5, $saved['wpcm_latitude'] );
+	}
+
+	/**
+	 * Without a key the picker doesn't load, and the add form is prefilled with
+	 * another venue's coordinates. A new venue must not inherit them.
+	 */
+	public function test_new_venue_without_key_does_not_inherit_prefilled_coords() {
+		update_option( 'wpcm_map_select', 'google' );
+		delete_option( 'wpcm_google_map_api' );
+		$venue    = $this->term( 'wpcm_venue', 'Admin Google No Key Venue' );
+		$requests = $this->stub_http( $this->http_json( array( 'status' => 'REQUEST_DENIED' ) ) );
+		$this->set_post(
+			array(
+				'term_meta' => array(
+					'wpcm_address'   => '9 Nowhere Lane',
+					'wpcm_latitude'  => '51.5386',
+					'wpcm_longitude' => '-0.0166',
+					'wpcm_capacity'  => '',
+				),
+			)
+		);
+
+		$this->tax->save_venue_extra_fields( $venue );
+
+		$saved = get_option( 'taxonomy_term_' . $venue );
+		$this->assertCount( 1, $requests );
+		$this->assertSame( '9 Nowhere Lane', $saved['wpcm_address'] );
+		$this->assertSame( '', $saved['wpcm_latitude'] );
+		$this->assertSame( '', $saved['wpcm_longitude'] );
+	}
+
+	/**
+	 * A failed lookup returns 0,0. That must never be stored.
+	 */
+	public function test_failed_geocode_never_stores_zero_coords() {
+		update_option( 'wpcm_map_select', 'osm' );
+		$venue = $this->term( 'wpcm_venue', 'Admin OSM Failed Venue' );
+		update_option(
+			'taxonomy_term_' . $venue,
+			array(
+				'wpcm_address'   => 'Old Lookup Road',
+				'wpcm_latitude'  => '50.0',
+				'wpcm_longitude' => '-1.0',
+			)
+		);
+		$this->stub_http( $this->http_json( array() ) );
+		$this->set_post(
+			array(
+				'term_meta' => array(
+					'wpcm_address'   => 'Unfindable Road',
+					'wpcm_latitude'  => '',
+					'wpcm_longitude' => '',
+					'wpcm_capacity'  => '',
+				),
+			)
+		);
+
+		$this->tax->save_venue_extra_fields( $venue );
+
+		$saved = get_option( 'taxonomy_term_' . $venue );
+		$this->assertSame( 'Unfindable Road', $saved['wpcm_address'] );
+		$this->assertSame( '', $saved['wpcm_latitude'] );
+		$this->assertSame( '', $saved['wpcm_longitude'] );
+	}
+
+	/**
+	 * Address typed without picking a suggestion: the pin still marks the old address.
+	 * If the lookup fails, clear it rather than keep a pin for the wrong place.
+	 */
+	public function test_failed_geocode_clears_the_old_pin_when_the_address_changed() {
+		update_option( 'wpcm_map_select', 'google' );
+		update_option( 'wpcm_google_map_api', 'test-key' );
+		$venue = $this->term( 'wpcm_venue', 'Admin Google Old Pin Venue' );
+		update_option(
+			'taxonomy_term_' . $venue,
+			array(
+				'wpcm_address'   => 'Old Pin Road',
+				'wpcm_latitude'  => '50.0',
+				'wpcm_longitude' => '-1.0',
+			)
+		);
+		$this->stub_http( $this->http_json( array( 'status' => 'ZERO_RESULTS' ) ) );
+		$this->set_post(
+			array(
+				'term_meta' => array(
+					'wpcm_address'   => 'Typed But Unknown Road',
+					'wpcm_latitude'  => '50.0',
+					'wpcm_longitude' => '-1.0',
+					'wpcm_capacity'  => '',
+				),
+			)
+		);
+
+		$this->tax->save_venue_extra_fields( $venue );
+
+		$saved = get_option( 'taxonomy_term_' . $venue );
+		$this->assertSame( '', $saved['wpcm_latitude'] );
+		$this->assertSame( '', $saved['wpcm_longitude'] );
 	}
 
 	public function test_save_venue_with_osm_geocodes_when_address_changes() {

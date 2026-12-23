@@ -554,38 +554,66 @@ class WPCM_Admin_Taxonomies {
 		$term_meta = self::get_term_options( $term_id );
 		$address   = isset( $term_meta_value['wpcm_address'] ) ? trim( $term_meta_value['wpcm_address'] ) : '';
 
+		$stored_address  = isset( $term_meta['wpcm_address'] ) ? (string) $term_meta['wpcm_address'] : '';
+		$address_changed = $address !== $stored_address;
+
 		if ( 'osm' === $map_service ) {
 			// Geocode when address is set AND (address changed or no coordinates stored).
-			$stored_address = isset( $term_meta['wpcm_address'] ) ? $term_meta['wpcm_address'] : '';
-			$has_coords     = ! empty( $term_meta['wpcm_latitude'] ) && ! empty( $term_meta['wpcm_longitude'] );
-			if ( $address && ( ! $has_coords || $address !== $stored_address ) ) {
-				$location                        = new WPCM_Geocoder( $address );
-				$term_meta_value['wpcm_latitude']  = $location->lat;
-				$term_meta_value['wpcm_longitude'] = $location->lng;
-			} elseif ( $has_coords && $address === $stored_address ) {
-				// Address unchanged and coordinates stored — preserve existing coordinates.
+			$has_coords = ! empty( $term_meta['wpcm_latitude'] ) && ! empty( $term_meta['wpcm_longitude'] );
+			if ( $address && ( ! $has_coords || $address_changed ) ) {
+				$this->apply_geocoded_coords( $term_meta_value, $address, $address_changed, false );
+			} elseif ( $has_coords && ! $address_changed ) {
+				// Address unchanged and coordinates stored: preserve existing coordinates.
 				$term_meta_value['wpcm_latitude']  = $term_meta['wpcm_latitude'];
 				$term_meta_value['wpcm_longitude'] = $term_meta['wpcm_longitude'];
 			}
 		} elseif ( 'google' === $map_service ) {
-			$stored_address = isset( $term_meta['wpcm_address'] ) ? $term_meta['wpcm_address'] : '';
-			$stored_lat     = isset( $term_meta['wpcm_latitude'] ) ? $term_meta['wpcm_latitude'] : '';
-			$stored_lng     = isset( $term_meta['wpcm_longitude'] ) ? $term_meta['wpcm_longitude'] : '';
-			$submitted_lat  = isset( $term_meta_value['wpcm_latitude'] ) ? $term_meta_value['wpcm_latitude'] : '';
-			$submitted_lng  = isset( $term_meta_value['wpcm_longitude'] ) ? $term_meta_value['wpcm_longitude'] : '';
+			$stored_lat    = isset( $term_meta['wpcm_latitude'] ) ? (string) $term_meta['wpcm_latitude'] : '';
+			$stored_lng    = isset( $term_meta['wpcm_longitude'] ) ? (string) $term_meta['wpcm_longitude'] : '';
+			$submitted_lat = isset( $term_meta_value['wpcm_latitude'] ) ? (string) $term_meta_value['wpcm_latitude'] : '';
+			$submitted_lng = isset( $term_meta_value['wpcm_longitude'] ) ? (string) $term_meta_value['wpcm_longitude'] : '';
 
-			// Geocode when no coordinates were submitted (new venue), or when the address changed
-			// but the submitted coordinates are unchanged (picker was disabled — hidden inputs echoed back stale values).
-			$no_coords     = empty( $submitted_lat ) && empty( $submitted_lng );
-			$stale_coords  = $address !== $stored_address && $submitted_lat === $stored_lat && $submitted_lng === $stored_lng;
-			if ( $address && ( $no_coords || $stale_coords ) ) {
-				$location                        = new WPCM_Geocoder( $address );
-				$term_meta_value['wpcm_latitude']  = $location->lat;
-				$term_meta_value['wpcm_longitude'] = $location->lng;
+			// Without an API key the location picker does not load, so the hidden inputs only
+			// echo back what the form was rendered with. On the add form that is another
+			// venue's coordinates, so they can't be trusted for a new or changed address.
+			$picker_works = (bool) get_option( 'wpcm_google_map_api' );
+
+			// Compare as strings: stored values may be floats from the geocoder.
+			$no_coords    = '' === $submitted_lat && '' === $submitted_lng;
+			$stale_coords = $address_changed && $submitted_lat === $stored_lat && $submitted_lng === $stored_lng;
+			$untrusted    = $address_changed && ! $picker_works;
+
+			if ( $address && ( $no_coords || $stale_coords || $untrusted ) ) {
+				$this->apply_geocoded_coords( $term_meta_value, $address, $address_changed, $picker_works && ! $stale_coords );
 			}
 		}
 
 		update_option( 'taxonomy_term_' . $term_id, array_merge( $term_meta, $term_meta_value ) );
+	}
+
+	/**
+	 * Geocode a venue address into the term meta being saved.
+	 *
+	 * A failed lookup returns 0,0, which is never written, or the map would centre
+	 * on the Gulf of Guinea. Instead the submitted coordinates are kept when they can
+	 * be trusted, and cleared when they belong to a previous address.
+	 *
+	 * @param array  $term_meta_value Term meta being saved, updated in place.
+	 * @param string $address         Address to geocode.
+	 * @param bool   $address_changed Whether the address differs from the stored one.
+	 * @param bool   $keep_submitted  Whether the submitted coordinates can be kept on failure.
+	 * @return void
+	 */
+	private function apply_geocoded_coords( &$term_meta_value, $address, $address_changed, $keep_submitted ) {
+		$location = new WPCM_Geocoder( $address );
+
+		if ( (float) $location->lat || (float) $location->lng ) {
+			$term_meta_value['wpcm_latitude']  = $location->lat;
+			$term_meta_value['wpcm_longitude'] = $location->lng;
+		} elseif ( $address_changed && ! $keep_submitted ) {
+			$term_meta_value['wpcm_latitude']  = '';
+			$term_meta_value['wpcm_longitude'] = '';
+		}
 	}
 
 	/**

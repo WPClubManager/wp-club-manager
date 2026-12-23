@@ -133,14 +133,14 @@ class WPCM_Cache_Helper {
 	 * WP_Post object passed by deleted_post (WP 5.5+) so the type can be
 	 * checked even though the row is already gone from the database.
 	 *
-	 * @param int     $post_id Post ID.
-	 * @param WP_Post $post    Post object (available from WP 5.5).
+	 * Before WP 5.5 the hook passes only the ID, and the post is already gone,
+	 * so the cache is bumped for any deletion: a cheap, safe over-invalidation.
+	 *
+	 * @param int          $post_id Post ID.
+	 * @param WP_Post|null $post    Post object (passed from WP 5.5).
 	 */
-	public static function maybe_bump_on_post_deleted( $post_id, $post ) {
-		if ( ! $post instanceof WP_Post ) {
-			return;
-		}
-		if ( in_array( $post->post_type, self::$post_types, true ) ) {
+	public static function maybe_bump_on_post_deleted( $post_id, $post = null ) {
+		if ( ! $post instanceof WP_Post || in_array( $post->post_type, self::$post_types, true ) ) {
 			self::bump_cache_version();
 		}
 	}

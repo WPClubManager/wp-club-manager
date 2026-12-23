@@ -16,6 +16,10 @@ module.exports = function( grunt ) {
 					'assets/js/admin/wpclubmanager_admin.min.js': ['assets/js/admin/wpclubmanager_admin.js'],
 					'assets/js/admin/wpclubmanager_tax_order.min.js': ['assets/js/admin/wpclubmanager_tax_order.js'],
 					'assets/js/admin/wpcm-setup.min.js': ['assets/js/admin/wpcm-setup.js'],
+					// Vendor files patched for jQuery 4. Keep them here so their .min copies are rebuilt.
+					'assets/js/vendor/jquery-chosen/chosen.jquery.min.js': ['assets/js/vendor/jquery-chosen/chosen.jquery.js'],
+					'assets/js/vendor/jquery.timepicker.min.js': ['assets/js/vendor/jquery.timepicker.js'],
+					'assets/js/vendor/jquery-blockui/jquery.blockUI.min.js': ['assets/js/vendor/jquery-blockui/jquery.blockUI.js'],
 				}
 			}
 		},
