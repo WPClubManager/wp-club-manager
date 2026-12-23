@@ -145,8 +145,7 @@ test.describe( 'Admin: clubs', () => {
 		await expect( badge ).not.toContainText( 'http' );
 	} );
 
-	// BUG: Single club page warns when the club has no venue, see findings/e2e.md
-	test.fixme( 'a club without a home venue renders its page without PHP warnings', async ( { page, rest, guard } ) => {
+	test( 'a club without a home venue renders its page without PHP warnings', async ( { page, rest, guard } ) => {
 		const id = await createClub( page, rest, { title: `Nomads ${ uid() }` } );
 		const club = await rest.get( `wp/v2/wpcm_club/${ id }` );
 		await visit( page, club.link );

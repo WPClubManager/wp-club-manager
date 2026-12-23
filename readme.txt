@@ -1,19 +1,23 @@
 === WP Club Manager - WordPress Sports Club Plugin===
-Contributors: wpclubmanager, leonterry, daveyjake
+Contributors: wpclubmanager, polevaultweb
 Tags: club, teams, sport, sports club, club management
-Donate link: https://www.paypal.com/cgi-bin/webscr?cmd=_s-xclick&hosted_button_id=ZGGZXX2EQTZ9E
 Requires at least: 4.9
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable Tag: 2.4.0
+Stable Tag: 2.4.1
 License: GPLv3
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 
 WP Club Manager is easy to set-up and has everything you need to build and manage an amazing sports club website.
 
 == Description ==
-= Build A Pro Sports Club Website With No Hassle =
-WP Club Manager is a sports plugin used to create and manage a club website with WordPress. Quick and easy to set-up, you can manage clubs, player profiles and performance data, staff, sponsors, league tables, keep track of your fixtures and results and loads more.
+= The Sports Club Plugin That's Actively Built =
+WP Club Manager is a multi-sport, club-centred WordPress plugin for building and managing professional sports club websites. Quick to set up and block-ready — all shortcodes are available as native Gutenberg blocks — it covers everything from player profiles and match results to league tables, rosters, and sponsor management. Actively maintained and developed, with regular releases.
+
+Manage multiple clubs, teams, seasons, and competitions in one place. Works in both club mode (single club, multiple teams) and league mode (multiple clubs in a competition).
+
+= Switching from SportsPress? =
+WP Club Manager covers the same core features — players, matches, tables, staff — with a leaner codebase, block editor support, and active development. Import your existing data via CSV and you'll be up and running quickly.
 
 = Endorsed by USA Rugby =
 
@@ -66,7 +70,6 @@ Find extensive [documentation](https://wpclubmanager.com/documentation/) and [fr
 The WP Club Manager plugin has a growing catalogue of themes to add extra functionality and a professional look to your club website. Browse through our collection of [WP Club Manager themes](https://wpclubmanager.com/themes/).
 
 * [Victory Theme](https://wpclubmanager.com/products/victory/)
-* [Scoreline Theme](https://wpclubmanager.com/products/scoreline/)
 
 = Included Languages =
 
@@ -102,7 +105,7 @@ The WP Club Manager plugin has a growing catalogue of themes to add extra functi
 
 Translators can contribute to WP Club Manager translations at [GlotPress](https://translate.wordpress.org/projects/wp-plugins/wp-club-manager).
 
-Extensible, adaptable, and open source — WP Club Manager is created with developers in mind. Contribute on [GitHub](https://github.com/ClubPress/wp-club-manager).
+Extensible, adaptable, and open source — WP Club Manager is created with developers in mind. Contribute on [GitHub](https://github.com/WPClubManager/wp-club-manager).
 
 = Please Rate and Enjoy! =
 Please take a moment to leave a review on WordPress.org. Your feedback is much appreciated and helps towards the continued improvement of WP Club Manager.
@@ -111,9 +114,9 @@ Please take a moment to leave a review on WordPress.org. Your feedback is much a
 
 = Minimum Requirements =
 
-* WordPress 4.7 or greater
-* PHP version 5.2.4 or greater (PHP 7.2 or greater is recommended)
-* MySQL version 5.0 or greater (MySQL 5.6 or greater is recommended)
+* WordPress 4.9 or greater
+* PHP version 7.4 or greater
+* MySQL version 5.6 or greater
 
 = Automatic installation =
 
@@ -133,7 +136,7 @@ Automatic updates should work as expected but as always, it is recommended that 
 
 = Is this plugin suitable for managing a league website? =
 
-Sorry but we are removing support for leagues as from version 3 so we do not recommend using the league feature available in the current version 2 branch!
+Yes. WP Club Manager supports both club mode (a single club with multiple teams) and league mode (multiple clubs competing in a league or competition). Both modes are actively maintained.
 
 = My sport is not supported. How can I add my sport? =
 
@@ -149,7 +152,7 @@ Yes; WP Club Manager will work with any theme, but may require some styling to m
 
 = Where can I report bugs or contribute to the project? =
 
-You can help improve this plugin by reporting any bugs or contributing to the source code at our [Github repository](https://github.com/ClubPress/wpclubmanager).
+You can help improve this plugin by reporting any bugs or contributing to the source code at our [Github repository](https://github.com/WPClubManager/wp-club-manager).
 
 = How can I report security bugs? =
 
@@ -170,6 +173,10 @@ You can report security bugs through the Patchstack Vulnerability Disclosure Pro
 11. Front-end League Table
 
 == Changelog ==
+
+= 2.4.1 - 21st December 2026 =
+
+* Fix: The Staff role no longer has user management or unfiltered HTML capabilities.
 
 = 2.4.0 - 25th May 2026 =
 

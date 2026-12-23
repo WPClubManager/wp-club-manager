@@ -106,10 +106,10 @@ class WPCM_Meta_Box_Player_Users {
 			$is_admin = self::has_administrator_role( $user_id );
 
 			if ( ! $is_admin && $user_id > 0 ) {
-				wp_update_user( array(
-					'ID'   => $user_id,
-					'role' => 'player',
-				) );
+				$user_obj = get_userdata( $user_id );
+				if ( $user_obj ) {
+					$user_obj->add_role( 'player' );
+				}
 			}
 			wpcm_link_player_to_user( $post_id, $user_id );
 		}

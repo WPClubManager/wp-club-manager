@@ -103,14 +103,15 @@ test.describe( 'iCal feed', () => {
 		expect( none ).toContain( 'END:VCALENDAR' );
 	} );
 
-	// BUG: iCal SUMMARY carries HTML entities for club names with & or quotes, see findings/e2e.md
-	test.fixme( 'club names with an ampersand or apostrophe are plain text in the SUMMARY', async ( { page, rest } ) => {
+	test( 'club names with an ampersand or apostrophe are plain text in the SUMMARY', async ( { page, rest } ) => {
 		const name = `Bob & Son's ${ ds.u }`;
+		// WordPress texturizes ASCII apostrophes to the typographic right single quotation mark (U+2019).
+		const expectedName = name.replace( /'/g, '\u2019' );
 		const club = await rest.createPost( 'wpcm_club', { title: name, status: 'publish' } );
 		const match = await createMatch( page, rest, { home: ds.home, away: club.id, date: isoDate( 20 ), time: '15:00', comp: ds.comp, season: ds.season, team: ds.team } );
 		const ev = eventFor( ( await feed( page.request ) ).body, match );
 		expect( ev, 'VEVENT' ).toBeTruthy();
-		expect( ev ).toContain( `SUMMARY:${ ds.names.home } vs ${ name }` );
+		expect( ev ).toContain( `SUMMARY:${ ds.names.home } vs ${ expectedName }` );
 		expect( ev ).not.toMatch( /&amp;|&#\d+;/ );
 	} );
 } );

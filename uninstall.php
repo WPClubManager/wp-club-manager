@@ -14,6 +14,10 @@ if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
 	exit();
 }
 
+if ( get_option( 'wpcm_delete_data_on_uninstall' ) !== 'yes' ) {
+	return;
+}
+
 global $wpdb, $wp_roles;
 
 // Roles + caps

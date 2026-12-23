@@ -1,0 +1,47 @@
+name: Minify Check
+
+on:
+  pull_request:
+    paths:
+      - "assets/js/**/*.js"
+      - "!assets/js/**/*.min.js"
+      - "assets/js/**/*.min.js"
+      - "Gruntfile.js"
+      - "package.json"
+      - ".github/workflows/minify-check.yml"
+  push:
+    branches:
+      - main
+      - develop
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  stale-minified:
+    name: Check stale minified JS
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install dependencies
+        run: npm install --legacy-peer-deps --ignore-scripts
+
+      - name: Regenerate minified files
+        run: ./node_modules/.bin/grunt uglify
+
+      - name: Fail if any .min.js is stale
+        run: |
+          if ! git diff --exit-code assets/js/; then
+            echo ""
+            echo "ERROR: One or more .min.js files are out of date with their sources."
+            echo "Run 'grunt uglify' locally and commit the updated .min.js files."
+            exit 1
+          fi

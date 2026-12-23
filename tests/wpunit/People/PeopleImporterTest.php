@@ -371,13 +371,28 @@ class PeopleImporterTest extends WPCMTestCase {
 		$this->assertSame( 60, $importer->bump_request_timeout( 5 ) );
 	}
 
+	/**
+	 * CR-only line endings (classic Mac format) must parse correctly without
+	 * ini_set('auto_detect_line_endings'), which was deprecated in PHP 8.1.
+	 */
 	public function test_preview_parses_cr_only_line_endings() {
 		$importer = new WPCM_Club_Importer();
-		// CR-only line endings (classic Mac format) must parse identically to LF.
-		$html = $this->preview( $importer, $this->csv( "Name,Venue\rFC Test,Wembley\r" ) );
+		$html     = $this->preview( $importer, $this->csv( "Name,Venue\rBarcelona,Nou Camp\r" ) );
 
-		$this->assertStringContainsString( 'value="FC Test"', $html );
-		$this->assertStringContainsString( 'value="Wembley"', $html );
+		$this->assertSame( 1, $importer->imported );
+		$this->assertStringContainsString( 'value="Barcelona"', $html );
+		$this->assertStringContainsString( 'value="Nou Camp"', $html );
+	}
+
+	/**
+	 * CRLF line endings (Windows format) must parse correctly.
+	 */
+	public function test_preview_parses_crlf_line_endings() {
+		$importer = new WPCM_Club_Importer();
+		$html     = $this->preview( $importer, $this->csv( "Name,Venue\r\nBarcelona,Nou Camp\r\n" ) );
+
+		$this->assertSame( 1, $importer->imported );
+		$this->assertStringContainsString( 'value="Barcelona"', $html );
 	}
 
 	/**

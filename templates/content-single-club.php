@@ -24,7 +24,7 @@ $details['venue'] = wp_parse_args(
 		'capacity'    => false,
 	)
 );
-$primary_color_bg = ( $details['primary_color'] ) ? ' style="background-color:' . $details['primary_color'] . ';color:#fff;text-shadow: 0 0 3px #000;"' : '';
+$primary_color_bg = $details['primary_color'] ? ' style="background-color:' . esc_attr( $details['primary_color'] ) . ';color:#fff;text-shadow: 0 0 3px #000;"' : '';
 
 do_action( 'wpclubmanager_before_single_club' ); ?>
 
@@ -38,7 +38,7 @@ do_action( 'wpclubmanager_before_single_club' ); ?>
 				if ( has_post_thumbnail() ) {
 					the_post_thumbnail( 'crest-medium' );
 				} else {
-					apply_filters( 'wpclubmanager_club_image', sprintf( '<img src="%s" alt="Placeholder" />', wpcm_placeholder_img_src() ), $post->ID );
+					echo apply_filters( 'wpclubmanager_club_image', sprintf( '<img src="%s" alt="Placeholder" />', wpcm_placeholder_img_src() ), $post->ID ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 				}
 				?>
 			</span>
@@ -53,10 +53,12 @@ do_action( 'wpclubmanager_before_single_club' ); ?>
 						<td><?php echo esc_html( $details['formed'] ); ?></td>
 					</tr>
 				<?php } ?>
+				<?php if ( $details['venue']['name'] ) { ?>
 				<tr>
 					<th><?php esc_html_e( 'Ground', 'wp-club-manager' ); ?></th>
 					<td><?php echo esc_html( $details['venue']['name'] ); ?></td>
 				</tr>
+				<?php } ?>
 
 				<?php
 				if ( $details['venue']['capacity'] ) {
@@ -144,17 +146,17 @@ do_action( 'wpclubmanager_before_single_club' ); ?>
 			?>
 
 			<ul class="wpcm-h2h-list">
-				<li class="wpcm-h2h-list-p"<?php echo esc_attr( $primary_color_bg ); ?>>
-					<span class="wpcm-h2h-list-count"><?php echo esc_html( $outcome['total'] ); ?></span> <span class="wpcm-h2h-list-desc"><?php __( 'games', 'wp-club-manager' ); ?></span>
+				<li class="wpcm-h2h-list-p"<?php echo $primary_color_bg; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>>
+					<span class="wpcm-h2h-list-count"><?php echo esc_html( $outcome['total'] ); ?></span> <span class="wpcm-h2h-list-desc"><?php echo esc_html__( 'games', 'wp-club-manager' ); ?></span>
 				</li>
-				<li class="wpcm-h2h-list-w"<?php echo esc_attr( $primary_color_bg ); ?>>
-					<span class="wpcm-h2h-list-count"><?php echo esc_html( $outcome['wins'] ); ?></span> <span class="wpcm-h2h-list-desc"><?php __( 'wins', 'wp-club-manager' ); ?></span>
+				<li class="wpcm-h2h-list-w"<?php echo $primary_color_bg; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>>
+					<span class="wpcm-h2h-list-count"><?php echo esc_html( $outcome['wins'] ); ?></span> <span class="wpcm-h2h-list-desc"><?php echo esc_html__( 'wins', 'wp-club-manager' ); ?></span>
 				</li>
-				<li class="wpcm-h2h-list-d"<?php echo esc_attr( $primary_color_bg ); ?>>
-					<span class="wpcm-h2h-list-count"><?php echo esc_html( $outcome['draws'] ); ?></span> <span class="wpcm-h2h-list-desc"><?php __( 'draws', 'wp-club-manager' ); ?></span>
+				<li class="wpcm-h2h-list-d"<?php echo $primary_color_bg; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>>
+					<span class="wpcm-h2h-list-count"><?php echo esc_html( $outcome['draws'] ); ?></span> <span class="wpcm-h2h-list-desc"><?php echo esc_html__( 'draws', 'wp-club-manager' ); ?></span>
 				</li>
-				<li class="wpcm-h2h-list-l"<?php echo esc_attr( $primary_color_bg ); ?>>
-					<span class="wpcm-h2h-list-count"><?php echo esc_html( $outcome['losses'] ); ?></span> <span class="wpcm-h2h-list-desc"><?php __( 'losses', 'wp-club-manager' ); ?></span>
+				<li class="wpcm-h2h-list-l"<?php echo $primary_color_bg; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>>
+					<span class="wpcm-h2h-list-count"><?php echo esc_html( $outcome['losses'] ); ?></span> <span class="wpcm-h2h-list-desc"><?php echo esc_html__( 'losses', 'wp-club-manager' ); ?></span>
 				</li>
 			</ul>
 

@@ -90,7 +90,7 @@
             
             //If maximum length is required
             if (options.maxLength>0) {
-				$(textInputSelector).keyup(function () {
+				$(textInputSelector).on('keyup', function () {
 					if($(this).val().length>options.maxLength) {
 						var TempVal=$(this).val();
 						$(this).data('val', TempVal.substring(0,options.maxLength));
@@ -129,7 +129,7 @@
             // });
 
             //Attach an event to expand the select list if the user presses Alt + DownArrow
-            $(textInputSelector).keydown(function (event) {
+            $(textInputSelector).on('keydown', function (event) {
                 var list = $(this).parent().parent().next();
 
                 if (event.which === 40 && event.altKey) {

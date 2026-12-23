@@ -199,8 +199,7 @@ test.describe( 'Admin: players', () => {
 		await expect( page.locator( 'span[data-index="appearances"]' ).first() ).toHaveText( '0' );
 	} );
 
-	// BUG: Taxonomy dropdowns never print their empty hidden input, see findings/e2e.md
-	test.fixme( 'removing every position from a player clears them', async ( { page, rest } ) => {
+	test( 'removing every position from a player clears them', async ( { page, rest } ) => {
 		const u = uid();
 		const keeper = await addTerm( page, rest, 'wpcm_position', `Keeper ${ u }` );
 		const id = await createPlayer( page, rest, { first: 'Former', last: `Keeper${ u }`, positions: [ keeper ] } );

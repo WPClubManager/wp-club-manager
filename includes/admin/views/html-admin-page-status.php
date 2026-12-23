@@ -39,11 +39,11 @@ if ( ! defined( 'ABSPATH' ) ) {
 					<tbody>
 						<tr>
 							<td data-export-label="Home URL"><?php esc_html_e( 'Home URL', 'wp-club-manager' ); ?>:</td>
-							<td><?php esc_html( form_option( 'home' ) ); ?></td>
+							<td><?php echo esc_url( (string) get_option( 'home' ) ); ?></td>
 						</tr>
 						<tr>
 							<td data-export-label="Site URL"><?php esc_html_e( 'Site URL', 'wp-club-manager' ); ?>:</td>
-							<td><?php esc_url( form_option( 'siteurl' ) ); ?></td>
+							<td><?php echo esc_url( (string) get_option( 'siteurl' ) ); ?></td>
 						</tr>
 						<tr>
 							<td data-export-label="WPCM Version"><?php esc_html_e( 'WPCM Version', 'wp-club-manager' ); ?>:</td>
@@ -51,7 +51,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 						</tr>
 						<tr>
 							<td data-export-label="WP Version"><?php esc_html_e( 'WP Version', 'wp-club-manager' ); ?>:</td>
-							<td><?php esc_html( bloginfo( 'version' ) ); ?></td>
+							<td><?php echo esc_html( get_bloginfo( 'version' ) ); ?></td>
 						</tr>
 						<tr>
 							<td data-export-label="WP Multisite"><?php esc_html_e( 'WP Multisite', 'wp-club-manager' ); ?>:</td>
@@ -441,7 +441,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 <script type="text/javascript">
 
-	jQuery( 'a.debug-report' ).click( function() {
+	jQuery( 'a.debug-report' ).on('click', function() {
 
 		var report = '';
 
@@ -450,15 +450,15 @@ if ( ! defined( 'ABSPATH' ) ) {
 			if ( jQuery( this ).is('thead') ) {
 
 				var label = jQuery( this ).find( 'th:eq(0)' ).data( 'export-label' ) || jQuery( this ).text();
-				report = report + "\n### " + jQuery.trim( label ) + " ###\n\n";
+				report = report + "\n### " + ( '' + label ).trim() + " ###\n\n";
 
 			} else {
 
 				jQuery('tr', jQuery( this ) ).each(function(){
 
 					var label       = jQuery( this ).find( 'td:eq(0)' ).data( 'export-label' ) || jQuery( this ).find( 'td:eq(0)' ).text();
-					var the_name    = jQuery.trim( label ).replace( /(<([^>]+)>)/ig, '' ); // Remove HTML
-					var the_value   = jQuery.trim( jQuery( this ).find( 'td:eq(1)' ).text() );
+					var the_name    = ( '' + label ).trim().replace( /(<([^>]+)>)/ig, '' ); // Remove HTML
+					var the_value   = jQuery( this ).find( 'td:eq(1)' ).text().trim();
 					var value_array = the_value.split( ', ' );
 
 					if ( value_array.length > 1 ) {
@@ -493,10 +493,12 @@ if ( ! defined( 'ABSPATH' ) ) {
 	});
 
 	jQuery( document ).ready( function ( $ ) {
-		$( 'body' ).on( 'copy', '#copy-for-support', function ( e ) {
-			e.clipboardData.clearData();
-			e.clipboardData.setData( 'text/plain', $( '#debug-report textarea' ).val() );
+		$( '#copy-for-support' ).on( 'click', function ( e ) {
 			e.preventDefault();
+			var text = $( '#debug-report textarea' ).val();
+			if ( navigator.clipboard && navigator.clipboard.writeText ) {
+				navigator.clipboard.writeText( text );
+			}
 		});
 
 	});

@@ -75,6 +75,11 @@ class WPCM_Meta_Box_Staff_Details {
 					<p>
 				<label><?php esc_html_e( 'Job Title', 'wp-club-manager' ); ?></label>
 				<?php
+				// Hidden marker: lets save() detect when the form was submitted
+				// with no jobs selected so it can clear the taxonomy.
+				?>
+				<input type="hidden" name="_wpcm_jobs_submitted" value="1">
+				<?php
 					$args = array(
 						'taxonomy'    => 'wpcm_jobs',
 						'name'        => 'tax_input[wpcm_jobs][]',
@@ -154,6 +159,15 @@ class WPCM_Meta_Box_Staff_Details {
 			if ( isset( $_POST[ $key ] ) ) {
 				update_post_meta( $post_id, $key, sanitize_text_field( wp_unslash( $_POST[ $key ] ) ) );
 			}
+		}
+
+		// When the jobs form was submitted but nothing was selected, WordPress's
+		// tax_input mechanism never receives the key (browser omits unselected
+		// multiple-select values), so terms are left unchanged.  Detect that
+		// case here and clear them explicitly.
+		if ( isset( $_POST['_wpcm_jobs_submitted'] ) && ! isset( $_POST['tax_input']['wpcm_jobs'] ) // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified above.
+			&& current_user_can( 'assign_wpcm_staff_terms' ) ) {
+			wp_set_post_terms( $post_id, array(), 'wpcm_jobs' );
 		}
 
 		do_action( 'wpclubmanager_after_admin_staff_save', $post_id );

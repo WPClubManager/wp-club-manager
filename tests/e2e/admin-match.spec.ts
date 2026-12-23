@@ -271,8 +271,7 @@ test.describe( 'Admin: matches', () => {
 		await expect( page.locator( '.wpcm-lineup-table tr', { hasText: `Captain${ s.u }` } ) ).toContainText( '(c)' );
 	} );
 
-	// BUG: Club, staff and match fields cannot be cleared, see findings/e2e.md
-	test.fixme( 'unticking Neutral and clearing round, referee and attendance persist', async ( { page, rest } ) => {
+	test( 'unticking Neutral and clearing round, referee and attendance persist', async ( { page, rest } ) => {
 		const s = await matchSetup( page, rest );
 		const id = await createMatch( page, rest, {
 			home: s.home,

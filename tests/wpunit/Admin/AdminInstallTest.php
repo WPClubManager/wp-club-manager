@@ -102,9 +102,8 @@ class AdminInstallTest extends WPCMTestCase {
 	}
 
 	/**
-	 * Characterisation (see findings): the Staff role carries edit_users, list_users and
-	 * unfiltered_html. wpcm_modify_map_meta_cap() stops Staff editing administrators, but
-	 * Staff can still edit every other account, including editors.
+	 * Staff is content-only: they must not be able to edit or list users, and must not have
+	 * unfiltered_html.
 	 */
 	public function test_staff_role_user_editing_scope() {
 		$admin_id  = self::factory()->user->create( array( 'role' => 'administrator' ) );
@@ -112,8 +111,50 @@ class AdminInstallTest extends WPCMTestCase {
 		$staff_id  = self::factory()->user->create( array( 'role' => 'staff' ) );
 		wp_set_current_user( $staff_id );
 
-		$this->assertFalse( current_user_can( 'edit_user', $admin_id ) );
-		$this->assertTrue( current_user_can( 'edit_user', $editor_id ), 'Proposed: drop edit_users/list_users/level_9 from the Staff role.' );
+		$this->assertFalse( current_user_can( 'edit_user', $admin_id ), 'Staff cannot edit administrators.' );
+		$this->assertFalse( current_user_can( 'edit_user', $editor_id ), 'Staff cannot edit other users.' );
+		$this->assertFalse( current_user_can( 'list_users' ), 'Staff cannot list users.' );
+		$this->assertFalse( current_user_can( 'unfiltered_html' ), 'Staff cannot use unfiltered HTML.' );
+	}
+
+	/** Custom caps added to staff or player survive a call to install(). */
+	public function test_create_roles_is_additive_preserving_custom_caps() {
+		$installer = $this->installer();
+		$installer->remove_roles();
+		$installer->create_roles();
+
+		// Add a custom capability (simulating a role-editor plugin).
+		$staff = get_role( 'staff' );
+		$staff->add_cap( 'custom_site_capability' );
+		$player = get_role( 'player' );
+		$player->add_cap( 'read_premium_content' );
+
+		// A second install() call must not wipe those custom caps.
+		$installer->install();
+
+		$roles = wp_roles()->roles;
+		$this->assertArrayHasKey( 'custom_site_capability', $roles['staff']['capabilities'], 'Custom staff cap preserved.' );
+		$this->assertArrayHasKey( 'read_premium_content', $roles['player']['capabilities'], 'Custom player cap preserved.' );
+	}
+
+	/** The 2.4.1 update routine strips the five over-broad caps from an existing staff role. */
+	public function test_update_2_4_1_removes_old_staff_caps() {
+		// Seed the old, over-broad caps onto staff.
+		$installer = $this->installer();
+		$installer->remove_roles();
+		$installer->create_roles();
+		$staff = get_role( 'staff' );
+		foreach ( array( 'edit_users', 'list_users', 'unfiltered_html', 'level_9', 'level_8' ) as $cap ) {
+			$staff->add_cap( $cap );
+		}
+
+		// Run the update routine.
+		include WPCM()->plugin_path() . '/includes/updates/wpclubmanager-update-2-4-1.php';
+
+		$roles = wp_roles()->roles;
+		foreach ( array( 'edit_users', 'list_users', 'unfiltered_html', 'level_9', 'level_8' ) as $cap ) {
+			$this->assertArrayNotHasKey( $cap, $roles['staff']['capabilities'], "{$cap} removed by update routine." );
+		}
 	}
 
 	// ---------------------------------------------------------------------
@@ -374,11 +415,24 @@ class AdminInstallTest extends WPCMTestCase {
 		$this->assertNull( get_term( $venue, 'wpcm_venue' ) );
 	}
 
-	/**
-	 * Characterisation: uninstall.php always removes all data. Proposed: make this opt-in.
-	 */
-	public function test_uninstall_removes_roles_and_data() {
+	public function test_uninstall_keeps_data_when_option_is_off() {
 		$ids = $this->seed_plugin_data();
+		update_option( 'wpcm_delete_data_on_uninstall', 'no' );
+		if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
+			define( 'WP_UNINSTALL_PLUGIN', 'wp-club-manager/wpclubmanager.php' );
+		}
+
+		include WPCM()->plugin_path() . '/uninstall.php';
+
+		$this->assertNotNull( get_role( 'staff' ), 'Roles are preserved when opt-in is off.' );
+		$this->assertNotNull( get_role( 'player' ), 'Roles are preserved when opt-in is off.' );
+		$this->assertNotNull( get_post( $ids['club'] ), 'Posts are preserved when opt-in is off.' );
+		$this->assertNotFalse( get_option( 'wpclubmanager_installed' ), 'Options are preserved when opt-in is off.' );
+	}
+
+	public function test_uninstall_removes_roles_and_data_when_option_is_on() {
+		$ids = $this->seed_plugin_data();
+		update_option( 'wpcm_delete_data_on_uninstall', 'yes' );
 		if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
 			define( 'WP_UNINSTALL_PLUGIN', 'wp-club-manager/wpclubmanager.php' );
 		}

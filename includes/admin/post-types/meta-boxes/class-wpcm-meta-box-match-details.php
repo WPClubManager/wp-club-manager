@@ -178,6 +178,7 @@ class WPCM_Meta_Box_Match_Details {
 				<p>
 					<label><?php esc_html_e( 'Referee', 'wp-club-manager' ); ?></label>
 					<select name='wpcm_referee' id="wpcm_referee" class="combify-input">
+						<option value=""<?php echo ( '' === $referee ? ' selected' : '' ); ?>></option>
 						<?php
 						foreach ( $option_list as $option ) {
 							?>

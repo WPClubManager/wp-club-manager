@@ -181,14 +181,212 @@ class AdminTaxonomiesTest extends WPCMTestCase {
 			)
 		);
 
-		// WPCM_Geocoder uses curl/file_get_contents directly, so it cannot be stubbed: if it were
-		// called here the test would make a real request. Showing the edit form must not geocode.
+		$requests = $this->stub_http( $this->http_json( array( 'status' => 'OK', 'results' => array() ) ) );
+
 		ob_start();
 		$this->tax->venue_edit_extra_fields( get_term( $venue ) );
 		$html = ob_get_clean();
 
+		$this->assertCount( 0, $requests, 'Edit screen must not geocode when coordinates are stored.' );
 		$this->assertStringContainsString( 'value="51.5"', $html );
 		$this->assertStringContainsString( 'value="1 High St"', $html );
+	}
+
+	public function test_venue_edit_screen_never_geocodes_even_without_coordinates() {
+		update_option( 'wpcm_map_select', 'google' );
+		$venue = $this->term( 'wpcm_venue', 'Admin No Coords Venue' );
+		update_option(
+			'taxonomy_term_' . $venue,
+			array( 'wpcm_address' => '5 Test Road, Hull' )
+		);
+
+		$requests = $this->stub_http( $this->http_json( array( 'status' => 'OK', 'results' => array() ) ) );
+
+		ob_start();
+		$this->tax->venue_edit_extra_fields( get_term( $venue ) );
+		ob_get_clean();
+
+		$this->assertCount( 0, $requests, 'Edit screen must never geocode, even when no coordinates are stored.' );
+	}
+
+	// ---------------------------------------------------------------------
+	// Geocode-on-save
+	// ---------------------------------------------------------------------
+
+	public function test_save_venue_with_google_geocodes_when_no_coordinates_submitted() {
+		update_option( 'wpcm_map_select', 'google' );
+		$venue    = $this->term( 'wpcm_venue', 'Admin Google Geocode Venue' );
+		$requests = $this->stub_http(
+			$this->http_json(
+				array(
+					'status'  => 'OK',
+					'results' => array(
+						array(
+							'geometry' => array(
+								'location' => array(
+									'lat' => 53.74,
+									'lng' => -0.33,
+								),
+							),
+						),
+					),
+				)
+			)
+		);
+		$this->set_post(
+			array(
+				'term_meta' => array(
+					'wpcm_address'   => '1 Boothferry Road, Hull',
+					'wpcm_latitude'  => '',
+					'wpcm_longitude' => '',
+					'wpcm_capacity'  => '25000',
+				),
+			)
+		);
+
+		$this->tax->save_venue_extra_fields( $venue );
+
+		$saved = get_option( 'taxonomy_term_' . $venue );
+		$this->assertCount( 1, $requests, 'Should geocode once when no coordinates are submitted.' );
+		$this->assertEquals( 53.74, $saved['wpcm_latitude'] );
+		$this->assertEquals( -0.33, $saved['wpcm_longitude'] );
+	}
+
+	public function test_save_venue_with_google_does_not_geocode_when_coordinates_submitted() {
+		update_option( 'wpcm_map_select', 'google' );
+		$venue    = $this->term( 'wpcm_venue', 'Admin Google Picker Venue' );
+		$requests = $this->stub_http( $this->http_json( array( 'status' => 'OK', 'results' => array() ) ) );
+		$this->set_post(
+			array(
+				'term_meta' => array(
+					'wpcm_address'   => '1 Boothferry Road, Hull',
+					'wpcm_latitude'  => '53.74',
+					'wpcm_longitude' => '-0.33',
+					'wpcm_capacity'  => '25000',
+				),
+			)
+		);
+
+		$this->tax->save_venue_extra_fields( $venue );
+
+		$saved = get_option( 'taxonomy_term_' . $venue );
+		$this->assertCount( 0, $requests, 'Should not geocode when picker already supplied coordinates.' );
+		$this->assertSame( '53.74', $saved['wpcm_latitude'] );
+	}
+
+	public function test_save_venue_with_google_geocodes_when_address_changed_and_coords_are_stale() {
+		update_option( 'wpcm_map_select', 'google' );
+		$venue = $this->term( 'wpcm_venue', 'Admin Google Stale Coords Venue' );
+		update_option(
+			'taxonomy_term_' . $venue,
+			array(
+				'wpcm_address'   => 'Old Road',
+				'wpcm_latitude'  => '50.0',
+				'wpcm_longitude' => '-1.0',
+			)
+		);
+		$requests = $this->stub_http(
+			$this->http_json(
+				array(
+					'status'  => 'OK',
+					'results' => array(
+						array(
+							'geometry' => array(
+								'location' => array(
+									'lat' => 51.5,
+									'lng' => -0.1,
+								),
+							),
+						),
+					),
+				)
+			)
+		);
+		$this->set_post(
+			array(
+				'term_meta' => array(
+					'wpcm_address'   => 'New Road',
+					'wpcm_latitude'  => '50.0',
+					'wpcm_longitude' => '-1.0',
+					'wpcm_capacity'  => '',
+				),
+			)
+		);
+
+		$this->tax->save_venue_extra_fields( $venue );
+
+		$saved = get_option( 'taxonomy_term_' . $venue );
+		$this->assertCount( 1, $requests, 'Should geocode when address changed but submitted coords match stored (picker was disabled).' );
+		$this->assertEquals( 51.5, $saved['wpcm_latitude'] );
+	}
+
+	public function test_save_venue_with_osm_geocodes_when_address_changes() {
+		update_option( 'wpcm_map_select', 'osm' );
+		$venue = $this->term( 'wpcm_venue', 'Admin OSM Change Venue' );
+		update_option(
+			'taxonomy_term_' . $venue,
+			array(
+				'wpcm_address'   => 'Old Road',
+				'wpcm_latitude'  => '50.0',
+				'wpcm_longitude' => '-1.0',
+			)
+		);
+		$requests = $this->stub_http(
+			$this->http_json(
+				array(
+					array(
+						'lat' => '53.4',
+						'lon' => '-2.9',
+					),
+				)
+			)
+		);
+		$this->set_post(
+			array(
+				'term_meta' => array(
+					'wpcm_address'   => 'New Road',
+					'wpcm_latitude'  => '',
+					'wpcm_longitude' => '',
+					'wpcm_capacity'  => '',
+				),
+			)
+		);
+
+		$this->tax->save_venue_extra_fields( $venue );
+
+		$saved = get_option( 'taxonomy_term_' . $venue );
+		$this->assertCount( 1, $requests, 'Should geocode once when address changed.' );
+		$this->assertEquals( 53.4, $saved['wpcm_latitude'] );
+	}
+
+	public function test_save_venue_with_osm_skips_geocode_when_address_unchanged_and_coords_stored() {
+		update_option( 'wpcm_map_select', 'osm' );
+		$venue = $this->term( 'wpcm_venue', 'Admin OSM Unchanged Venue' );
+		update_option(
+			'taxonomy_term_' . $venue,
+			array(
+				'wpcm_address'   => 'Same Road',
+				'wpcm_latitude'  => '50.0',
+				'wpcm_longitude' => '-1.0',
+			)
+		);
+		$requests = $this->stub_http( $this->http_json( array() ) );
+		$this->set_post(
+			array(
+				'term_meta' => array(
+					'wpcm_address'   => 'Same Road',
+					'wpcm_latitude'  => '',
+					'wpcm_longitude' => '',
+					'wpcm_capacity'  => '',
+				),
+			)
+		);
+
+		$this->tax->save_venue_extra_fields( $venue );
+
+		$saved = get_option( 'taxonomy_term_' . $venue );
+		$this->assertCount( 0, $requests, 'Should not geocode when address unchanged and coordinates are stored.' );
+		$this->assertSame( '50.0', $saved['wpcm_latitude'] );
 	}
 
 	public function test_edit_fields_escape_stored_values() {

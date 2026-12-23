@@ -62,8 +62,7 @@ test.describe( 'Shortcodes', () => {
 		await expect( page.locator( '.sc-limit .wpcm-view-link' ) ).toHaveText( 'More matches' );
 	} );
 
-	// BUG: [match_list] ignores show_venue and show_team, see findings/e2e.md
-	test.fixme( '[match_list] show_venue and show_team add the venue and team', async ( { page, rest } ) => {
+	test( '[match_list] show_venue and show_team add the venue and team', async ( { page, rest } ) => {
 		await render( page, rest, `[match_list season="${ ds.season }" show_venue="1" show_team="1"]` );
 		await expect( page.locator( '.wpcm-matches-list' ) ).toContainText( ds.names.venue );
 		await expect( page.locator( '.wpcm-matches-list' ) ).toContainText( ds.names.team );
@@ -87,8 +86,7 @@ test.describe( 'Shortcodes', () => {
 		await expect( cal.locator( '.wpcm-calendar-match-teams' ).first() ).toContainText( /DSU v DSR|DSR v DSU/ );
 	} );
 
-	// BUG: [match_opponents] ignores the opponent id in club mode, see findings/e2e.md
-	test.fixme( '[match_opponents] lists the matches against one club', async ( { page, rest } ) => {
+	test( '[match_opponents] lists the matches against one club', async ( { page, rest } ) => {
 		await render( page, rest, `[match_opponents id="${ ds.away }" title="Head to head"]` );
 		const list = page.locator( '.wpcm-fixtures-shortcode' );
 		await expect( list ).toContainText( 'Head to head' );

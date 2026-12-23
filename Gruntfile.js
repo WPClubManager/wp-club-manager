@@ -105,7 +105,7 @@ module.exports = function( grunt ) {
 	grunt.registerTask( 'default', ['js', 'css'] );
 	grunt.registerTask( 'do_pot', ['makepot'] );
 
-	grunt.registerTask( 'build', ['clean:main', 'copy', 'clean:build', 'compress'] );
+	grunt.registerTask( 'build', ['uglify', 'clean:main', 'copy', 'clean:build', 'compress'] );
 
 	grunt.util.linefeed = '\n';
 };

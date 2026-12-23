@@ -33,9 +33,16 @@ class WPCM_Shortcode_League_Table {
 		$abbr      = ( isset( $atts['abbr'] ) ? $atts['abbr'] : 0 );
 		$thumb     = ( isset( $atts['thumb'] ) ? $atts['thumb'] : 1 );
 		$link_club = ( isset( $atts['link_club'] ) ? $atts['link_club'] : 1 );
-		$type      = ( isset( $atts['type'] ) ? $atts['type'] : '' );
-		$notes     = ( isset( $atts['notes'] ) ? $atts['notes'] : 0 );
-		$columns   = ( isset( $atts['columns'] ) ? $atts['columns'] : get_option( 'wpcm_standings_columns_display' ) );
+		$type = ( isset( $atts['type'] ) ? $atts['type'] : '' );
+		// show_notes takes precedence; fall back to legacy notes attribute from widget/block.
+		if ( isset( $atts['show_notes'] ) ) {
+			$show_notes = $atts['show_notes'];
+		} elseif ( isset( $atts['notes'] ) ) {
+			$show_notes = ( '' !== (string) $atts['notes'] && '0' !== (string) $atts['notes'] ) ? 1 : 0;
+		} else {
+			$show_notes = 1;
+		}
+		$columns = ( isset( $atts['columns'] ) ? $atts['columns'] : get_option( 'wpcm_standings_columns_display' ) );
 		$linktext  = ( isset( $atts['linktext'] ) ? $atts['linktext'] : '' );
 		$linkpage  = ( isset( $atts['linkpage'] ) ? $atts['linkpage'] : '' );
 
@@ -54,10 +61,6 @@ class WPCM_Shortcode_League_Table {
 		if ( '' === $link_club && 'widget' !== $type ) {
 			$link_club = 1;
 		}
-		if ( '' === $notes ) {
-			$notes = 0;
-		}
-
 		$disable_cache = get_option( 'wpcm_disable_cache' );
 		if ( 'no' === $disable_cache && 'widget' !== $type ) {
 			// Key the cache on names and values: thumb="0" and link_club="0" must not share an entry.
@@ -213,6 +216,7 @@ class WPCM_Shortcode_League_Table {
 				'team_label'   => $team_label,
 				'default_club' => $default_club,
 				'notes'        => $notes,
+				'show_notes'   => $show_notes,
 				'linkpage'     => $linkpage,
 				'linktext'     => $linktext,
 			) );
@@ -221,7 +225,6 @@ class WPCM_Shortcode_League_Table {
 			wp_reset_postdata();
 			if ( 'no' === $disable_cache && 'widget' !== $type ) {
 				set_transient( $transient_name, $output, 4 * WEEK_IN_SECONDS );
-				do_action( 'update_plugin_transient_keys', $transient_name );
 			}
 		}
 

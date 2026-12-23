@@ -27,10 +27,6 @@ export const KNOWN_ISSUES: KnownIssue[] = [
 		finding: 'Shortcode button language file throws a JS error on every classic edit screen',
 	},
 	{
-		pattern: /strpos\(\): Passing null to parameter #1 \(\$haystack\) of type string is deprecated in \S*wpcm-formatting-functions\.php/,
-		finding: 'wpcm_dropdown_taxonomies() passes null to strpos() (PHP 8.1+)',
-	},
-	{
 		pattern: /Hook block_categories is (<strong>)?deprecated/,
 		finding: 'Block editor raises a deprecated block_categories hook notice',
 	},
@@ -48,6 +44,7 @@ const CORE_NOISE: RegExp[] = [
 	/Permissions policy violation: unload is not allowed/,
 	// WordPress 6.8+ admin view transitions when navigating mid-transition.
 	/Transition was aborted because of invalid state/,
+	/Transition was skipped/,
 	/ViewTransition/,
 ];
 
@@ -81,6 +78,7 @@ function sameOrigin( url: string ): boolean {
 export class ErrorGuard {
 	php: string[] = [];
 	js: string[] = [];
+	migrate: string[] = [];
 	/** Extra PHP or JS error patterns a test expects (and therefore ignores). */
 	ignore: RegExp[] = [];
 	private pending: Promise<void>[] = [];
@@ -120,6 +118,15 @@ export class ErrorGuard {
 	}
 
 	private onConsole( m: ConsoleMessage, page: Page ) {
+		if ( m.type() === 'warning' ) {
+			const text = m.text();
+			if ( text.startsWith( 'JQMIGRATE:' ) ) {
+				if ( ! this.ignore.some( ( re ) => re.test( text ) ) ) {
+					this.migrate.push( `${ text } (${ m.location()?.url || page.url() })` );
+				}
+			}
+			return;
+		}
 		if ( m.type() !== 'error' ) {
 			return;
 		}
