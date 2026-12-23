@@ -84,6 +84,9 @@ if ( ! class_exists( 'WPCM_Install' ) ) :
 			// Ensure needed classes are loaded
 			include_once 'admin/class-wpcm-admin-notices.php';
 
+			// Checked before create_roles(), which adds our capabilities to any existing staff role.
+			$had_wpcm_staff_role = $this->has_wpcm_staff_role();
+
 			$this->create_roles();
 
 			// Register post types
@@ -109,8 +112,14 @@ if ( ! class_exists( 'WPCM_Install' ) ) :
 
 			$this->updates( $current_version );
 
+			// A database reset deletes the stored version but keeps the roles, so updates() did
+			// nothing and an old Staff role would be left as it was.
+			if ( $had_wpcm_staff_role && ! get_option( 'wpcm_staff_caps_narrowed' ) ) {
+				$this->narrow_staff_caps();
+			}
+
 			// New installs get the content-only Staff role from create_roles(), so the one-off
-			// cleanup in updates() must never run on them later.
+			// cleanup must never run on them later.
 			add_option( 'wpcm_staff_caps_narrowed', 'yes' );
 
 			// Update version
@@ -154,12 +163,33 @@ if ( ! class_exists( 'WPCM_Install' ) ) :
 				include_once 'updates/wpclubmanager-update-2-0-0.php';
 			}
 
-			// Runs once per site, whatever version it upgrades from. A version gate would miss
-			// sites already on the version it named (2.4.1 and 2.4.2 were out before this).
-			if ( ! get_option( 'wpcm_staff_caps_narrowed' ) ) {
-				include 'updates/wpclubmanager-update-staff-caps.php';
-				update_option( 'wpcm_staff_caps_narrowed', 'yes' );
+			// Activating 2.4.2 or older recreates the broad Staff role, so always clean up after those
+			// versions, even if the flag survived a rollback. Otherwise it runs once per site.
+			if ( version_compare( $version, '2.4.2', '<=' ) || ! get_option( 'wpcm_staff_caps_narrowed' ) ) {
+				$this->narrow_staff_caps();
 			}
+		}
+
+		/**
+		 * Whether a Staff role set up by this plugin exists, rather than another plugin's role
+		 * that happens to share the name.
+		 *
+		 * @return bool
+		 */
+		private function has_wpcm_staff_role() {
+			$roles = wp_roles()->roles;
+
+			return ! empty( $roles['staff']['capabilities']['manage_wpclubmanager'] );
+		}
+
+		/**
+		 * Remove the over-broad capabilities from the Staff role and record that it is done.
+		 */
+		private function narrow_staff_caps() {
+			// require, not include: if the file is missing (a part-uploaded update) this must stop
+			// before the flag and version are saved, so the next admin load tries again.
+			require __DIR__ . '/updates/wpclubmanager-update-staff-caps.php';
+			update_option( 'wpcm_staff_caps_narrowed', 'yes' );
 		}
 
 		/**

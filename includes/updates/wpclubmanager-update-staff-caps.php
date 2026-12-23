@@ -6,6 +6,10 @@
  * since the plugin's initial release. Staff is now content-only.
  */
 
+if ( ! defined( 'ABSPATH' ) ) {
+	exit; // Exit if accessed directly
+}
+
 $wpcm_staff_role = get_role( 'staff' );
 if ( $wpcm_staff_role instanceof WP_Role ) {
 	foreach ( array( 'edit_users', 'list_users', 'unfiltered_html', 'level_9', 'level_8' ) as $wpcm_cap ) {

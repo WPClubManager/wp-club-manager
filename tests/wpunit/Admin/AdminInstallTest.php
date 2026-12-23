@@ -193,8 +193,97 @@ class AdminInstallTest extends WPCMTestCase {
 		$this->assertArrayHasKey( 'list_users', wp_roles()->roles['staff']['capabilities'] );
 	}
 
+	/** A reset deletes the version and flag but keeps the roles: the old role must still be cleaned. */
+	public function test_install_narrows_existing_staff_role_without_stored_version() {
+		$this->seed_old_staff_caps();
+		delete_option( 'wpclubmanager_version' );
+		delete_option( 'wpcm_staff_caps_narrowed' );
+
+		$this->installer()->install();
+
+		$caps = wp_roles()->roles['staff']['capabilities'];
+		foreach ( array( 'edit_users', 'list_users', 'unfiltered_html', 'level_9', 'level_8' ) as $cap ) {
+			$this->assertArrayNotHasKey( $cap, $caps );
+		}
+		$this->assertSame( 'yes', get_option( 'wpcm_staff_caps_narrowed' ) );
+	}
+
+	/** On a new install, a staff role that belongs to another plugin keeps its own capabilities. */
+	public function test_fresh_install_leaves_another_plugins_staff_role_alone() {
+		$this->installer()->remove_roles();
+		add_role(
+			'staff',
+			'Staff',
+			array(
+				'read'       => true,
+				'list_users' => true,
+			)
+		);
+		delete_option( 'wpclubmanager_version' );
+		delete_option( 'wpcm_staff_caps_narrowed' );
+
+		$this->installer()->install();
+
+		$this->assertArrayHasKey( 'list_users', wp_roles()->roles['staff']['capabilities'] );
+		$this->assertSame( 'yes', get_option( 'wpcm_staff_caps_narrowed' ) );
+	}
+
+	/** Rolling back to 2.4.2 recreates the broad role while the flag survives. */
+	public function test_staff_caps_cleanup_runs_again_after_a_rollback() {
+		$this->seed_old_staff_caps();
+		update_option( 'wpcm_staff_caps_narrowed', 'yes' );
+		update_option( 'wpclubmanager_version', '2.4.2' );
+
+		$this->installer()->install();
+
+		$caps = wp_roles()->roles['staff']['capabilities'];
+		$this->assertArrayNotHasKey( 'edit_users', $caps );
+		$this->assertArrayNotHasKey( 'unfiltered_html', $caps );
+	}
+
+	/** If the cleanup file is not there yet, nothing is saved, so the next admin load retries. */
+	public function test_missing_staff_caps_file_does_not_mark_cleanup_done() {
+		$file = WPCM()->plugin_path() . '/includes/updates/wpclubmanager-update-staff-caps.php';
+		delete_option( 'wpcm_staff_caps_narrowed' );
+		update_option( 'wpclubmanager_version', '2.4.2' );
+		$error = null;
+
+		rename( $file, $file . '.bak' );
+		// Ignore the "failed to open stream" warning, as a live site would.
+		set_error_handler( '__return_true', E_WARNING );
+		try {
+			$this->installer()->install();
+		} catch ( \Error $e ) {
+			$error = $e;
+		} finally {
+			restore_error_handler();
+			rename( $file . '.bak', $file );
+		}
+
+		$this->assertInstanceOf( \Error::class, $error );
+		$this->assertStringContainsString( 'wpclubmanager-update-staff-caps.php', $error->getMessage() );
+		$this->assertFalse( get_option( 'wpcm_staff_caps_narrowed' ) );
+		$this->assertSame( '2.4.2', get_option( 'wpclubmanager_version' ) );
+	}
+
+	/** Requesting an update file directly, without WordPress, exits quietly. */
+	public function test_update_files_exit_quietly_when_accessed_directly() {
+		$files = glob( WPCM()->plugin_path() . '/includes/updates/*.php' );
+		$this->assertNotEmpty( $files );
+
+		foreach ( $files as $file ) {
+			$output = array();
+			$status = null;
+			exec( escapeshellarg( PHP_BINARY ) . ' -d display_errors=1 ' . escapeshellarg( $file ) . ' 2>&1', $output, $status );
+
+			$this->assertSame( 0, $status, basename( $file ) );
+			$this->assertSame( '', trim( implode( "\n", $output ) ), basename( $file ) );
+		}
+	}
+
 	/** A fresh install marks the cleanup done, so a later update never strips caps an admin added. */
 	public function test_fresh_install_marks_staff_caps_cleanup_done() {
+		$this->installer()->remove_roles();
 		delete_option( 'wpclubmanager_version' );
 		delete_option( 'wpcm_staff_caps_narrowed' );
 

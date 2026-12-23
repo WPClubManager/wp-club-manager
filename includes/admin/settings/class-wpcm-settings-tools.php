@@ -36,6 +36,9 @@ if ( ! class_exists( 'WPCM_Settings_Tools' ) ) :
 			// Cache version counter must not be imported: an older value would
 			// roll the counter backwards, making orphaned transients reachable.
 			'wpcm_cache_version',
+			// Records that this site's Staff role was cleaned up. Imported elsewhere, it would
+			// make that site skip its own cleanup.
+			'wpcm_staff_caps_narrowed',
 		);
 
 		/**

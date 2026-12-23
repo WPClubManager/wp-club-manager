@@ -95,6 +95,16 @@ class SettingsExportImportTest extends WPCMTestCase {
 		$this->assertArrayNotHasKey( 'wpclubmanager_meta_box_errors', $exported );
 	}
 
+	/** The flag describes this site's roles: on another site it would block the cleanup there. */
+	public function test_staff_caps_flag_is_not_exported_or_imported() {
+		$this->set_option( 'wpcm_staff_caps_narrowed', 'yes' );
+		$this->assertArrayNotHasKey( 'wpcm_staff_caps_narrowed', WPCM_Settings_Tools::get_export_data() );
+
+		delete_option( 'wpcm_staff_caps_narrowed' );
+		WPCM_Settings_Tools::import_settings( array( 'wpcm_staff_caps_narrowed' => 'yes' ) );
+		$this->assertFalse( get_option( 'wpcm_staff_caps_narrowed' ) );
+	}
+
 	public function test_export_excludes_non_wpcm_options() {
 		$this->set_option( 'blogname', 'Test Site' );
 
