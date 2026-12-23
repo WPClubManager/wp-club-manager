@@ -440,28 +440,62 @@ class AdminTaxonomiesTest extends WPCMTestCase {
 	}
 
 	/**
-	 * Address typed without picking a suggestion: the pin still marks the old address.
-	 * If the lookup fails, clear it rather than keep a pin for the wrong place.
+	 * With a key, the picker rewrites the address field when the page loads, so saving an
+	 * unrelated field can look like an address change. A failed lookup must keep the pin.
 	 */
-	public function test_failed_geocode_clears_the_old_pin_when_the_address_changed() {
+	public function test_failed_geocode_with_a_key_keeps_the_pin() {
 		update_option( 'wpcm_map_select', 'google' );
 		update_option( 'wpcm_google_map_api', 'test-key' );
-		$venue = $this->term( 'wpcm_venue', 'Admin Google Old Pin Venue' );
+		$venue = $this->term( 'wpcm_venue', 'Admin Google Kept Pin Venue' );
 		update_option(
 			'taxonomy_term_' . $venue,
 			array(
-				'wpcm_address'   => 'Old Pin Road',
-				'wpcm_latitude'  => '50.0',
-				'wpcm_longitude' => '-1.0',
+				'wpcm_address'   => 'Boothferry Road, Hull',
+				'wpcm_latitude'  => '53.74',
+				'wpcm_longitude' => '-0.36',
 			)
 		);
-		$this->stub_http( $this->http_json( array( 'status' => 'ZERO_RESULTS' ) ) );
+		$this->stub_http( $this->http_json( array( 'status' => 'REQUEST_DENIED' ) ) );
 		$this->set_post(
 			array(
 				'term_meta' => array(
-					'wpcm_address'   => 'Typed But Unknown Road',
-					'wpcm_latitude'  => '50.0',
-					'wpcm_longitude' => '-1.0',
+					'wpcm_address'   => 'Boothferry Rd, Hull HU3 6HU, UK',
+					'wpcm_latitude'  => '53.74',
+					'wpcm_longitude' => '-0.36',
+					'wpcm_capacity'  => '25000',
+				),
+			)
+		);
+
+		$this->tax->save_venue_extra_fields( $venue );
+
+		$saved = get_option( 'taxonomy_term_' . $venue );
+		$this->assertSame( '53.74', $saved['wpcm_latitude'] );
+		$this->assertSame( '-0.36', $saved['wpcm_longitude'] );
+	}
+
+	/**
+	 * Earlier versions stored 0,0 when a lookup failed. Saving such a venue looks it up again.
+	 */
+	public function test_venue_stored_at_zero_zero_is_geocoded_again() {
+		update_option( 'wpcm_map_select', 'google' );
+		update_option( 'wpcm_google_map_api', 'test-key' );
+		$venue = $this->term( 'wpcm_venue', 'Admin Google Zero Venue' );
+		update_option(
+			'taxonomy_term_' . $venue,
+			array(
+				'wpcm_address'   => 'Zero Road',
+				'wpcm_latitude'  => 0,
+				'wpcm_longitude' => 0,
+			)
+		);
+		$requests = $this->stub_http( $this->google_found( 52.1, -1.2 ) );
+		$this->set_post(
+			array(
+				'term_meta' => array(
+					'wpcm_address'   => 'Zero Road',
+					'wpcm_latitude'  => '0',
+					'wpcm_longitude' => '0',
 					'wpcm_capacity'  => '',
 				),
 			)
@@ -470,8 +504,8 @@ class AdminTaxonomiesTest extends WPCMTestCase {
 		$this->tax->save_venue_extra_fields( $venue );
 
 		$saved = get_option( 'taxonomy_term_' . $venue );
-		$this->assertSame( '', $saved['wpcm_latitude'] );
-		$this->assertSame( '', $saved['wpcm_longitude'] );
+		$this->assertCount( 1, $requests );
+		$this->assertEquals( 52.1, $saved['wpcm_latitude'] );
 	}
 
 	public function test_save_venue_with_osm_geocodes_when_address_changes() {

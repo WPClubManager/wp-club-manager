@@ -578,13 +578,16 @@ class WPCM_Admin_Taxonomies {
 			// venue's coordinates, so they can't be trusted for a new or changed address.
 			$picker_works = (bool) get_option( 'wpcm_google_map_api' );
 
-			// Compare as strings: stored values may be floats from the geocoder.
-			$no_coords    = '' === $submitted_lat && '' === $submitted_lng;
+			// 0,0 is what a failed lookup used to store, so it counts as no coordinates.
+			// Compare the rest as strings: stored values may be floats from the geocoder.
+			$no_coords    = ! (float) $submitted_lat && ! (float) $submitted_lng;
 			$stale_coords = $address_changed && $submitted_lat === $stored_lat && $submitted_lng === $stored_lng;
 			$untrusted    = $address_changed && ! $picker_works;
 
 			if ( $address && ( $no_coords || $stale_coords || $untrusted ) ) {
-				$this->apply_geocoded_coords( $term_meta_value, $address, $address_changed, $picker_works && ! $stale_coords );
+				// With a key, keep the pin if the lookup fails: the picker rewrites the address
+				// field when the page loads, so an unrelated edit can look like a new address.
+				$this->apply_geocoded_coords( $term_meta_value, $address, $address_changed, $picker_works );
 			}
 		}
 
