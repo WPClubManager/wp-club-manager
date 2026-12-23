@@ -174,12 +174,23 @@ if ( ! class_exists( 'WPCM_Install' ) ) :
 		 * Whether a Staff role set up by this plugin exists, rather than another plugin's role
 		 * that happens to share the name.
 		 *
+		 * Ours has manage_wpclubmanager. If a role editor took that away, an uncleaned role is
+		 * still recognisable by having all five of the capabilities the cleanup removes.
+		 *
 		 * @return bool
 		 */
 		private function has_wpcm_staff_role() {
 			$roles = wp_roles()->roles;
+			if ( empty( $roles['staff']['capabilities'] ) ) {
+				return false;
+			}
 
-			return ! empty( $roles['staff']['capabilities']['manage_wpclubmanager'] );
+			$caps = array_keys( array_filter( $roles['staff']['capabilities'] ) );
+			if ( in_array( 'manage_wpclubmanager', $caps, true ) ) {
+				return true;
+			}
+
+			return ! array_diff( array( 'edit_users', 'list_users', 'unfiltered_html', 'level_9', 'level_8' ), $caps );
 		}
 
 		/**

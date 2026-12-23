@@ -259,13 +259,7 @@ class CoreBootstrapTest extends WPCMTestCase {
 	 * inside the plugin folder.
 	 */
 	public function test_cli_reset_works_outside_plugin_directory() {
-		if ( ! class_exists( 'WP_CLI_Command', false ) ) {
-			eval( 'class WP_CLI_Command {}' ); // phpcs:ignore Squiz.PHP.Eval.Discouraged
-		}
-		if ( ! class_exists( 'WP_CLI', false ) ) {
-			eval( 'class WP_CLI { public static $log = array(); public static function confirm( $m ) { self::$log[] = "confirm"; } public static function success( $m ) { self::$log[] = "success"; } }' ); // phpcs:ignore Squiz.PHP.Eval.Discouraged
-		}
-		require_once WPCM_PATH . 'includes/class-wpcm-cli.php';
+		$this->load_wp_cli();
 
 		// Do not let the reset touch the test database.
 		$block = function ( $query ) {

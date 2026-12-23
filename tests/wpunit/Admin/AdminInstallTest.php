@@ -228,6 +228,65 @@ class AdminInstallTest extends WPCMTestCase {
 		$this->assertSame( 'yes', get_option( 'wpcm_staff_caps_narrowed' ) );
 	}
 
+	/** An old staff role is still cleaned when a role editor took manage_wpclubmanager away from it. */
+	public function test_install_narrows_old_staff_role_without_manage_wpclubmanager() {
+		$this->seed_old_staff_caps();
+		wp_roles()->remove_cap( 'staff', 'manage_wpclubmanager' );
+		delete_option( 'wpclubmanager_version' );
+		delete_option( 'wpcm_staff_caps_narrowed' );
+
+		$this->installer()->install();
+
+		$caps = wp_roles()->roles['staff']['capabilities'];
+		foreach ( array( 'edit_users', 'list_users', 'unfiltered_html', 'level_9', 'level_8' ) as $cap ) {
+			$this->assertArrayNotHasKey( $cap, $caps );
+		}
+	}
+
+	/** The CLI reset keeps the roles, so it must not make the cleanup run on them a second time. */
+	public function test_cli_reset_does_not_repeat_staff_caps_cleanup() {
+		$this->load_wp_cli();
+		$this->installer()->remove_roles();
+		add_role(
+			'staff',
+			'Staff',
+			array(
+				'read'       => true,
+				'list_users' => true,
+			)
+		);
+		delete_option( 'wpclubmanager_version' );
+		delete_option( 'wpcm_staff_caps_narrowed' );
+		$this->installer()->install();
+		update_option( 'wpclubmanager_version', '2.4.3' );
+
+		// The second reset runs with no stored version, as the first one deleted it.
+		( new WPCM_CLI() )->reset();
+		( new WPCM_CLI() )->reset();
+
+		$this->assertFalse( get_option( 'wpclubmanager_version' ) );
+		$this->assertSame( 'yes', get_option( 'wpcm_staff_caps_narrowed' ) );
+
+		$this->installer()->install();
+
+		$this->assertArrayHasKey( 'list_users', wp_roles()->roles['staff']['capabilities'] );
+	}
+
+	/** After a rollback the cleanup is due again, and a CLI reset before it runs must not cancel it. */
+	public function test_cli_reset_after_a_rollback_still_cleans_staff_role() {
+		$this->load_wp_cli();
+		$this->seed_old_staff_caps();
+		update_option( 'wpcm_staff_caps_narrowed', 'yes' );
+		update_option( 'wpclubmanager_version', '2.4.2' );
+
+		( new WPCM_CLI() )->reset();
+		$this->installer()->install();
+
+		$caps = wp_roles()->roles['staff']['capabilities'];
+		$this->assertArrayNotHasKey( 'edit_users', $caps );
+		$this->assertArrayNotHasKey( 'unfiltered_html', $caps );
+	}
+
 	/** Rolling back to 2.4.2 recreates the broad role while the flag survives. */
 	public function test_staff_caps_cleanup_runs_again_after_a_rollback() {
 		$this->seed_old_staff_caps();
@@ -568,6 +627,7 @@ class AdminInstallTest extends WPCMTestCase {
 	public function test_uninstall_removes_roles_and_data_when_option_is_on() {
 		$ids = $this->seed_plugin_data();
 		update_option( 'wpcm_delete_data_on_uninstall', 'yes' );
+		update_option( 'wpcm_staff_caps_narrowed', 'yes' );
 		if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
 			define( 'WP_UNINSTALL_PLUGIN', 'wp-club-manager/wpclubmanager.php' );
 		}
@@ -578,5 +638,6 @@ class AdminInstallTest extends WPCMTestCase {
 		$this->assertNull( get_role( 'player' ) );
 		$this->assertNull( get_post( $ids['club'] ) );
 		$this->assertFalse( get_option( 'wpclubmanager_installed' ) );
+		$this->assertFalse( get_option( 'wpcm_staff_caps_narrowed' ), 'Uninstall removes the flag with the roles.' );
 	}
 }
