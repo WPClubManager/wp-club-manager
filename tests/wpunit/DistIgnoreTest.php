@@ -68,6 +68,15 @@ class DistIgnoreTest extends WPCMTestCase {
 	}
 
 	/**
+	 * Development-only files must not ship to WordPress.org.
+	 */
+	public function test_development_files_are_excluded() {
+		foreach ( array( 'CLAUDE.md', 'README.md', 'tests', 'phpstan-baseline.neon' ) as $file ) {
+			$this->assertContains( $file, array_map( 'trim', $this->patterns ), $file . ' must be in .distignore' );
+		}
+	}
+
+	/**
 	 * All four vendor JS files referenced by the admin scripts must exist.
 	 */
 	public function test_required_vendor_js_files_exist() {
