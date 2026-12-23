@@ -60,8 +60,9 @@ These are the bugs that got past CI and review before. Check each one that appli
   override it.
 - **JavaScript.** Sites load `.min.js`. After changing any file in `assets/js/`, vendor files
   included, run `./node_modules/.bin/grunt uglify` and commit the `.min.js`. A vendor file
-  you patch goes in `Gruntfile.js`'s uglify list. CI fails on a stale `.min.js`. Keep
-  `SCRIPT_DEBUG` off in `.wp-env.json`, so E2E tests the `.min.js`.
+  you patch goes in `Gruntfile.js`'s uglify list. CI fails on a stale `.min.js`. Leave
+  `SCRIPT_DEBUG` on in `.wp-env.json`: the E2E guard needs jQuery Migrate's warnings,
+  which the minified Migrate hides.
 - **Shortcode cache.** Output is cached in transients keyed by a version number that save,
   trash, term and settings hooks bump. New data paths need to bump it too.
 
