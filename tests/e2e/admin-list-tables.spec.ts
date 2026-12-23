@@ -52,8 +52,7 @@ test.describe( 'Admin: list tables', () => {
 		await expect( page.locator( '#wpcm_goals_total_away' ) ).toHaveValue( '2' );
 	} );
 
-	// BUG: Quick edit shows an empty attendance, see findings/e2e.md
-	test.fixme( 'quick edit shows the current attendance of a match', async ( { page, rest } ) => {
+	test( 'quick edit shows the current attendance of a match', async ( { page, rest } ) => {
 		const u = uid();
 		const home = await createClub( page, rest, { title: `QA Home ${ u }` } );
 		const away = await createClub( page, rest, { title: `QA Away ${ u }` } );
@@ -63,8 +62,7 @@ test.describe( 'Admin: list tables', () => {
 		await expect( editor.locator( 'input[name="wpcm_attendance"]' ) ).toHaveValue( '100' );
 	} );
 
-	// BUG: Quick edit reassigns a match's competition, see findings/e2e.md
-	test.fixme( 'quick edit keeps the competition and season of a match', async ( { page, rest } ) => {
+	test( 'quick edit keeps the competition and season of a match', async ( { page, rest } ) => {
 		const u = uid();
 		const home = await createClub( page, rest, { title: `QK Home ${ u }` } );
 		const away = await createClub( page, rest, { title: `QK Away ${ u }` } );

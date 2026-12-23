@@ -548,7 +548,7 @@ if ( ! class_exists( 'WPCM_Admin_Post_Types' ) ) :
 					}
 					$comp = get_the_terms( $post->ID, 'wpcm_comp' );
 					if ( $comp ) {
-						$comp = $comp[0]->name;
+						$comp = $comp[0]->slug;
 					} else {
 						$comp = '';
 					}
@@ -584,7 +584,7 @@ if ( ! class_exists( 'WPCM_Admin_Post_Types' ) ) :
 						<div class="home-goals">' . esc_html( $goals['total']['home'] ) . '</div>
 						<div class="away-goals">' . esc_html( $goals['total']['away'] ) . '</div>
 						<div class="referee">' . esc_html( $referee ) . '</div>
-						<div class="attenance">' . esc_html( $attendance ) . '</div>
+						<div class="attendance">' . esc_html( $attendance ) . '</div>
 						<div class="friendly">' . esc_html( $friendly ) . '</div>
 					</div>
 				';
