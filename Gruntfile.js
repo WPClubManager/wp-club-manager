@@ -64,6 +64,7 @@ module.exports = function( grunt ) {
 					'!.github/**',
 					'!phpcs.xml.dist',
 					'!README.md',
+					'!CLAUDE.md',
 					'!yarn.lock',
 					'!phpstan.neon.dist',
 					'!phpstan.neon',

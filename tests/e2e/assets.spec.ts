@@ -1,7 +1,7 @@
 /**
- * Built assets: wp-env runs with SCRIPT_DEBUG off, so WordPress serves the
- * .min.js files. This suite checks that both source and minified variants are
- * reachable (not 404). Freshness of .min.js files is enforced by the
+ * Built assets: wp-env runs with SCRIPT_DEBUG on, so WordPress serves the
+ * source .js files. This suite checks that both source and minified variants
+ * are reachable (not 404). Freshness of .min.js files is enforced by the
  * minify-check CI workflow.
  */
 
@@ -16,6 +16,12 @@ async function scriptUrls( page: any, screen: string, handle: string ) {
 }
 
 test.describe( 'Built assets', () => {
+	test( 'jQuery Migrate is the unminified build, which logs the warnings the guard checks', async ( { page } ) => {
+		await page.goto( '/wp-admin/post-new.php?post_type=wpcm_table' );
+		// With SCRIPT_DEBUG on, core loads scripts individually instead of through load-scripts.php.
+		await expect( page.locator( 'script#jquery-migrate-js' ) ).toHaveAttribute( 'src', /\/jquery-migrate\.js(\?|$)/ );
+	} );
+
 	test( 'the admin meta box script is served in both builds', async ( { page } ) => {
 		const urls = await scriptUrls( page, '/wp-admin/post-new.php?post_type=wpcm_table', 'wpclubmanager_admin_meta_boxes' );
 		for ( const url of [ urls.source, urls.minified ] ) {

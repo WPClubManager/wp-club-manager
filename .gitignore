@@ -15,6 +15,7 @@ codereport.csv
 
 /tests/reports
 /tests/codeception.yml
+/tests/.env
 /tests/.env.local
 /tests/_output/
 /tests/_data/
