@@ -14,7 +14,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	<p class="submit"><a href="<?php echo esc_url( add_query_arg( 'do_update_wpclubmanager', 'true', admin_url( 'admin.php?page=wpcm-settings' ) ) ); ?>" class="wpcm-update-now button-primary"><?php esc_html_e( 'Run the updater', 'wp-club-manager' ); ?></a></p>
 </div>
 <script type="text/javascript">
-	jQuery('.wpcm-update-now').click('click', function(){
+	jQuery('.wpcm-update-now').on('click', function(){
 		var answer = confirm( <?php echo wp_json_encode( __( 'It is strongly recommended that you backup your database before proceeding. Are you sure you wish to run the updater now?', 'wp-club-manager' ) ); ?> );
 		return answer;
 	});

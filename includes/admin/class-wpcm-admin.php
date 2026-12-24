@@ -212,7 +212,7 @@ class WPCM_Admin {
 				/* translators: 1: review URL */
 				$footer_text = sprintf( __( 'If you like <strong>WP Club Manager</strong> please leave us a %1$s&#9733;&#9733;&#9733;&#9733;&#9733;%2$s rating. A huge thank you in advance!', 'wp-club-manager' ), '<a href="https://wordpress.org/support/view/plugin-reviews/wp-club-manager?filter=5#postform" target="_blank" class="wpcm-rating-link" data-rated="' . esc_attr__( 'Many thanks :)', 'wp-club-manager' ) . '">', '</a>' );
 				$this->wpclubmanager_enqueue_js( "
-					jQuery( 'a.wpcm-rating-link' ).click( function() {
+					jQuery( 'a.wpcm-rating-link' ).on( 'click', function() {
 						jQuery.post( '" . WPCM()->ajax_url() . "', { action: 'wpclubmanager_rated' } );
 						jQuery( this ).parent().text( jQuery( this ).data( 'rated' ) );
 					});

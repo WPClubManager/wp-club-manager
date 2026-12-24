@@ -28,6 +28,7 @@ playwright.config.ts
 i18n.php
 codereport.csv
 README.md
+CLAUDE.md
 release.json
 yarn.lock
 *.sql

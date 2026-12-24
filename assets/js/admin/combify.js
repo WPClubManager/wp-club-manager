@@ -152,7 +152,7 @@
 
             //Attach an event to close the list after a selection is made
             var list = select.prev().first().find(".ui-combobox-list");
-            list.change(function () {
+            list.on('change', function () {
                 $(this).hide();
             });
 

@@ -127,7 +127,7 @@ endif;
 
 										(function($) {
 
-											$('#wpclubmanager-player-stats input').change(function() {
+											$('#wpclubmanager-player-stats input').on('change', function() {
 
 												index = $(this).attr('data-index');
 												value = 0;
@@ -175,7 +175,7 @@ endif;
 
 						<script type="text/javascript">
 							(function($) {
-								$('.stats-tabs-<?php echo esc_attr( $rand ); ?> a').click(function(){
+								$('.stats-tabs-<?php echo esc_attr( $rand ); ?> a').on('click', function(){
 									var t = $(this).attr('href');
 
 									$(this).parent().addClass('tabs-multi <?php echo esc_attr( $rand ); ?>').siblings('li').removeClass('tabs-multi <?php echo esc_attr( $rand ); ?>');
@@ -213,7 +213,7 @@ endif;
 
 					<script type="text/javascript">
 						(function($) {
-							$('#wpclubmanager-player-stats input').change(function() {
+							$('#wpclubmanager-player-stats input').on('change', function() {
 								index = $(this).attr('data-index');
 								value = 0;
 								$(this).closest('table').find('tbody tr').each(function() {

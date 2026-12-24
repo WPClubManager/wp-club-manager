@@ -62,6 +62,44 @@ test.describe( 'Admin: list tables', () => {
 		await expect( editor.locator( 'input[name="wpcm_attendance"]' ) ).toHaveValue( '100' );
 	} );
 
+	test( 'quick edit ticks played and friendly after another match was opened and cancelled', async ( { page, rest } ) => {
+		const u = uid();
+		const home = await createClub( page, rest, { title: `QP Home ${ u }` } );
+		const away = await createClub( page, rest, { title: `QP Away ${ u }` } );
+		const unplayed = await createMatch( page, rest, { home, away, date: isoDate( -2 ) } );
+		const played = await createMatch( page, rest, { home, away, date: isoDate( -3 ), played: true, homeGoals: 1, awayGoals: 0 } );
+		const stored = ( field: string ) => page.locator( `#wpclubmanager_inline_${ played } .${ field }` );
+
+		// Mark the match as a friendly the way quick edit stores it.
+		await listScreen( page, 'wpcm_match' );
+		let editor = await openQuickEdit( page, played );
+		await editor.locator( 'input[name="wpcm_friendly"]' ).check();
+		await saveQuickEdit( page, played );
+		await expect( stored( 'friendly' ) ).toHaveText( '1' );
+
+		// On a fresh page, open and cancel the unplayed match first.
+		await listScreen( page, 'wpcm_match' );
+		editor = await openQuickEdit( page, unplayed );
+		await expect( editor.locator( 'input[name="wpcm_played"]' ) ).not.toBeChecked();
+		await expect( editor.locator( 'input[name="wpcm_friendly"]' ) ).not.toBeChecked();
+		await editor.locator( 'button.cancel' ).click();
+		await expect( editor ).toBeHidden();
+
+		editor = await openQuickEdit( page, played );
+		await expect( editor.locator( 'input[name="wpcm_played"]' ) ).toBeChecked();
+		await expect( editor.locator( 'input[name="wpcm_friendly"]' ) ).toBeChecked();
+		await editor.locator( 'input[name="wpcm_attendance"]' ).fill( '75' );
+		await saveQuickEdit( page, played );
+		await expect( stored( 'attendance' ) ).toHaveText( '75' );
+		await expect( stored( 'played' ) ).toHaveText( '1' );
+		await expect( stored( 'friendly' ) ).toHaveText( '1' );
+
+		// The flags must not carry over to the unplayed match either.
+		editor = await openQuickEdit( page, unplayed );
+		await expect( editor.locator( 'input[name="wpcm_played"]' ) ).not.toBeChecked();
+		await expect( editor.locator( 'input[name="wpcm_friendly"]' ) ).not.toBeChecked();
+	} );
+
 	test( 'quick edit keeps the competition and season of a match', async ( { page, rest } ) => {
 		const u = uid();
 		const home = await createClub( page, rest, { title: `QK Home ${ u }` } );
@@ -121,13 +159,15 @@ test.describe( 'Admin: list tables', () => {
 		await expect( page.locator( '#_wpcm_firstname' ) ).toHaveValue( 'Speedy' );
 	} );
 
-	test( 'bulk edit can move several players to draft', async ( { page, rest } ) => {
+	test( 'bulk edit can move several players to draft', async ( { page, rest, guard } ) => {
 		const u = uid();
 		const p1 = await createPlayer( page, rest, { first: 'Bulk', last: `One${ u }` } );
 		const p2 = await createPlayer( page, rest, { first: 'Bulk', last: `Two${ u }` } );
 		await listScreen( page, 'wpcm_player' );
 		await page.locator( `#cb-select-${ p1 }` ).check( { force: true } );
 		await page.locator( `#cb-select-${ p2 }` ).check( { force: true } );
+		// WordPress core's own bulk edit script (inline-edit-post.js) calls .click() and .focus().
+		guard.ignore.push( /JQMIGRATE: DEPRECATED: jQuery\.fn\.(click|focus)\(\) event shorthand/ );
 		await page.selectOption( '#bulk-action-selector-top', 'edit' );
 		await page.click( '#doaction' );
 		const bulk = page.locator( '#bulk-edit' );
