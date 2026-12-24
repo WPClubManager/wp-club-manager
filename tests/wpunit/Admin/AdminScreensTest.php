@@ -175,6 +175,22 @@ class AdminScreensTest extends WPCMTestCase {
 		$this->assertTrue( wp_script_is( 'jquery-ui-sortable', 'enqueued' ) );
 	}
 
+	/**
+	 * The patched vendor files need a URL that changes with the plugin version, or
+	 * browsers and CDNs keep serving the unpatched copies after an update.
+	 */
+	public function test_patched_vendor_scripts_use_the_plugin_version() {
+		$assets = $this->fresh( 'WPCM_Admin_Assets', 'class-wpcm-admin-assets.php' );
+		set_current_screen( 'edit-wpcm_club' );
+		wp_deregister_script( 'chosen' );
+		wp_deregister_script( 'jquery-timepicker' );
+
+		$assets->admin_scripts( 'edit.php' );
+
+		$this->assertSame( WPCM_VERSION, wp_scripts()->registered['chosen']->ver );
+		$this->assertSame( WPCM_VERSION, wp_scripts()->registered['jquery-timepicker']->ver );
+	}
+
 	public function test_admin_styles_without_screen() {
 		$assets = $this->fresh( 'WPCM_Admin_Assets', 'class-wpcm-admin-assets.php' );
 		$GLOBALS['current_screen'] = null;

@@ -149,6 +149,29 @@ class StandingsPlayerStatsTest extends StandingsTestCase {
 	}
 
 	/**
+	 * The match edit screen saves "yes" for a friendly, quick edit saves "1".
+	 */
+	public function test_friendlies_saved_from_the_edit_screen_are_excluded() {
+		$this->appearance( array( 'goals' => '5' ), 'lineup', array( 'friendly' => 'yes' ) );
+		$this->appearance( array( 'goals' => '1' ) ); // competitive
+
+		$stats = get_wpcm_player_auto_stats( $this->player );
+
+		$this->assertEquals( 1, $stats['appearances'] );
+		$this->assertEquals( 1, $stats['goals'] );
+	}
+
+	public function test_league_mode_excludes_edit_screen_friendlies() {
+		delete_option( 'wpcm_default_club' );
+		$this->appearance( array( 'goals' => '5' ), 'lineup', array( 'friendly' => 'yes' ) );
+		$this->appearance( array( 'goals' => '1' ) );
+
+		$stats = get_wpcm_player_auto_stats( $this->player );
+
+		$this->assertEquals( 1, $stats['appearances'] );
+	}
+
+	/**
 	 * Matches created by the CSV importer have no wpcm_friendly meta at all.
 	 * They must be treated as competitive in both club mode and league mode.
 	 */
@@ -290,6 +313,21 @@ class StandingsPlayerStatsTest extends StandingsTestCase {
 		$this->assertSame( 2, get_player_subs_total( $this->player, $this->season_id ) );
 		$this->assertSame( 3, get_player_subs_total( $this->player, 0, $this->team ) );
 		$this->assertSame( 3, get_player_subs_total( $this->player, -1, -1 ) );
+	}
+
+	/**
+	 * Subs are shown beside appearances ("apps (subs)"), so both must count the
+	 * same matches: played, competitive, not postponed.
+	 */
+	public function test_sub_total_skips_unplayed_friendly_and_postponed_matches() {
+		$this->appearance( array(), 'subs' );
+		$this->appearance( array(), 'subs', array( 'played' => '0' ) );
+		$this->appearance( array(), 'subs', array( 'friendly' => 'yes' ) );
+		$this->appearance( array(), 'subs', array( 'friendly' => '1' ) );
+		$this->appearance( array(), 'subs', array( 'played' => '1', 'postponed' => '1' ) );
+
+		$this->assertSame( 1, get_player_subs_total( $this->player ) );
+		$this->assertEquals( 1, get_wpcm_player_auto_stats( $this->player )['appearances'] );
 	}
 
 	public function test_stats_value_helpers() {

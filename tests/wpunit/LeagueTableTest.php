@@ -210,6 +210,15 @@ class LeagueTableTest extends WPCMTestCase {
 		$this->assertEquals( 0, $stats_a['pts'] );
 	}
 
+	public function test_friendlies_saved_from_the_edit_screen_are_excluded() {
+		$match_id = $this->create_match( $this->club_a, $this->club_b, 5, 0 );
+		update_post_meta( $match_id, 'wpcm_friendly', 'yes' );
+
+		$stats_a = get_wpcm_club_auto_stats( $this->club_a, $this->comp_id, $this->season_id );
+
+		$this->assertEquals( 0, $stats_a['p'] );
+	}
+
 	// -----------------------------------------------------------------------
 	// Empty row helper
 	// -----------------------------------------------------------------------

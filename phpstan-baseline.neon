@@ -1251,11 +1251,6 @@ parameters:
 			path: includes/wpcm-player-functions.php
 
 		-
-			message: "#^Parameter \\#1 \\$args of function get_posts expects array\\{numberposts\\?\\: int, category\\?\\: int\\|string, include\\?\\: array\\<int\\>, exclude\\?\\: array\\<int\\>, suppress_filters\\?\\: bool, attachment_id\\?\\: int, author\\?\\: int\\|string, author_name\\?\\: string, \\.\\.\\.\\}\\|null, array\\{tax_query\\: array\\{\\}\\|array\\{0\\: array\\{taxonomy\\: 'wpcm_season', terms\\: int\\<1, max\\>, field\\: 'term_id'\\}, 1\\?\\: array\\{taxonomy\\: 'wpcm_team', terms\\: int\\<1, max\\>, field\\: 'term_id'\\}\\}\\|array\\{array\\{taxonomy\\: 'wpcm_team', terms\\: int\\<1, max\\>, field\\: 'term_id'\\}\\}, numberposts\\: '\\-1', order\\: 'ASC', orderby\\: 'post_date', post_type\\: 'wpcm_match', post_status\\: 'publish', posts_per_page\\: '\\-1', meta_query\\: array\\{relation\\: 'OR', 0\\: array\\{key\\: 'wpcm_home_club', value\\: mixed\\}, 1\\: array\\{key\\: 'wpcm_away_club', value\\: mixed\\}\\}\\} given\\.$#"
-			count: 1
-			path: includes/wpcm-stats-functions.php
-
-		-
 			message: "#^Parameter \\#1 \\$post_id of function get_post_meta expects int, string\\|null given\\.$#"
 			count: 1
 			path: includes/wpcm-stats-functions.php

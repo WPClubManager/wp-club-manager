@@ -51,7 +51,8 @@ jQuery(function( $ ) {
 			$( 'input[name="wpcm_played"]', '.inline-edit-row' ).removeAttr( 'checked' );
 		}
 
-		if ( '1' === friendly ) {
+		// The edit screen saves "yes" and quick edit saves "1".
+		if ( '' !== friendly && '0' !== friendly ) {
 			$( 'input[name="wpcm_friendly"]', '.inline-edit-row' ).attr( 'checked', 'checked' );
 		} else {
 			$( 'input[name="wpcm_friendly"]', '.inline-edit-row' ).removeAttr( 'checked' );

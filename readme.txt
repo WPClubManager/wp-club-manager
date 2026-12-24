@@ -106,7 +106,7 @@ The WP Club Manager plugin has a growing catalogue of themes to add extra functi
 
 Translators can contribute to WP Club Manager translations at [GlotPress](https://translate.wordpress.org/projects/wp-plugins/wp-club-manager).
 
-Extensible, adaptable, and open source — WP Club Manager is created with developers in mind. Contribute on [GitHub](https://github.com/WPClubManager/wp-club-manager).
+Extensible, adaptable, and open source: WP Club Manager is created with developers in mind. Contribute on [GitHub](https://github.com/WPClubManager/wp-club-manager).
 
 = Please Rate and Enjoy! =
 Please take a moment to leave a review on WordPress.org. Your feedback is much appreciated and helps towards the continued improvement of WP Club Manager.

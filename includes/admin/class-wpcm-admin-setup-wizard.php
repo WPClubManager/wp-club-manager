@@ -96,7 +96,9 @@ class WPCM_Admin_Setup_Wizard {
 
 		wp_enqueue_style( 'wpcm-setup-css', WPCM()->plugin_url() . '/assets/css/wpcm-setup.css', array(), WPCM_VERSION );
 
-		wp_register_script( 'wpcm-setup-js', WPCM()->plugin_url() . '/assets/js/admin/wpcm-setup.min.js', array( 'jquery-locationpicker' ), WPCM_VERSION, false );
+		wp_register_script( 'jquery-blockui', WPCM()->plugin_url() . '/assets/js/vendor/jquery-blockui/jquery.blockUI.min.js', array( 'jquery' ), WPCM_VERSION, false );
+
+		wp_register_script( 'wpcm-setup-js', WPCM()->plugin_url() . '/assets/js/admin/wpcm-setup.min.js', array( 'jquery-locationpicker', 'jquery-blockui' ), WPCM_VERSION, false );
 
 		$step = WPCM_Admin_Settings::get_request_var( 'save_step' );
 		if ( $step && ! empty( $this->steps[ $this->step ]['handler'] ) ) {

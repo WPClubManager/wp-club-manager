@@ -311,39 +311,9 @@ if ( ! function_exists( 'get_wpcm_player_auto_stats' ) ) {
 			'post_type'  => 'wpcm_match',
 			'tax_query'  => array(),
 			'showposts'  => -1,
-			'meta_query' => array(
-				'relation' => 'AND',
-				// Only played matches.
-				array(
-					'key'   => 'wpcm_played',
-					'value' => '1',
-				),
-				// Not a friendly. Matches without the meta (e.g. CSV imports) count as competitive.
-				array(
-					'relation' => 'OR',
-					array(
-						'key'     => 'wpcm_friendly',
-						'compare' => 'NOT EXISTS',
-					),
-					array(
-						'key'     => 'wpcm_friendly',
-						'value'   => '1',
-						'compare' => '!=',
-					),
-				),
-				// Not postponed.
-				array(
-					'relation' => 'OR',
-					array(
-						'key'     => '_wpcm_postponed',
-						'compare' => 'NOT EXISTS',
-					),
-					array(
-						'key'     => '_wpcm_postponed',
-						'value'   => '1',
-						'compare' => '!=',
-					),
-				),
+			'meta_query' => array_merge(
+				array( 'relation' => 'AND' ),
+				wpcm_played_competitive_match_meta_query()
 			),
 		);
 
@@ -478,7 +448,7 @@ if ( ! function_exists( 'get_wpcm_club_auto_stats' ) ) {
 			foreach ( $matches as $match ) {
 
 				$played    = (int) get_post_meta( $match->ID, 'wpcm_played', true );
-				$friendly  = (int) get_post_meta( $match->ID, 'wpcm_friendly', true );
+				$friendly  = wpcm_is_friendly( $match->ID );
 				$postponed = (int) get_post_meta( $match->ID, '_wpcm_postponed', true );
 				$overtime  = (int) get_post_meta( $match->ID, 'wpcm_overtime', true );
 				$walkover  = get_post_meta( $match->ID, '_wpcm_walkover', true );
@@ -782,23 +752,30 @@ function get_player_subs_total( $id = null, $season = null, $team = null ) {
 	// get results
 	$query_args               = array(
 		'tax_query'      => array(),
-		'numberposts'    => '-1',
+		'numberposts'    => -1,
 		'order'          => 'ASC',
 		'orderby'        => 'post_date',
 		'post_type'      => 'wpcm_match',
 		'post_status'    => 'publish',
-		'posts_per_page' => '-1',
+		'posts_per_page' => -1,
 	);
-	$query_args['meta_query'] = array(
-		'relation' => 'OR',
+	// Count the same matches as appearances: played, competitive, not postponed.
+	$query_args['meta_query'] = array_merge(
 		array(
-			'key'   => 'wpcm_home_club',
-			'value' => $default_club,
+			'relation' => 'AND',
+			array(
+				'relation' => 'OR',
+				array(
+					'key'   => 'wpcm_home_club',
+					'value' => $default_club,
+				),
+				array(
+					'key'   => 'wpcm_away_club',
+					'value' => $default_club,
+				),
+			),
 		),
-		array(
-			'key'   => 'wpcm_away_club',
-			'value' => $default_club,
-		),
+		wpcm_played_competitive_match_meta_query()
 	);
 	if ( isset( $season ) ) {
 		$query_args['tax_query'][] = array(

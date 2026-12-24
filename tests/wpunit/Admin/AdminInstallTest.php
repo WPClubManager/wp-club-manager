@@ -431,6 +431,16 @@ class AdminInstallTest extends WPCMTestCase {
 		$this->assertSame( WPCM()->version, get_option( 'wpclubmanager_version' ) );
 	}
 
+	/** Tables cached before an update may count matches the new version leaves out. */
+	public function test_updating_the_plugin_invalidates_cached_output() {
+		update_option( 'wpclubmanager_version', '0.1.0' );
+		$before = WPCM_Cache_Helper::create_plugin_transient_name( array( 'id' => '1' ), 'league_table' );
+
+		$this->installer()->check_version();
+
+		$this->assertNotSame( $before, WPCM_Cache_Helper::create_plugin_transient_name( array( 'id' => '1' ), 'league_table' ) );
+	}
+
 	public function test_force_update_redirects_to_settings() {
 		$this->catch_redirects();
 		$this->set_get( array( 'force_update_wpclubmanager' => '1' ) );

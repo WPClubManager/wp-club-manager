@@ -257,6 +257,17 @@ class HeadToHeadSortTest extends WPCMTestCase {
 		$this->assertEquals( 3, $result['b_points'] );
 	}
 
+	public function test_h2h_excludes_edit_screen_friendlies() {
+		$friendly = $this->create_match( $this->club_a, $this->club_b, 5, 0 );
+		update_post_meta( $friendly, 'wpcm_friendly', 'yes' );
+
+		wpcm_set_h2h_context( $this->comp_id, $this->season_id );
+
+		$result = wpcm_get_h2h_points( $this->club_a, $this->club_b );
+
+		$this->assertEquals( 0, $result['a_points'] );
+	}
+
 	public function test_h2h_excludes_postponed_without_walkover() {
 		// Postponed match without walkover should be excluded.
 		$postponed = $this->create_match( $this->club_a, $this->club_b, 0, 0 );
