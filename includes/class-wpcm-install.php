@@ -84,6 +84,9 @@ if ( ! class_exists( 'WPCM_Install' ) ) :
 			// Ensure needed classes are loaded
 			include_once 'admin/class-wpcm-admin-notices.php';
 
+			// Checked before create_roles(), which adds our capabilities to any existing staff role.
+			$had_wpcm_staff_role = $this->has_wpcm_staff_role();
+
 			$this->create_roles();
 
 			// Register post types
@@ -108,6 +111,16 @@ if ( ! class_exists( 'WPCM_Install' ) ) :
 			}
 
 			$this->updates( $current_version );
+
+			// A database reset deletes the stored version but keeps the roles, so updates() did
+			// nothing and an old Staff role would be left as it was.
+			if ( $had_wpcm_staff_role && ! get_option( 'wpcm_staff_caps_narrowed' ) ) {
+				$this->narrow_staff_caps();
+			}
+
+			// New installs get the content-only Staff role from create_roles(), so the one-off
+			// cleanup must never run on them later.
+			add_option( 'wpcm_staff_caps_narrowed', 'yes' );
 
 			// Update version
 			update_option( 'wpclubmanager_version', WPCM()->version );
@@ -150,9 +163,51 @@ if ( ! class_exists( 'WPCM_Install' ) ) :
 				include_once 'updates/wpclubmanager-update-2-0-0.php';
 			}
 
-			if ( version_compare( $version, '2.4.1', '<' ) ) {
-				include_once 'updates/wpclubmanager-update-2-4-1.php';
+			// Activating 2.4.2 or older recreates the broad Staff role, so always clean up after those
+			// versions, even if the flag survived a rollback. Otherwise it runs once per site.
+			if ( version_compare( $version, '2.4.2', '<=' ) || ! get_option( 'wpcm_staff_caps_narrowed' ) ) {
+				$this->narrow_staff_caps();
 			}
+		}
+
+		/**
+		 * Whether a Staff role set up by this plugin exists, rather than another plugin's role
+		 * that happens to share the name.
+		 *
+		 * Ours has the plugin's own capabilities. Any one of them is enough, granted or denied, as a
+		 * role editor may have changed the others. Only meaningful before create_roles(), which adds
+		 * them to any staff role.
+		 *
+		 * @return bool
+		 */
+		private function has_wpcm_staff_role() {
+			$roles = wp_roles()->roles;
+			if ( empty( $roles['staff']['capabilities'] ) ) {
+				return false;
+			}
+
+			$core_caps = array_merge( ...array_values( $this->get_core_capabilities() ) );
+
+			return (bool) array_intersect( $core_caps, array_keys( $roles['staff']['capabilities'] ) );
+		}
+
+		/**
+		 * Remove the over-broad capabilities that were bundled with the Staff role since the plugin's
+		 * initial release, and record that it is done. Staff is now content-only.
+		 *
+		 * @return void
+		 */
+		private function narrow_staff_caps() {
+			// Kept here rather than in a file under updates/, which could be missing after a
+			// part-uploaded update.
+			$staff_role = get_role( 'staff' );
+			if ( $staff_role instanceof WP_Role ) {
+				foreach ( array( 'edit_users', 'list_users', 'unfiltered_html', 'level_9', 'level_8' ) as $cap ) {
+					$staff_role->remove_cap( $cap );
+				}
+			}
+
+			update_option( 'wpcm_staff_caps_narrowed', 'yes' );
 		}
 
 		/**

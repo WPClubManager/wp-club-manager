@@ -18,10 +18,17 @@ class WPCM_Reset_Database {
 	/**
 	 * Reset the database for WP Club Manager data
 	 *
+	 * @param bool $keep_staff_caps_flag Whether to keep the record that the Staff role was cleaned up,
+	 *                                   for callers that keep the roles. It is never deleted, rather
+	 *                                   than restored at the end, so an interrupted reset keeps it too.
+	 *
 	 * @return void
 	 */
-	public function reset() {
+	public function reset( $keep_staff_caps_flag = false ) {
 		global $wpdb;
+
+		// No option has an empty name, so an empty string keeps nothing.
+		$keep_option = $keep_staff_caps_flag ? 'wpcm_staff_caps_narrowed' : '';
 
 		$post_types = "'wpcm_player', 'wpcm_staff', 'wpcm_club', 'wpcm_match', 'wpcm_sponsor', 'wpcm_roster', 'wpcm_table'";
 
@@ -29,8 +36,8 @@ class WPCM_Reset_Database {
 		$option_names = array();
 		foreach ( array( 'wpcm_', 'wpclubmanager_', '_wpcm_' ) as $prefix ) {
 			$like         = $wpdb->esc_like( $prefix ) . '%';
-			$option_names = array_merge( $option_names, (array) $wpdb->get_col( $wpdb->prepare( "SELECT option_name FROM $wpdb->options WHERE option_name LIKE %s", $like ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-			$wpdb->query( $wpdb->prepare( "DELETE FROM $wpdb->options WHERE option_name LIKE %s", $like ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+			$option_names = array_merge( $option_names, (array) $wpdb->get_col( $wpdb->prepare( "SELECT option_name FROM $wpdb->options WHERE option_name LIKE %s AND option_name <> %s", $like, $keep_option ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+			$wpdb->query( $wpdb->prepare( "DELETE FROM $wpdb->options WHERE option_name LIKE %s AND option_name <> %s", $like, $keep_option ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 		}
 
 		$this->delete_terms( 'wpcm_comp' );
