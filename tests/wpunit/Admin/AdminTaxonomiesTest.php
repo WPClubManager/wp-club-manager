@@ -475,6 +475,170 @@ class AdminTaxonomiesTest extends WPCMTestCase {
 	}
 
 	/**
+	 * An address the user typed really is new. The picker doesn't move the pin for typed
+	 * text, so a failed lookup must not store the old pin against it, and the next save retries.
+	 */
+	public function test_failed_geocode_with_a_key_clears_the_pin_for_a_typed_address() {
+		update_option( 'wpcm_map_select', 'google' );
+		update_option( 'wpcm_google_map_api', 'test-key' );
+		$venue = $this->term( 'wpcm_venue', 'Admin Google Typed Venue' );
+		update_option(
+			'taxonomy_term_' . $venue,
+			array(
+				'wpcm_address'   => 'Old Road, Hull',
+				'wpcm_latitude'  => '53.74',
+				'wpcm_longitude' => '-0.36',
+			)
+		);
+		$requests = $this->stub_http( $this->http_json( array( 'status' => 'REQUEST_DENIED' ) ) );
+
+		$this->save_venue_form( $venue, 'New Road, Leeds', '53.74', '-0.36', array( 'wpcm_address_typed' => '1' ) );
+
+		$saved = get_option( 'taxonomy_term_' . $venue );
+		$this->assertCount( 1, $requests );
+		$this->assertSame( 'New Road, Leeds', $saved['wpcm_address'] );
+		$this->assertSame( '', $saved['wpcm_latitude'] );
+		$this->assertSame( '', $saved['wpcm_longitude'] );
+	}
+
+	/**
+	 * The same on the add form, where the unmoved pin belongs to the last added venue.
+	 */
+	public function test_new_venue_with_a_key_does_not_inherit_the_prefilled_pin() {
+		update_option( 'wpcm_map_select', 'google' );
+		update_option( 'wpcm_google_map_api', 'test-key' );
+		$venue    = $this->term( 'wpcm_venue', 'Admin Google Typed New Venue' );
+		$requests = $this->stub_http( $this->http_json( array( 'status' => 'REQUEST_DENIED' ) ) );
+
+		$this->save_venue_form(
+			$venue,
+			'New Road, Leeds',
+			'53.74',
+			'-0.36',
+			array(
+				'wpcm_address_typed'      => '1',
+				'wpcm_rendered_latitude'  => '53.74',
+				'wpcm_rendered_longitude' => '-0.36',
+			)
+		);
+
+		$saved = get_option( 'taxonomy_term_' . $venue );
+		$this->assertCount( 1, $requests );
+		$this->assertSame( '', $saved['wpcm_latitude'] );
+		$this->assertSame( '', $saved['wpcm_longitude'] );
+	}
+
+	/**
+	 * Google can serve a map without a key. A pin dragged on it is the user's own choice.
+	 */
+	public function test_new_venue_without_key_keeps_a_dragged_pin() {
+		update_option( 'wpcm_map_select', 'google' );
+		delete_option( 'wpcm_google_map_api' );
+		$venue    = $this->term( 'wpcm_venue', 'Admin Google Dragged Venue' );
+		$requests = $this->stub_http( $this->http_json( array( 'status' => 'REQUEST_DENIED' ) ) );
+
+		$this->save_venue_form(
+			$venue,
+			'9 Nowhere Lane',
+			'53.7461',
+			'-0.3677',
+			array(
+				'wpcm_rendered_latitude'  => '51.5386',
+				'wpcm_rendered_longitude' => '-0.0166',
+			)
+		);
+
+		$saved = get_option( 'taxonomy_term_' . $venue );
+		$this->assertCount( 0, $requests );
+		$this->assertSame( '53.7461', $saved['wpcm_latitude'] );
+		$this->assertSame( '-0.3677', $saved['wpcm_longitude'] );
+	}
+
+	/**
+	 * The picker reformats the coordinates it submits, which is not a moved pin.
+	 */
+	public function test_new_venue_without_key_ignores_a_reformatted_prefilled_pin() {
+		update_option( 'wpcm_map_select', 'google' );
+		delete_option( 'wpcm_google_map_api' );
+		$venue = $this->term( 'wpcm_venue', 'Admin Google Reformatted Venue' );
+		$this->stub_http( $this->http_json( array( 'status' => 'REQUEST_DENIED' ) ) );
+
+		$this->save_venue_form(
+			$venue,
+			'9 Nowhere Lane',
+			'51.5',
+			'-0.016526945751934',
+			array(
+				'wpcm_rendered_latitude'  => '51.500',
+				'wpcm_rendered_longitude' => '-0.016526945751934363',
+			)
+		);
+
+		$saved = get_option( 'taxonomy_term_' . $venue );
+		$this->assertSame( '', $saved['wpcm_latitude'] );
+		$this->assertSame( '', $saved['wpcm_longitude'] );
+	}
+
+	/**
+	 * Both forms post the fields the save handler relies on.
+	 */
+	public function test_venue_forms_output_the_pin_tracking_fields() {
+		update_option( 'wpcm_map_select', 'google' );
+		$venue = $this->term( 'wpcm_venue', 'Admin Google Fields Venue' );
+		update_option(
+			'taxonomy_term_' . $venue,
+			array(
+				'wpcm_address'   => 'Boothferry Road, Hull',
+				'wpcm_latitude'  => '53.74',
+				'wpcm_longitude' => '-0.36',
+			)
+		);
+
+		list( $add )  = $this->run_capturing(
+			function () {
+				$this->tax->venue_add_new_extra_fields( 'wpcm_venue' );
+			}
+		);
+		list( $edit ) = $this->run_capturing(
+			function () use ( $venue ) {
+				$this->tax->venue_edit_extra_fields( get_term( $venue ) );
+			}
+		);
+
+		$this->assertStringContainsString( 'name="wpcm_rendered_latitude" value="53.74"', $add );
+		$this->assertStringContainsString( 'name="wpcm_rendered_longitude" value="-0.36"', $add );
+		$this->assertStringContainsString( 'name="wpcm_address_typed" value=""', $add );
+		$this->assertStringContainsString( 'name="wpcm_address_typed" value=""', $edit );
+	}
+
+	/**
+	 * Post the venue form and save it.
+	 *
+	 * @param int    $venue   Term ID.
+	 * @param string $address Submitted address.
+	 * @param string $lat     Submitted latitude.
+	 * @param string $lng     Submitted longitude.
+	 * @param array  $fields  Fields posted outside term_meta.
+	 */
+	private function save_venue_form( $venue, $address, $lat, $lng, array $fields ) {
+		$this->set_post(
+			array_merge(
+				$fields,
+				array(
+					'term_meta' => array(
+						'wpcm_address'   => $address,
+						'wpcm_latitude'  => $lat,
+						'wpcm_longitude' => $lng,
+						'wpcm_capacity'  => '',
+					),
+				)
+			)
+		);
+
+		$this->tax->save_venue_extra_fields( $venue );
+	}
+
+	/**
 	 * The add form's picker starts at 0,0 when it has no coordinates, and submits that.
 	 * If the lookup then fails, 0,0 must not be stored, even though a key is set.
 	 */

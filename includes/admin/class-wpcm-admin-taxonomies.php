@@ -476,6 +476,13 @@ class WPCM_Admin_Taxonomies {
 
 		<input type="hidden" class="wpcm-longitude" name="term_meta[wpcm_longitude]" id="term_meta[wpcm_longitude]" value="<?php echo esc_attr( $longitude ); ?>">
 
+		<?php // The prefilled coordinates belong to another venue: these show on save whether the pin was moved. ?>
+		<input type="hidden" class="wpcm-rendered-latitude" name="wpcm_rendered_latitude" value="<?php echo esc_attr( $latitude ); ?>">
+
+		<input type="hidden" class="wpcm-rendered-longitude" name="wpcm_rendered_longitude" value="<?php echo esc_attr( $longitude ); ?>">
+
+		<input type="hidden" class="wpcm-address-typed" name="wpcm_address_typed" value="">
+
 		<div class="form-field">
 			<label for="term_meta[wpcm_capacity]"><?php esc_html_e( 'Venue Capacity', 'wp-club-manager' ); ?></label>
 			<input name="term_meta[wpcm_capacity]" id="term_meta[wpcm_capacity]" type="text" value="<?php echo ( isset( $term_meta['wpcm_capacity'] ) && ! empty( $term_meta['wpcm_capacity'] ) ) ? esc_html( $term_meta['wpcm_capacity'] ) : ''; ?>" size="8">
@@ -521,6 +528,8 @@ class WPCM_Admin_Taxonomies {
 		<input type="hidden" <?php echo 'google' === $map_service ? 'class="wpcm-latitude"' : ''; ?> name="term_meta[wpcm_latitude]" id="term_meta[wpcm_latitude]" value="<?php echo esc_html( $latitude ); ?>">
 
 		<input type="hidden" <?php echo 'google' === $map_service ? 'class="wpcm-longitude"' : ''; ?> name="term_meta[wpcm_longitude]" id="term_meta[wpcm_longitude]" value="<?php echo esc_html( $longitude ); ?>">
+
+		<input type="hidden" class="wpcm-address-typed" name="wpcm_address_typed" value="">
 
 		<tr class="form-field">
 			<th scope="row" valign="top">
@@ -573,25 +582,59 @@ class WPCM_Admin_Taxonomies {
 			$submitted_lat = isset( $term_meta_value['wpcm_latitude'] ) ? (string) $term_meta_value['wpcm_latitude'] : '';
 			$submitted_lng = isset( $term_meta_value['wpcm_longitude'] ) ? (string) $term_meta_value['wpcm_longitude'] : '';
 
-			// Without an API key the location picker does not load, so the hidden inputs only
-			// echo back what the form was rendered with. On the add form that is another
-			// venue's coordinates, so they can't be trusted for a new or changed address.
+			// The add form is prefilled with another venue's coordinates, and posts them again
+			// as "rendered" so a pin the user moved can be told apart from the prefilled one.
+			$rendered_lat = WPCM_Admin_Settings::get_request_var( 'wpcm_rendered_latitude' );
+			$rendered_lng = WPCM_Admin_Settings::get_request_var( 'wpcm_rendered_longitude' );
+			$has_rendered = is_string( $rendered_lat ) && is_string( $rendered_lng );
+
+			$pin_unmoved = $has_rendered
+				? self::is_same_coord( $submitted_lat, $rendered_lat ) && self::is_same_coord( $submitted_lng, $rendered_lng )
+				: self::is_same_coord( $submitted_lat, $stored_lat ) && self::is_same_coord( $submitted_lng, $stored_lng );
+			$pin_moved   = $has_rendered && ! $pin_unmoved;
+
+			// Set by locationpicker.js when the user typed the address and the picker has not
+			// moved the pin since, so the submitted coordinates are for some other address.
+			$address_typed = '1' === WPCM_Admin_Settings::get_request_var( 'wpcm_address_typed' );
+
+			// Without an API key the location picker may not load, so the coordinates can only
+			// be trusted for a new or changed address when the pin was moved.
 			$picker_works = (bool) get_option( 'wpcm_google_map_api' );
 
 			// 0,0 is what a failed lookup used to store, so it counts as no coordinates.
-			// Compare the rest as strings: stored values may be floats from the geocoder.
 			$no_coords    = ! (float) $submitted_lat && ! (float) $submitted_lng;
-			$stale_coords = $address_changed && $submitted_lat === $stored_lat && $submitted_lng === $stored_lng;
-			$untrusted    = $address_changed && ! $picker_works;
+			$stale_coords = $address_changed && $pin_unmoved;
+			$untrusted    = $address_changed && ! $picker_works && ! $pin_moved;
 
 			if ( $address && ( $no_coords || $stale_coords || $untrusted ) ) {
 				// With a key, keep the pin if the lookup fails: the picker rewrites the address
 				// field when the page loads, so an unrelated edit can look like a new address.
-				$this->apply_geocoded_coords( $term_meta_value, $address, $address_changed, $picker_works );
+				// An address the user typed really is new, so its old pin is cleared instead,
+				// and the next save looks it up again.
+				$this->apply_geocoded_coords( $term_meta_value, $address, $address_changed, $picker_works && ! $address_typed );
 			}
 		}
 
 		update_option( 'taxonomy_term_' . $term_id, array_merge( $term_meta, $term_meta_value ) );
+	}
+
+	/**
+	 * Whether two coordinates are the same point.
+	 *
+	 * Compared as numbers, because stored values may be floats from the geocoder and the
+	 * location picker reformats the ones it submits. An empty coordinate only matches another.
+	 *
+	 * @param string $a First coordinate.
+	 * @param string $b Second coordinate.
+	 * @return bool
+	 */
+	private static function is_same_coord( $a, $b ) {
+		if ( '' === $a || '' === $b ) {
+			return $a === $b;
+		}
+
+		// 0.000001 degrees is about 10cm.
+		return abs( (float) $a - (float) $b ) < 0.000001;
 	}
 
 	/**

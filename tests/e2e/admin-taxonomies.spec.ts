@@ -110,3 +110,74 @@ test( 'the venue edit screen keeps the address and raises no warnings', async ( 
 	await page.waitForLoadState( 'networkidle' );
 	await expect( page.locator( '#edittag [name="term_meta[wpcm_address]"]' ) ).toHaveValue( '3 Keep Lane, Hull' );
 } );
+
+/**
+ * Just enough of the Google Maps API for the location picker to start, with the
+ * marker exposed so a test can drag it. Reverse geocoding returns a fixed address.
+ */
+const GOOGLE_MAPS_STUB = `
+	( function() {
+		function LatLng( lat, lng ) { this.lat = function() { return lat; }; this.lng = function() { return lng; }; }
+		function Map() {}
+		Map.prototype.panTo = Map.prototype.setCenter = Map.prototype.addListener = function() {};
+		function Marker( options ) { this.position = options.position; this.listeners = {}; window.e2eMarker = this; }
+		Marker.prototype.setPosition = function( position ) { this.position = position; };
+		function Geocoder() {}
+		Geocoder.prototype.geocode = function( request, callback ) {
+			callback( [ { types: [], formatted_address: 'Picked Road, Hull', address_components: [] } ], 'OK' );
+		};
+		window.e2eDragPin = function( lat, lng ) {
+			window.e2eMarker.setPosition( new LatLng( lat, lng ) );
+			window.e2eMarker.listeners.drag();
+			window.e2eMarker.listeners.dragend();
+		};
+		window.google = { maps: {
+			LatLng: LatLng, Map: Map, Marker: Marker, Geocoder: Geocoder,
+			GeocoderStatus: { OK: 'OK', OVER_QUERY_LIMIT: 'OVER_QUERY_LIMIT' },
+			MapTypeId: { ROADMAP: 'roadmap' },
+			places: { Autocomplete: function() {} },
+			event: { trigger: function() {}, addListener: function( target, name, callback ) {
+				if ( target.listeners ) { target.listeners[ name ] = callback; }
+			} }
+		} };
+	}() );
+`;
+
+test( 'a dragged venue pin is saved, and is not passed on to the next venue added', async ( { page, rest } ) => {
+	await page.route( /maps\.googleapis\.com/, ( route ) => route.fulfill( { contentType: 'text/javascript', body: GOOGLE_MAPS_STUB } ) );
+	const u = uid();
+	const address = page.locator( '#addtag [name="term_meta[wpcm_address]"]' );
+	const typed = page.locator( '#addtag [name="wpcm_address_typed"]' );
+
+	const submit = async ( name: string ) => {
+		await page.fill( '#tag-name', name );
+		await page.click( '#addtag #submit' );
+		const row = page.locator( '#the-list tr', { hasText: name } ).first();
+		await expect( row ).toBeVisible();
+		const id = Number( ( await row.getAttribute( 'id' ) )?.replace( 'tag-', '' ) );
+		rest.track( 'term', 'wpcm_venue', id );
+		return id;
+	};
+
+	await page.goto( termScreenUrl( 'wpcm_venue' ) );
+	// The picker fills in the address when it starts. That is not a typed address.
+	await expect( address ).toHaveValue( 'Picked Road, Hull' );
+	await expect( typed ).toHaveValue( '' );
+
+	await address.fill( 'Typed Road, Hull' );
+	await expect( typed ).toHaveValue( '1' );
+	await page.evaluate( () => ( window as any ).e2eDragPin( 53.7461, -0.3677 ) );
+	await expect( typed ).toHaveValue( '' );
+	const dragged = await submit( `Dragged Venue ${ u }` );
+
+	// Second venue without reloading: the hidden inputs still hold the first one's pin.
+	await expect( page.locator( '#addtag [name="wpcm_rendered_latitude"]' ) ).toHaveValue( '53.7461' );
+	await address.fill( `Unfindable ${ u }` );
+	const next = await submit( `Next Venue ${ u }` );
+
+	await editTerm( page, 'wpcm_venue', dragged );
+	await expect( page.locator( '#edittag [name="term_meta[wpcm_latitude]"]' ) ).toHaveValue( '53.7461' );
+	await expect( page.locator( '#edittag [name="term_meta[wpcm_longitude]"]' ) ).toHaveValue( '-0.3677' );
+	await editTerm( page, 'wpcm_venue', next );
+	await expect( page.locator( '#edittag [name="term_meta[wpcm_latitude]"]' ) ).toHaveValue( '' );
+} );
