@@ -122,14 +122,14 @@ test.describe( 'Admin: list tables', () => {
 	} );
 
 	test( 'bulk edit can move several players to draft', async ( { page, rest, guard } ) => {
-		// WordPress core's own bulk edit script (inline-edit-post.js) calls .focus().
-		guard.ignore.push( /JQMIGRATE: DEPRECATED: jQuery\.fn\.focus\(\) event shorthand/ );
 		const u = uid();
 		const p1 = await createPlayer( page, rest, { first: 'Bulk', last: `One${ u }` } );
 		const p2 = await createPlayer( page, rest, { first: 'Bulk', last: `Two${ u }` } );
 		await listScreen( page, 'wpcm_player' );
 		await page.locator( `#cb-select-${ p1 }` ).check( { force: true } );
 		await page.locator( `#cb-select-${ p2 }` ).check( { force: true } );
+		// WordPress core's own bulk edit script (inline-edit-post.js) calls .click() and .focus().
+		guard.ignore.push( /JQMIGRATE: DEPRECATED: jQuery\.fn\.(click|focus)\(\) event shorthand/ );
 		await page.selectOption( '#bulk-action-selector-top', 'edit' );
 		await page.click( '#doaction' );
 		const bulk = page.locator( '#bulk-edit' );
