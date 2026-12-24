@@ -208,6 +208,8 @@ class WPCM_Meta_Box_Match_Details {
 		wpclubmanager_wp_checkbox( array(
 			'id'    => 'wpcm_friendly',
 			'label' => __( 'Friendly', 'wp-club-manager' ),
+			// Quick edit saves 1 rather than yes; without this the box is empty and saving clears it.
+			'value' => wpcm_is_friendly( $post->ID ) ? 'yes' : '',
 		) );
 
 		do_action( 'wpclubmanager_admin_match_details', $post->ID );

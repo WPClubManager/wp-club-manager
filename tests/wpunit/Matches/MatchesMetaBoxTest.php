@@ -122,6 +122,30 @@ class MatchesMetaBoxTest extends MatchesTestCase {
 		$this->assertStringNotContainsString( '<option value="" selected>', $html );
 	}
 
+	/**
+	 * The edit screen saves a friendly as yes, quick edit as 1. Both must tick the box,
+	 * or saving the match clears the flag.
+	 *
+	 * @dataProvider friendly_values
+	 */
+	public function test_details_output_ticks_friendly_for_every_stored_value( $stored, $ticked ) {
+		update_post_meta( $this->match, 'wpcm_friendly', $stored );
+
+		$html = $this->render_box( 'WPCM_Meta_Box_Match_Details' );
+
+		$this->assertSame( 1, preg_match( '/<input type="checkbox"[^>]*name="wpcm_friendly"[^>]*>/', $html, $input ) );
+		$this->assertStringContainsString( 'value="yes"', $input[0] );
+		$this->assertSame( $ticked, (bool) preg_match( "/checked=['\"]checked['\"]/", $input[0] ) );
+	}
+
+	public static function friendly_values() {
+		return array(
+			'edit screen' => array( 'yes', true ),
+			'quick edit'  => array( '1', true ),
+			'competitive' => array( '', false ),
+		);
+	}
+
 	public function test_details_output_new_match_uses_default_time_and_club_venue() {
 		update_option( 'wpcm_match_time', '19:45' );
 		$venue = $this->create_term( 'Home Ground', 'wpcm_venue' );

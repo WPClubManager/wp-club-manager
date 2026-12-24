@@ -599,7 +599,7 @@ class WPCM_Admin_Taxonomies {
 	 *
 	 * A failed lookup returns 0,0, which is never written, or the map would centre
 	 * on the Gulf of Guinea. Instead the submitted coordinates are kept when they can
-	 * be trusted, and cleared when they belong to a previous address.
+	 * be trusted, and cleared when they are empty, 0,0 or belong to a previous address.
 	 *
 	 * @param array  $term_meta_value Term meta being saved, updated in place.
 	 * @param string $address         Address to geocode.
@@ -613,7 +613,13 @@ class WPCM_Admin_Taxonomies {
 		if ( (float) $location->lat || (float) $location->lng ) {
 			$term_meta_value['wpcm_latitude']  = $location->lat;
 			$term_meta_value['wpcm_longitude'] = $location->lng;
-		} elseif ( $address_changed && ! $keep_submitted ) {
+			return;
+		}
+
+		// The picker submits 0,0 when it starts without coordinates, so that is never a real pin.
+		$no_coords = ! (float) ( $term_meta_value['wpcm_latitude'] ?? 0 ) && ! (float) ( $term_meta_value['wpcm_longitude'] ?? 0 );
+
+		if ( $no_coords || ( $address_changed && ! $keep_submitted ) ) {
 			$term_meta_value['wpcm_latitude']  = '';
 			$term_meta_value['wpcm_longitude'] = '';
 		}
