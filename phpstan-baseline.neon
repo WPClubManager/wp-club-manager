@@ -486,11 +486,6 @@ parameters:
 			path: includes/admin/views/html-admin-page-league-dashboard.php
 
 		-
-			message: "#^Variable \\$played_match might not be defined\\.$#"
-			count: 1
-			path: includes/admin/views/html-admin-page-league-dashboard.php
-
-		-
 			message: "#^Variable \\$played_matches might not be defined\\.$#"
 			count: 1
 			path: includes/admin/views/html-admin-page-league-dashboard.php
