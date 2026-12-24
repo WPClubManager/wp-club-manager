@@ -121,7 +121,9 @@ test.describe( 'Admin: list tables', () => {
 		await expect( page.locator( '#_wpcm_firstname' ) ).toHaveValue( 'Speedy' );
 	} );
 
-	test( 'bulk edit can move several players to draft', async ( { page, rest } ) => {
+	test( 'bulk edit can move several players to draft', async ( { page, rest, guard } ) => {
+		// WordPress core's own bulk edit script (inline-edit-post.js) calls .focus().
+		guard.ignore.push( /JQMIGRATE: DEPRECATED: jQuery\.fn\.focus\(\) event shorthand/ );
 		const u = uid();
 		const p1 = await createPlayer( page, rest, { first: 'Bulk', last: `One${ u }` } );
 		const p2 = await createPlayer( page, rest, { first: 'Bulk', last: `Two${ u }` } );

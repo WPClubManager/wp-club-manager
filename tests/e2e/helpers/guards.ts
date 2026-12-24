@@ -34,6 +34,11 @@ export const KNOWN_ISSUES: KnownIssue[] = [
 		pattern: /File Theme without (header|footer|sidebar)\.php is deprecated/,
 		finding: 'Single club, player, staff, match and table pages are broken on block themes',
 	},
+	{
+		// The notice above is printed before the doctype, which puts the page in Quirks Mode.
+		pattern: /^JQMIGRATE: jQuery is not compatible with Quirks Mode/,
+		finding: 'Single club, player, staff, match and table pages are broken on block themes',
+	},
 ];
 
 /**
@@ -121,7 +126,7 @@ export class ErrorGuard {
 		if ( m.type() === 'warning' ) {
 			const text = m.text();
 			if ( text.startsWith( 'JQMIGRATE:' ) ) {
-				if ( ! this.ignore.some( ( re ) => re.test( text ) ) ) {
+				if ( ! isKnown( text ) && ! this.ignore.some( ( re ) => re.test( text ) ) ) {
 					this.migrate.push( `${ text } (${ m.location()?.url || page.url() })` );
 				}
 			}
