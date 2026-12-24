@@ -25,13 +25,8 @@ class WPCM_CLI extends \WP_CLI_Command {
 		// to 2.4.2 recreate the broad role, so there the cleanup is still due and the flag must go.
 		$version         = get_option( 'wpclubmanager_version' );
 		$cleanup_pending = $version && version_compare( $version, '2.4.2', '<=' );
-		$narrowed        = $cleanup_pending ? false : get_option( 'wpcm_staff_caps_narrowed' );
 
-		( new WPCM_Reset_Database() )->reset();
-
-		if ( $narrowed ) {
-			update_option( 'wpcm_staff_caps_narrowed', $narrowed );
-		}
+		( new WPCM_Reset_Database() )->reset( ! $cleanup_pending );
 
 		\WP_CLI::success( esc_html__( 'WP Club Manager data reset', 'wp-club-manager' ) );
 	}

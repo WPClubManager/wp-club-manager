@@ -174,8 +174,9 @@ if ( ! class_exists( 'WPCM_Install' ) ) :
 		 * Whether a Staff role set up by this plugin exists, rather than another plugin's role
 		 * that happens to share the name.
 		 *
-		 * Ours has manage_wpclubmanager. If a role editor took that away, an uncleaned role is
-		 * still recognisable by having all five of the capabilities the cleanup removes.
+		 * Ours has the plugin's own capabilities. Any one of them is enough, granted or denied, as a
+		 * role editor may have changed the others. Only meaningful before create_roles(), which adds
+		 * them to any staff role.
 		 *
 		 * @return bool
 		 */
@@ -185,21 +186,27 @@ if ( ! class_exists( 'WPCM_Install' ) ) :
 				return false;
 			}
 
-			$caps = array_keys( array_filter( $roles['staff']['capabilities'] ) );
-			if ( in_array( 'manage_wpclubmanager', $caps, true ) ) {
-				return true;
-			}
+			$core_caps = array_merge( ...array_values( $this->get_core_capabilities() ) );
 
-			return ! array_diff( array( 'edit_users', 'list_users', 'unfiltered_html', 'level_9', 'level_8' ), $caps );
+			return (bool) array_intersect( $core_caps, array_keys( $roles['staff']['capabilities'] ) );
 		}
 
 		/**
-		 * Remove the over-broad capabilities from the Staff role and record that it is done.
+		 * Remove the over-broad capabilities that were bundled with the Staff role since the plugin's
+		 * initial release, and record that it is done. Staff is now content-only.
+		 *
+		 * @return void
 		 */
 		private function narrow_staff_caps() {
-			// require, not include: if the file is missing (a part-uploaded update) this must stop
-			// before the flag and version are saved, so the next admin load tries again.
-			require __DIR__ . '/updates/wpclubmanager-update-staff-caps.php';
+			// Kept here rather than in a file under updates/, which could be missing after a
+			// part-uploaded update.
+			$staff_role = get_role( 'staff' );
+			if ( $staff_role instanceof WP_Role ) {
+				foreach ( array( 'edit_users', 'list_users', 'unfiltered_html', 'level_9', 'level_8' ) as $cap ) {
+					$staff_role->remove_cap( $cap );
+				}
+			}
+
 			update_option( 'wpcm_staff_caps_narrowed', 'yes' );
 		}
 
