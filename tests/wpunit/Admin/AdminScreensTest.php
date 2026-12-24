@@ -475,15 +475,44 @@ class AdminScreensTest extends WPCMTestCase {
 	}
 
 	/**
-	 * Create a league mode match in a season.
+	 * Create a season the dashboard can pick up.
 	 *
-	 * @param string $title  Match title.
+	 * @return int Season term ID.
+	 */
+	private function make_dashboard_season() {
+		$season = self::factory()->term->create( array( 'taxonomy' => 'wpcm_season' ) );
+		update_term_meta( $season, 'tax_position', 1 );
+
+		return $season;
+	}
+
+	/**
+	 * Create a club.
+	 *
+	 * @param string $name Club name.
+	 * @return int
+	 */
+	private function make_dashboard_club( $name ) {
+		return self::factory()->post->create(
+			array(
+				'post_type'  => 'wpcm_club',
+				'post_title' => $name,
+			)
+		);
+	}
+
+	/**
+	 * Create a match in a season.
+	 *
+	 * @param int    $home   Home club ID.
+	 * @param int    $away   Away club ID.
+	 * @param string $title  Stored match title.
 	 * @param string $date   Match date.
 	 * @param bool   $played Whether the match has been played.
 	 * @param int    $season Season term ID.
 	 * @return int
 	 */
-	private function make_league_match( $title, $date, $played, $season ) {
+	private function make_dashboard_match( $home, $away, $title, $date, $played, $season ) {
 		$id = self::factory()->post->create(
 			array(
 				'post_type'   => 'wpcm_match',
@@ -492,10 +521,8 @@ class AdminScreensTest extends WPCMTestCase {
 				'post_title'  => $title,
 			)
 		);
-		foreach ( array( 'home', 'away' ) as $side ) {
-			$club = self::factory()->post->create( array( 'post_type' => 'wpcm_club' ) );
-			update_post_meta( $id, 'wpcm_' . $side . '_club', (string) $club );
-		}
+		update_post_meta( $id, 'wpcm_home_club', (string) $home );
+		update_post_meta( $id, 'wpcm_away_club', (string) $away );
 		// The edit screen stores an empty string for a match that hasn't been played.
 		update_post_meta( $id, 'wpcm_played', $played ? '1' : '' );
 		wp_set_object_terms( $id, array( $season ), 'wpcm_season' );
@@ -504,30 +531,48 @@ class AdminScreensTest extends WPCMTestCase {
 	}
 
 	/**
+	 * Run the dashboard and return the matches it queried for its two match cards.
+	 *
+	 * WPCM_Admin_Dashboard::output() loads its views with include_once, so each can only render
+	 * once per test run. Its queries run every time, so read the matches from those.
+	 *
+	 * @return array Posts for 'publish' (Latest Results) and 'future' (Next Fixtures).
+	 */
+	private function dashboard_matches() {
+		require_once WPCM()->plugin_path() . '/includes/admin/class-wpcm-admin-dashboard.php';
+
+		$queries = array();
+		$capture = function ( $query ) use ( &$queries ) {
+			$status = $query->get( 'post_status' );
+			if ( 'wpcm_match' === $query->get( 'post_type' ) && in_array( $status, array( 'publish', 'future' ), true ) ) {
+				$queries[ $status ] = $query;
+			}
+		};
+
+		add_action( 'pre_get_posts', $capture );
+		ob_start();
+		try {
+			WPCM_Admin_Dashboard::output();
+		} finally {
+			ob_end_clean();
+			remove_action( 'pre_get_posts', $capture );
+		}
+
+		return array(
+			'publish' => $queries['publish']->posts,
+			'future'  => $queries['future']->posts,
+		);
+	}
+
+	/**
 	 * Render the league dashboard and return the title printed in each match link.
 	 *
-	 * WPCM_Admin_Dashboard::output() loads the view with include_once, so it can only render
-	 * once per test run. Load the view here with the matches output() would pass to it.
-	 *
-	 * @param int $season Season term ID.
-	 * @return array Titles keyed by match ID.
+	 * @return array Titles keyed by match ID, in the order they are listed.
 	 */
-	private function league_dashboard_titles( $season ) {
-		$args           = array(
-			'order'          => 'DESC',
-			'orderby'        => 'post_date',
-			'post_type'      => 'wpcm_match',
-			'posts_per_page' => 4,
-			'tax_query'      => array(
-				array(
-					'taxonomy' => 'wpcm_season',
-					'terms'    => $season,
-					'field'    => 'term_id',
-				),
-			),
-		);
-		$played_matches = get_posts( array_merge( $args, array( 'post_status' => 'publish' ) ) );
-		$future_matches = get_posts( array_merge( $args, array( 'post_status' => 'future' ) ) );
+	private function league_dashboard_titles() {
+		$matches        = $this->dashboard_matches();
+		$played_matches = $matches['publish'];
+		$future_matches = $matches['future'];
 		$new_query      = admin_url( 'edit.php?post_type=wpcm_match' );
 		$clubs          = false;
 
@@ -543,33 +588,132 @@ class AdminScreensTest extends WPCMTestCase {
 		return array_map( 'trim', array_combine( $links[1], $links[2] ) );
 	}
 
-	public function test_league_dashboard_upcoming_matches_show_their_own_titles() {
+	/**
+	 * Switch to league mode with the default match title settings.
+	 */
+	private function use_league_dashboard() {
 		$this->login_as( 'administrator' );
 		update_option( 'wpcm_mode', 'league' );
-		$season = self::factory()->term->create( array( 'taxonomy' => 'wpcm_season' ) );
-		$played = $this->make_league_match( 'Lantern Park v Tanner Street', '2020-01-04 15:00:00', true, $season );
-		$next   = $this->make_league_match( 'Mill Lane v Harbour Town', '2090-01-07 15:00:00', false, $season );
-		$later  = $this->make_league_match( 'Tanner Street v Mill Lane', '2090-01-14 15:00:00', false, $season );
+		update_option( 'wpcm_match_title_format', '%home% vs %away%' );
+		update_option( 'wpcm_match_clubs_separator', 'v' );
+	}
 
-		$this->assertEquals(
+	public function test_league_dashboard_upcoming_matches_show_their_own_titles() {
+		$this->use_league_dashboard();
+		$season  = $this->make_dashboard_season();
+		$lantern = $this->make_dashboard_club( 'Lantern Park' );
+		$tanner  = $this->make_dashboard_club( 'Tanner Street' );
+		$mill    = $this->make_dashboard_club( 'Mill Lane' );
+		$harbour = $this->make_dashboard_club( 'Harbour Town' );
+		$played  = $this->make_dashboard_match( $lantern, $tanner, 'Lantern Park v Tanner Street', '2020-01-04 15:00:00', true, $season );
+		$next    = $this->make_dashboard_match( $mill, $harbour, 'Mill Lane v Harbour Town', '2090-01-07 15:00:00', false, $season );
+		$later   = $this->make_dashboard_match( $tanner, $mill, 'Tanner Street v Mill Lane', '2090-01-14 15:00:00', false, $season );
+
+		$this->assertSame(
 			array(
 				$played => 'Lantern Park v Tanner Street',
 				$next   => 'Mill Lane v Harbour Town',
 				$later  => 'Tanner Street v Mill Lane',
 			),
-			$this->league_dashboard_titles( $season )
+			$this->league_dashboard_titles()
 		);
 	}
 
 	public function test_league_dashboard_upcoming_match_has_a_title_before_any_results() {
-		$this->login_as( 'administrator' );
-		update_option( 'wpcm_mode', 'league' );
-		$season = self::factory()->term->create( array( 'taxonomy' => 'wpcm_season' ) );
-		$next   = $this->make_league_match( 'Mill Lane v Harbour Town', '2090-01-07 15:00:00', false, $season );
+		$this->use_league_dashboard();
+		$season = $this->make_dashboard_season();
+		$home   = $this->make_dashboard_club( 'Mill Lane' );
+		$away   = $this->make_dashboard_club( 'Harbour Town' );
+		$next   = $this->make_dashboard_match( $home, $away, 'Mill Lane v Harbour Town', '2090-01-07 15:00:00', false, $season );
 
-		$this->assertEquals(
+		$this->assertSame(
 			array( $next => 'Mill Lane v Harbour Town' ),
-			$this->league_dashboard_titles( $season )
+			$this->league_dashboard_titles()
+		);
+	}
+
+	public function test_league_dashboard_shows_club_names_for_titles_stored_as_slugs() {
+		$this->use_league_dashboard();
+		$season = $this->make_dashboard_season();
+		$home   = $this->make_dashboard_club( 'Mill Lane' );
+		$away   = $this->make_dashboard_club( 'Harbour Town' );
+		// 2.4.2 stored league mode titles like this.
+		$played = $this->make_dashboard_match( $home, $away, 'mill-lane v harbour-town', '2020-01-04 15:00:00', true, $season );
+		$next   = $this->make_dashboard_match( $away, $home, 'harbour-town v mill-lane', '2090-01-07 15:00:00', false, $season );
+
+		$this->assertSame(
+			array(
+				$played => 'Mill Lane v Harbour Town',
+				$next   => 'Harbour Town v Mill Lane',
+			),
+			$this->league_dashboard_titles()
+		);
+	}
+
+	public function test_league_dashboard_shows_the_current_name_of_a_renamed_club() {
+		$this->use_league_dashboard();
+		$season = $this->make_dashboard_season();
+		$home   = $this->make_dashboard_club( 'Mill Lane' );
+		$away   = $this->make_dashboard_club( 'Harbour Town' );
+		$played = $this->make_dashboard_match( $home, $away, 'Mill Lane v Harbour Town', '2020-01-04 15:00:00', true, $season );
+		$next   = $this->make_dashboard_match( $away, $home, 'Harbour Town v Mill Lane', '2090-01-07 15:00:00', false, $season );
+		wp_update_post(
+			array(
+				'ID'         => $home,
+				'post_title' => 'Mill Lane & District',
+			)
+		);
+
+		$this->assertSame(
+			array(
+				$played => 'Mill Lane &amp; District v Harbour Town',
+				$next   => 'Harbour Town v Mill Lane &amp; District',
+			),
+			$this->league_dashboard_titles()
+		);
+	}
+
+	/**
+	 * @dataProvider dashboard_modes
+	 *
+	 * @param string $mode Plugin mode.
+	 */
+	public function test_dashboard_lists_nearest_fixtures_and_latest_results_first( $mode ) {
+		$this->login_as( 'administrator' );
+		update_option( 'wpcm_mode', $mode );
+		$season = $this->make_dashboard_season();
+		$home   = $this->make_dashboard_club( 'Mill Lane' );
+		$away   = $this->make_dashboard_club( 'Harbour Town' );
+		if ( 'club' === $mode ) {
+			update_option( 'wpcm_default_club', (string) $home );
+		}
+
+		$played = array();
+		$future = array();
+		// Created out of date order, so match IDs don't follow the dates.
+		foreach ( array( 4, 1, 6, 3, 5, 2 ) as $day ) {
+			$played[ $day ] = $this->make_dashboard_match( $home, $away, 'Played', "2020-01-0{$day} 15:00:00", true, $season );
+			$future[ $day ] = $this->make_dashboard_match( $home, $away, 'Future', "2090-01-0{$day} 15:00:00", false, $season );
+		}
+
+		$matches = $this->dashboard_matches();
+
+		$this->assertSame(
+			array( $future[1], $future[2], $future[3], $future[4] ),
+			wp_list_pluck( $matches['future'], 'ID' ),
+			'Next Fixtures lists the nearest matches, nearest first.'
+		);
+		$this->assertSame(
+			array( $played[6], $played[5], $played[4], $played[3] ),
+			wp_list_pluck( $matches['publish'], 'ID' ),
+			'Latest Results lists the most recent matches, most recent first.'
+		);
+	}
+
+	public function dashboard_modes() {
+		return array(
+			'club mode'   => array( 'club' ),
+			'league mode' => array( 'league' ),
 		);
 	}
 }
