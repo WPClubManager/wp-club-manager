@@ -53,17 +53,9 @@ jQuery(function( $ ) {
 		$( 'select[name="_wpcm_staff_club"] option[value="' + staff_club + '"]', '.inline-edit-row' ).attr( 'selected', 'selected' );
 
 
-		if ( '1' === played ) {
-			$( 'input[name="wpcm_played"]', '.inline-edit-row' ).attr( 'checked', 'checked' );
-		} else {
-			clearBoolean( $( 'input[name="wpcm_played"]', '.inline-edit-row' ), 'checked' );
-		}
-
-		if ( '1' === friendly ) {
-			$( 'input[name="wpcm_friendly"]', '.inline-edit-row' ).attr( 'checked', 'checked' );
-		} else {
-			clearBoolean( $( 'input[name="wpcm_friendly"]', '.inline-edit-row' ), 'checked' );
-		}
+		// Set the property: once it has been set, the browser ignores the checked attribute.
+		$( 'input[name="wpcm_played"]', '.inline-edit-row' ).prop( 'checked', '1' === played );
+		$( 'input[name="wpcm_friendly"]', '.inline-edit-row' ).prop( 'checked', '1' === friendly );
 
 	});
 	
