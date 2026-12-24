@@ -44,7 +44,7 @@ class WPCM_Post_Types {
 		do_action( 'wpclubmanager_register_taxonomy' );
 
 		register_taxonomy( 'wpcm_comp',
-			apply_filters( 'wpclubmanager_taxonomy_objects_wpcm_comp', null ),
+			apply_filters( 'wpclubmanager_taxonomy_objects_wpcm_comp', array( 'wpcm_match' ) ),
 			apply_filters( 'wpclubmanager_taxonomy_args_wpcm_comp', array(
 				'hierarchical'       => true,
 				'labels'             => array(
