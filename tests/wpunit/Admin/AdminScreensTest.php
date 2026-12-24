@@ -473,4 +473,103 @@ class AdminScreensTest extends WPCMTestCase {
 		$this->assertStringContainsString( 'post=' . $mine . '&', $html );
 		$this->assertStringNotContainsString( 'post=' . $foreign . '&', $html, 'Matches between two other clubs are not "our" results.' );
 	}
+
+	/**
+	 * Create a league mode match in a season.
+	 *
+	 * @param string $title  Match title.
+	 * @param string $date   Match date.
+	 * @param bool   $played Whether the match has been played.
+	 * @param int    $season Season term ID.
+	 * @return int
+	 */
+	private function make_league_match( $title, $date, $played, $season ) {
+		$id = self::factory()->post->create(
+			array(
+				'post_type'   => 'wpcm_match',
+				'post_status' => $played ? 'publish' : 'future',
+				'post_date'   => $date,
+				'post_title'  => $title,
+			)
+		);
+		foreach ( array( 'home', 'away' ) as $side ) {
+			$club = self::factory()->post->create( array( 'post_type' => 'wpcm_club' ) );
+			update_post_meta( $id, 'wpcm_' . $side . '_club', (string) $club );
+		}
+		// The edit screen stores an empty string for a match that hasn't been played.
+		update_post_meta( $id, 'wpcm_played', $played ? '1' : '' );
+		wp_set_object_terms( $id, array( $season ), 'wpcm_season' );
+
+		return $id;
+	}
+
+	/**
+	 * Render the league dashboard and return the title printed in each match link.
+	 *
+	 * WPCM_Admin_Dashboard::output() loads the view with include_once, so it can only render
+	 * once per test run. Load the view here with the matches output() would pass to it.
+	 *
+	 * @param int $season Season term ID.
+	 * @return array Titles keyed by match ID.
+	 */
+	private function league_dashboard_titles( $season ) {
+		$args           = array(
+			'order'          => 'DESC',
+			'orderby'        => 'post_date',
+			'post_type'      => 'wpcm_match',
+			'posts_per_page' => 4,
+			'tax_query'      => array(
+				array(
+					'taxonomy' => 'wpcm_season',
+					'terms'    => $season,
+					'field'    => 'term_id',
+				),
+			),
+		);
+		$played_matches = get_posts( array_merge( $args, array( 'post_status' => 'publish' ) ) );
+		$future_matches = get_posts( array_merge( $args, array( 'post_status' => 'future' ) ) );
+		$new_query      = admin_url( 'edit.php?post_type=wpcm_match' );
+		$clubs          = false;
+
+		ob_start();
+		try {
+			include WPCM()->plugin_path() . '/includes/admin/views/html-admin-page-league-dashboard.php';
+		} finally {
+			$html = ob_get_clean();
+		}
+
+		preg_match_all( '/<a class="header"\s+href="[^"]*[?;&]post=(\d+)[^"]*">([^<]*)<\/a>/', $html, $links );
+
+		return array_map( 'trim', array_combine( $links[1], $links[2] ) );
+	}
+
+	public function test_league_dashboard_upcoming_matches_show_their_own_titles() {
+		$this->login_as( 'administrator' );
+		update_option( 'wpcm_mode', 'league' );
+		$season = self::factory()->term->create( array( 'taxonomy' => 'wpcm_season' ) );
+		$played = $this->make_league_match( 'Lantern Park v Tanner Street', '2020-01-04 15:00:00', true, $season );
+		$next   = $this->make_league_match( 'Mill Lane v Harbour Town', '2090-01-07 15:00:00', false, $season );
+		$later  = $this->make_league_match( 'Tanner Street v Mill Lane', '2090-01-14 15:00:00', false, $season );
+
+		$this->assertEquals(
+			array(
+				$played => 'Lantern Park v Tanner Street',
+				$next   => 'Mill Lane v Harbour Town',
+				$later  => 'Tanner Street v Mill Lane',
+			),
+			$this->league_dashboard_titles( $season )
+		);
+	}
+
+	public function test_league_dashboard_upcoming_match_has_a_title_before_any_results() {
+		$this->login_as( 'administrator' );
+		update_option( 'wpcm_mode', 'league' );
+		$season = self::factory()->term->create( array( 'taxonomy' => 'wpcm_season' ) );
+		$next   = $this->make_league_match( 'Mill Lane v Harbour Town', '2090-01-07 15:00:00', false, $season );
+
+		$this->assertEquals(
+			array( $next => 'Mill Lane v Harbour Town' ),
+			$this->league_dashboard_titles( $season )
+		);
+	}
 }
