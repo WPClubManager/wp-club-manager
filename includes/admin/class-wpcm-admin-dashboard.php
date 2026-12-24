@@ -210,8 +210,10 @@ class WPCM_Admin_Dashboard {
 					$publish        = array(
 						'post_status' => 'publish',
 					);
+					// The arguments above list the latest match first. Fixtures need the nearest first.
 					$future         = array(
 						'post_status' => 'future',
+						'order'       => 'ASC',
 					);
 					$played_matches = get_posts( array_merge( $args, $publish ) );
 					$future_matches = get_posts( array_merge( $args, $future ) );
@@ -433,8 +435,10 @@ class WPCM_Admin_Dashboard {
 							'value' => false,
 						),
 					);
+					// The arguments above list the latest match first. Fixtures need the nearest first.
 					$future         = array(
 						'post_status' => 'future',
+						'order'       => 'ASC',
 					);
 					$played_matches = get_posts( array_merge( $args, $publish ) );
 					$future_matches = get_posts( array_merge( $args, $future ) );

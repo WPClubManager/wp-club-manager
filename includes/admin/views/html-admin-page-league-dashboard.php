@@ -164,7 +164,7 @@
 											<span class="venue"><?php echo esc_html( $venue['name'] ); ?></span>
 										</div>
 										<a class="header"
-											href="<?php echo esc_url( get_edit_post_link( $played_match->ID ) ); ?>"><?php echo esc_html( $played_match->post_title ); ?> </a>
+											href="<?php echo esc_url( get_edit_post_link( $played_match->ID ) ); ?>"><?php echo esc_html( get_the_title( $played_match->ID ) ); ?> </a>
 										<div class="meta">
 											<span class="competition"><?php echo esc_html( $comp[0] ); ?></span>
 										</div>
@@ -241,7 +241,7 @@
 											<span class="venue"><?php echo esc_html( $venue['name'] ); ?></span>
 										</div>
 										<a class="header"
-											href="<?php echo esc_url( get_edit_post_link( $future_match->ID ) ); ?>"><?php echo esc_html( $future_match->post_title ); ?></a>
+											href="<?php echo esc_url( get_edit_post_link( $future_match->ID ) ); ?>"><?php echo esc_html( get_the_title( $future_match->ID ) ); ?></a>
 										<div class="meta">
 											<span class="competition"><?php echo esc_html( $comp[0] ); ?></span>
 										</div>
