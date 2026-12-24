@@ -175,6 +175,32 @@ You can report security bugs through the Patchstack Vulnerability Disclosure Pro
 
 == Changelog ==
 
+= 2.5.0 =
+
+* Security: Escape the referee name on the match edit screen
+* Security: Remove user management and unfiltered HTML from the Staff role on sites that updated to 2.4.1 or 2.4.2. Staff now only manage club content
+* Change: Player stats and appearances count only played, competitive matches. Friendlies and postponed matches are left out
+* Change: League tables leave out friendlies, however they were marked
+* Change: Deleting the plugin keeps your data unless Delete Data on Uninstall is turned on in the general settings
+* Add: League table notes are shown under the table
+* Fix: Role customisations are kept when the plugin updates
+* Fix: Linking a user to a player adds the player role instead of replacing their role
+* Fix: Player profiles created by import or the REST API no longer cause a fatal error
+* Fix: Players without a squad number are no longer hidden when ordered by number
+* Fix: Match details (neutral, round, referee, attendance) can be cleared, and referees not in the list are kept
+* Fix: Quick edit prefills attendance, keeps the competition, and keeps the played and friendly flags
+* Fix: Venues are no longer geocoded on every view or pinned at 0,0, and keep their address without a Maps key
+* Fix: Roster staff get the roster's season and team, and a roster can be emptied
+* Fix: All player positions can be removed
+* Fix: The match importer works with the bundled sample CSV
+* Fix: iCal feeds mark postponed matches and show club names without HTML entities
+* Fix: Auto-generated match titles use the team label
+* Fix: Shortcode and widget caches refresh after every relevant change and after an update
+* Fix: match_list show_venue and show_team, and the match_opponents id option
+* Fix: Single club page warnings when a club has no venue
+* Fix: Admin scripts updated for jQuery 4
+* Fix: Many smaller fixes found by a new automated test suite
+
 = 2.4.2 - 21st December 2026 =
 
 * Fix: Empty roster lists every player or staff member
