@@ -19,6 +19,12 @@ if ( ! defined( 'ABSPATH' ) ) {
 class WPCM_Admin_Taxonomies {
 
 	/**
+	 * Where the venue map starts when there is no pin to show: the London Stadium.
+	 */
+	const DEFAULT_LATITUDE  = '51.5391098892326';
+	const DEFAULT_LONGITUDE = '-0.016526945751934363';
+
+	/**
 	 * Constructor
 	 */
 	public function __construct() {
@@ -441,19 +447,29 @@ class WPCM_Admin_Taxonomies {
 			'order'      => 'DESC',
 			'hide_empty' => false,
 		);
-		// Get latitude and longitude from the last added venue
+
+		$term_meta = array(
+			'wpcm_address'   => 'London Stadium, London, E20 2ST UK',
+			'wpcm_latitude'  => self::DEFAULT_LATITUDE,
+			'wpcm_longitude' => self::DEFAULT_LONGITUDE,
+		);
+
+		// Prefill from the last added venue that has coordinates. One whose lookup failed
+		// has none, and the map would open at 0,0 in the sea.
 		$terms = get_terms( $args );
-		if ( $terms && ! is_wp_error( $terms ) ) {
-			$term      = reset( $terms );
-			$term_meta = self::get_term_options( $term->term_id );
-			$address   = isset( $term_meta['wpcm_address'] ) ? $term_meta['wpcm_address'] : '';
-			$latitude  = isset( $term_meta['wpcm_latitude'] ) ? $term_meta['wpcm_latitude'] : '';
-			$longitude = isset( $term_meta['wpcm_longitude'] ) ? $term_meta['wpcm_longitude'] : '';
-		} else {
-			$address   = 'London Stadium, London, E20 2ST UK';
-			$latitude  = '51.5391098892326';
-			$longitude = '-0.016526945751934363';
+		if ( is_array( $terms ) ) {
+			foreach ( $terms as $term ) {
+				$venue_meta = self::get_term_options( $term->term_id );
+				if ( self::has_coords( $venue_meta ) ) {
+					$term_meta = $venue_meta;
+					break;
+				}
+			}
 		}
+
+		$address     = isset( $term_meta['wpcm_address'] ) ? $term_meta['wpcm_address'] : '';
+		$latitude    = $term_meta['wpcm_latitude'];
+		$longitude   = $term_meta['wpcm_longitude'];
 		$map_service = get_option( 'wpcm_map_select', 'google' );
 		?>
 
@@ -513,9 +529,11 @@ class WPCM_Admin_Taxonomies {
 			<td>
 				<input type="text" class="wpcm-address" name="term_meta[wpcm_address]" id="term_meta[wpcm_address]" value="<?php echo ( isset( $term_meta['wpcm_address'] ) && ! empty( $term_meta['wpcm_address'] ) ) ? esc_html( $term_meta['wpcm_address'] ) : ''; ?>">
 				<?php
-				if ( 'google' === $map_service && get_option( 'wpcm_google_map_api' ) && ! empty( $latitude ) && ! empty( $longitude ) ) {
+				if ( 'google' === $map_service && get_option( 'wpcm_google_map_api' ) ) {
+					// Without coordinates the map starts at the default ones, but they are
+					// only saved once the user places the pin. See locationpicker.js.
 					?>
-					<p><div class="wpcm-location-picker"></div></p>
+					<p><div class="wpcm-location-picker" data-default-latitude="<?php echo esc_attr( self::DEFAULT_LATITUDE ); ?>" data-default-longitude="<?php echo esc_attr( self::DEFAULT_LONGITUDE ); ?>"></div></p>
 					<p class="description">
 						<?php esc_html_e( "Drag the marker to the venue's location.", 'wp-club-manager' ); ?>
 					</p>
@@ -602,20 +620,34 @@ class WPCM_Admin_Taxonomies {
 			$picker_works = (bool) get_option( 'wpcm_google_map_api' );
 
 			// 0,0 is what a failed lookup used to store, so it counts as no coordinates.
-			$no_coords    = ! (float) $submitted_lat && ! (float) $submitted_lng;
-			$stale_coords = $address_changed && $pin_unmoved;
+			$no_coords = ! (float) $submitted_lat && ! (float) $submitted_lng;
+
+			// The picker rewrites the address field when the page loads, so with a working
+			// picker only an address the user typed makes an unmoved pin out of date.
+			$stale_coords = $address_changed && $pin_unmoved && ( ! $picker_works || $address_typed );
 			$untrusted    = $address_changed && ! $picker_works && ! $pin_moved;
 
 			if ( $address && ( $no_coords || $stale_coords || $untrusted ) ) {
-				// With a key, keep the pin if the lookup fails: the picker rewrites the address
-				// field when the page loads, so an unrelated edit can look like a new address.
-				// An address the user typed really is new, so its old pin is cleared instead,
+				// If the lookup fails, the old pin is cleared for an address the user typed,
 				// and the next save looks it up again.
 				$this->apply_geocoded_coords( $term_meta_value, $address, $address_changed, $picker_works && ! $address_typed );
 			}
 		}
 
 		update_option( 'taxonomy_term_' . $term_id, array_merge( $term_meta, $term_meta_value ) );
+	}
+
+	/**
+	 * Whether a venue has coordinates. 0,0 is what a failed lookup used to store, so it doesn't count.
+	 *
+	 * @param array $term_meta Venue term meta.
+	 * @return bool
+	 */
+	private static function has_coords( $term_meta ) {
+		$latitude  = isset( $term_meta['wpcm_latitude'] ) ? $term_meta['wpcm_latitude'] : '';
+		$longitude = isset( $term_meta['wpcm_longitude'] ) ? $term_meta['wpcm_longitude'] : '';
+
+		return is_numeric( $latitude ) && is_numeric( $longitude ) && ( (float) $latitude || (float) $longitude );
 	}
 
 	/**

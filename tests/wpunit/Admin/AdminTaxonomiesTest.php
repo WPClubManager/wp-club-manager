@@ -358,18 +358,8 @@ class AdminTaxonomiesTest extends WPCMTestCase {
 			)
 		);
 		$requests = $this->stub_http( $this->google_found( 51.5, -0.1 ) );
-		$this->set_post(
-			array(
-				'term_meta' => array(
-					'wpcm_address'   => 'New Float Road',
-					'wpcm_latitude'  => '50.25',
-					'wpcm_longitude' => '-1.5',
-					'wpcm_capacity'  => '',
-				),
-			)
-		);
 
-		$this->tax->save_venue_extra_fields( $venue );
+		$this->save_venue_form( $venue, 'New Float Road', '50.25', '-1.5', array( 'wpcm_address_typed' => '1' ) );
 
 		$saved = get_option( 'taxonomy_term_' . $venue );
 		$this->assertCount( 1, $requests );
@@ -472,6 +462,31 @@ class AdminTaxonomiesTest extends WPCMTestCase {
 		$saved = get_option( 'taxonomy_term_' . $venue );
 		$this->assertSame( '53.74', $saved['wpcm_latitude'] );
 		$this->assertSame( '-0.36', $saved['wpcm_longitude'] );
+	}
+
+	/**
+	 * The same rewritten address must not move the pin when the lookup would succeed.
+	 */
+	public function test_address_rewritten_by_the_picker_does_not_move_the_pin() {
+		update_option( 'wpcm_map_select', 'google' );
+		update_option( 'wpcm_google_map_api', 'test-key' );
+		$venue = $this->term( 'wpcm_venue', 'Admin Google Rewritten Address Venue' );
+		update_option(
+			'taxonomy_term_' . $venue,
+			array(
+				'wpcm_address'   => 'Boothferry Road, Hull',
+				'wpcm_latitude'  => 53.74,
+				'wpcm_longitude' => -0.36,
+			)
+		);
+		$requests = $this->stub_http( $this->google_found( 51.5, -0.1 ) );
+
+		$this->save_venue_form( $venue, 'Boothferry Rd, Hull HU3 6HU, UK', '53.74', '-0.36', array( 'wpcm_address_typed' => '' ) );
+
+		$saved = get_option( 'taxonomy_term_' . $venue );
+		$this->assertCount( 0, $requests );
+		$this->assertEquals( 53.74, $saved['wpcm_latitude'] );
+		$this->assertEquals( -0.36, $saved['wpcm_longitude'] );
 	}
 
 	/**
@@ -609,6 +624,106 @@ class AdminTaxonomiesTest extends WPCMTestCase {
 		$this->assertStringContainsString( 'name="wpcm_rendered_longitude" value="-0.36"', $add );
 		$this->assertStringContainsString( 'name="wpcm_address_typed" value=""', $add );
 		$this->assertStringContainsString( 'name="wpcm_address_typed" value=""', $edit );
+	}
+
+	private function render_venue_add_form() {
+		list( $html ) = $this->run_capturing(
+			function () {
+				$this->tax->venue_add_new_extra_fields( 'wpcm_venue' );
+			}
+		);
+
+		return $html;
+	}
+
+	/**
+	 * A venue whose lookup failed has no coordinates. Prefilling from it opened the map at 0,0.
+	 */
+	public function test_add_form_prefills_from_the_last_venue_with_coordinates() {
+		update_option( 'wpcm_map_select', 'google' );
+		$pinned = $this->term( 'wpcm_venue', 'Admin Prefill Pinned Venue' );
+		update_option(
+			'taxonomy_term_' . $pinned,
+			array(
+				'wpcm_address'   => 'Pinned Road, Hull',
+				'wpcm_latitude'  => '53.74',
+				'wpcm_longitude' => '-0.36',
+			)
+		);
+		$empty = $this->term( 'wpcm_venue', 'Admin Prefill Empty Venue' );
+		update_option(
+			'taxonomy_term_' . $empty,
+			array(
+				'wpcm_address'   => 'Unfindable Road',
+				'wpcm_latitude'  => '',
+				'wpcm_longitude' => '',
+			)
+		);
+		$zero = $this->term( 'wpcm_venue', 'Admin Prefill Zero Venue' );
+		update_option(
+			'taxonomy_term_' . $zero,
+			array(
+				'wpcm_address'   => 'Zero Road',
+				'wpcm_latitude'  => 0,
+				'wpcm_longitude' => 0,
+			)
+		);
+
+		$html = $this->render_venue_add_form();
+
+		$this->assertStringContainsString( 'value="Pinned Road, Hull"', $html );
+		$this->assertStringContainsString( 'id="term_meta[wpcm_latitude]" value="53.74"', $html );
+		$this->assertStringContainsString( 'id="term_meta[wpcm_longitude]" value="-0.36"', $html );
+		$this->assertStringContainsString( 'name="wpcm_rendered_latitude" value="53.74"', $html );
+	}
+
+	public function test_add_form_uses_the_default_location_when_no_venue_has_coordinates() {
+		update_option( 'wpcm_map_select', 'google' );
+		foreach ( get_terms( array( 'taxonomy' => 'wpcm_venue', 'hide_empty' => false, 'fields' => 'ids' ) ) as $id ) {
+			delete_option( 'taxonomy_term_' . $id );
+		}
+		$venue = $this->term( 'wpcm_venue', 'Admin Prefill Only Venue' );
+		update_option(
+			'taxonomy_term_' . $venue,
+			array(
+				'wpcm_address'   => 'Unfindable Road',
+				'wpcm_latitude'  => '',
+				'wpcm_longitude' => '',
+			)
+		);
+
+		$html = $this->render_venue_add_form();
+
+		$this->assertStringContainsString( 'value="London Stadium, London, E20 2ST UK"', $html );
+		$this->assertStringContainsString( 'id="term_meta[wpcm_latitude]" value="51.5391098892326"', $html );
+	}
+
+	/**
+	 * When the server can't look the address up, placing the pin by hand is the only way to set it.
+	 */
+	public function test_edit_form_shows_the_picker_for_a_venue_without_coordinates() {
+		update_option( 'wpcm_map_select', 'google' );
+		update_option( 'wpcm_google_map_api', 'test-key' );
+		$venue = $this->term( 'wpcm_venue', 'Admin Google Unpinned Venue' );
+		update_option(
+			'taxonomy_term_' . $venue,
+			array(
+				'wpcm_address'   => 'Unfindable Road',
+				'wpcm_latitude'  => '',
+				'wpcm_longitude' => '',
+			)
+		);
+
+		list( $html ) = $this->run_capturing(
+			function () use ( $venue ) {
+				$this->tax->venue_edit_extra_fields( get_term( $venue ) );
+			}
+		);
+
+		$this->assertStringContainsString( 'class="wpcm-location-picker" data-default-latitude="51.5391098892326"', $html );
+		// The default is only where the map starts. It isn't the venue's location.
+		$this->assertStringContainsString( 'id="term_meta[wpcm_latitude]" value=""', $html );
+		$this->assertStringContainsString( 'id="term_meta[wpcm_longitude]" value=""', $html );
 	}
 
 	/**

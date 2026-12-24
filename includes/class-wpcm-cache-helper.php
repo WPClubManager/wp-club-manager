@@ -82,6 +82,9 @@ class WPCM_Cache_Helper {
 		// Bump when WPCM settings are saved.
 		add_action( 'wpclubmanager_settings_saved', array( __CLASS__, 'bump_cache_version' ) );
 
+		// Bump when the plugin is updated or reactivated, as what cached output counts may have changed.
+		add_action( 'wpclubmanager_installed', array( __CLASS__, 'bump_cache_version' ) );
+
 		// Bump when any importer finishes.
 		add_action( 'import_end', array( __CLASS__, 'bump_cache_version' ) );
 

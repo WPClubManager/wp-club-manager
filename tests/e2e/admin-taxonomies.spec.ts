@@ -7,6 +7,7 @@
 import { test, expect } from './helpers/fixtures';
 import { addTerm, editTerm, termScreenUrl } from './helpers/wpcm';
 import { uid } from './helpers/env';
+import { setSettings } from './helpers/settings';
 import { Page } from '@playwright/test';
 
 type Case = {
@@ -180,4 +181,79 @@ test( 'a dragged venue pin is saved, and is not passed on to the next venue adde
 	await expect( page.locator( '#edittag [name="term_meta[wpcm_longitude]"]' ) ).toHaveValue( '-0.3677' );
 	await editTerm( page, 'wpcm_venue', next );
 	await expect( page.locator( '#edittag [name="term_meta[wpcm_latitude]"]' ) ).toHaveValue( '' );
+} );
+
+test( 'a venue pin dragged while the previous venue is saving is kept', async ( { page, rest } ) => {
+	await page.route( /maps\.googleapis\.com/, ( route ) => route.fulfill( { contentType: 'text/javascript', body: GOOGLE_MAPS_STUB } ) );
+	let release: () => void = () => {};
+	const held = new Promise<void>( ( resolve ) => ( release = resolve ) );
+	await page.route( /admin-ajax\.php/, async ( route ) => {
+		if ( ( route.request().postData() || '' ).includes( 'action=add-tag' ) ) {
+			await held;
+		}
+		await route.continue();
+	} );
+	const u = uid();
+	const address = page.locator( '#addtag [name="term_meta[wpcm_address]"]' );
+	const rowFor = ( name: string ) => page.locator( '#the-list tr', { hasText: name } ).first();
+	const track = async ( name: string ) => {
+		await expect( rowFor( name ) ).toBeVisible();
+		const id = Number( ( await rowFor( name ).getAttribute( 'id' ) )?.replace( 'tag-', '' ) );
+		rest.track( 'term', 'wpcm_venue', id );
+		return id;
+	};
+
+	await page.goto( termScreenUrl( 'wpcm_venue' ) );
+	await expect( address ).toHaveValue( 'Picked Road, Hull' );
+	await page.evaluate( () => ( window as any ).e2eDragPin( 53.7461, -0.3677 ) );
+	await page.fill( '#tag-name', `Slow Venue ${ u }` );
+	const sent = page.waitForRequest( ( r ) => ( r.postData() || '' ).includes( 'action=add-tag' ) );
+	await page.click( '#addtag #submit' );
+	await sent;
+
+	// The first venue is still saving when the pin is placed for the second.
+	await page.evaluate( () => ( window as any ).e2eDragPin( 53.8, -1.5 ) );
+	release();
+	await track( `Slow Venue ${ u }` );
+	await expect( page.locator( '#addtag [name="wpcm_rendered_latitude"]' ) ).toHaveValue( '53.7461' );
+	await expect( page.locator( '#addtag [name="wpcm_rendered_longitude"]' ) ).toHaveValue( '-0.3677' );
+
+	await page.fill( '#tag-name', `Early Pin ${ u }` );
+	await address.fill( `Unfindable ${ u }` );
+	await page.click( '#addtag #submit' );
+	const early = await track( `Early Pin ${ u }` );
+
+	await editTerm( page, 'wpcm_venue', early );
+	await expect( page.locator( '#edittag [name="term_meta[wpcm_latitude]"]' ) ).toHaveValue( '53.8' );
+	await expect( page.locator( '#edittag [name="term_meta[wpcm_longitude]"]' ) ).toHaveValue( '-1.5' );
+} );
+
+test( 'a venue without coordinates can be pinned by hand on the edit screen', async ( { page, rest } ) => {
+	await page.route( /maps\.googleapis\.com/, ( route ) => route.fulfill( { contentType: 'text/javascript', body: GOOGLE_MAPS_STUB } ) );
+	const u = uid();
+	// Google rejects the key, so the server can't look the address up.
+	const previous = await setSettings( page, 'general', { wpcm_map_select: 'google', wpcm_google_map_api: 'e2e-invalid-key' } );
+	try {
+		const id = await addTerm( page, rest, 'wpcm_venue', `Unpinned ${ u }`, { 'term_meta[wpcm_address]': `Unfindable ${ u }` } );
+		const address = page.locator( '#edittag [name="term_meta[wpcm_address]"]' );
+		const latitude = page.locator( '#edittag [name="term_meta[wpcm_latitude]"]' );
+		const longitude = page.locator( '#edittag [name="term_meta[wpcm_longitude]"]' );
+
+		// The map starts at the default location, which must not become the venue's.
+		await editTerm( page, 'wpcm_venue', id );
+		await page.waitForFunction( () => !! ( window as any ).e2eMarker );
+		await expect( latitude ).toHaveValue( '' );
+		await expect( longitude ).toHaveValue( '' );
+		await expect( address ).toHaveValue( `Unfindable ${ u }` );
+
+		await page.evaluate( () => ( window as any ).e2eDragPin( 53.7461, -0.3677 ) );
+		await expect( address ).toHaveValue( 'Picked Road, Hull' );
+		await updateTerm( page );
+
+		await editTerm( page, 'wpcm_venue', id );
+		await expect( latitude ).toHaveValue( '53.7461' );
+		await expect( longitude ).toHaveValue( '-0.3677' );
+	} finally {
+		await setSettings( page, 'general', previous );
+	}
 } );
