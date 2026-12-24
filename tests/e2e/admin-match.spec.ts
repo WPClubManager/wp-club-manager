@@ -271,6 +271,23 @@ test.describe( 'Admin: matches', () => {
 		await expect( page.locator( '.wpcm-lineup-table tr', { hasText: `Captain${ s.u }` } ) ).toContainText( '(c)' );
 	} );
 
+	test( 'a referee name containing double quotes survives an update', async ( { page, rest } ) => {
+		const s = await matchSetup( page, rest );
+		const referee = `John "Jack" Smith ${ s.u }`;
+		const id = await createMatch( page, rest, { home: s.home, away: s.away, date: isoDate( -5 ), referee } );
+
+		// The saved name is now in the referee list, so the field is a combify input.
+		await editPost( page, id );
+		await expect( page.locator( '#wpclubmanager-match-details .ui-combobox-input' ) ).toHaveValue( referee );
+		await expect( page.locator( '#wpcm_referee' ) ).toHaveValue( referee );
+
+		// Update without touching the field.
+		await updateMatch( page, id, {} );
+		await editPost( page, id );
+		await expect( page.locator( '#wpclubmanager-match-details .ui-combobox-input' ) ).toHaveValue( referee );
+		await expect( page.locator( '#wpcm_referee' ) ).toHaveValue( referee );
+	} );
+
 	test( 'unticking Neutral and clearing round, referee and attendance persist', async ( { page, rest } ) => {
 		const s = await matchSetup( page, rest );
 		const id = await createMatch( page, rest, {

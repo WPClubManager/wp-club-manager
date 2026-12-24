@@ -22,11 +22,16 @@
             select.hide();
 
             //Insert new HTML for a text input and a button to trigger the dropdown
-            select.before('<div>' +
+            var wrapper = $('<div>' +
                 '<span class="ui-combobox">' +
-                '<input type="hidden" class="insertedInput" id="' + id + '" name="' + name + '" value="' + selectedValue + '">' +
-                '<input type="text" id="' + textInputId + '" class="ui-combobox-input" value="' + selectedText + '">' +
+                '<input type="hidden" class="insertedInput" id="' + id + '" name="' + name + '">' +
+                '<input type="text" id="' + textInputId + '" class="ui-combobox-input">' +
                 '</span></div>');
+
+            //Set the values separately so quotes in them can't break the markup
+            wrapper.find('.insertedInput').val(selectedValue);
+            wrapper.find('.ui-combobox-input').val(selectedText);
+            select.before(wrapper);
 
             //Remove the the id and name from the original select since they are now on the hidden input so that posted forms will get the correct value
             select.removeAttr('id', null)
