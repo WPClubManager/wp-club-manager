@@ -244,8 +244,8 @@ if ( ! class_exists( 'WPCM_Admin_Post_Types' ) ) :
 						$home_club = wpcm_get_team_name( $home_club, $postarr['ID'] );
 						$away_club = wpcm_get_team_name( $away_club, $postarr['ID'] );
 					} else {
-						$home_club = $home_club ? $home_club->post_name : '';
-						$away_club = $away_club ? $away_club->post_name : '';
+						$home_club = $home_club ? $home_club->post_title : '';
+						$away_club = $away_club ? $away_club->post_title : '';
 					}
 					if ( '%home% vs %away%' === $title_format ) {
 						$side1 = $home_club;
