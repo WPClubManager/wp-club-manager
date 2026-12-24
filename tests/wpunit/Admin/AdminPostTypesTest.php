@@ -295,9 +295,73 @@ class AdminPostTypesTest extends WPCMTestCase {
 			array( 'ID' => 77 )
 		);
 
-		$this->assertStringContainsString( 'admin-home', $data['post_title'] );
-		$this->assertStringContainsString( 'admin-away', $data['post_title'] );
-		$this->assertStringStartsWith( '77-', $data['post_name'] );
+		$this->assertSame( 'Admin Home v Admin Away', $data['post_title'] );
+		$this->assertSame( '77-admin-home-v-admin-away', $data['post_name'] );
+	}
+
+	/**
+	 * Create a match the way the edit screen does: an auto-draft first, then a save with an
+	 * empty title and the club IDs posted as strings.
+	 *
+	 * @param int $home Home club ID.
+	 * @param int $away Away club ID.
+	 * @return WP_Post
+	 */
+	private function publish_match_from_edit_screen( $home, $away ) {
+		$match_id = wp_insert_post(
+			array(
+				'post_type'   => 'wpcm_match',
+				'post_title'  => 'Auto Draft',
+				'post_status' => 'auto-draft',
+			)
+		);
+		$this->set_post(
+			array(
+				'wpcm_home_club'     => (string) $home,
+				'wpcm_away_club'     => (string) $away,
+				'wpcm_match_date'    => '2026-01-10',
+				'wpcm_match_kickoff' => '15:00',
+			)
+		);
+		wp_update_post(
+			array(
+				'ID'          => $match_id,
+				'post_title'  => '',
+				'post_status' => 'publish',
+			)
+		);
+
+		return get_post( $match_id );
+	}
+
+	/**
+	 * @dataProvider match_title_modes_and_formats
+	 */
+	public function test_new_match_title_uses_club_names_not_slugs( $mode, $format, $expected_title, $expected_slug ) {
+		update_option( 'wpcm_mode', $mode );
+		update_option( 'wpcm_match_title_format', $format );
+		update_option( 'wpcm_match_clubs_separator', 'v' );
+		$home = $this->club( "Lantern Park O'Neill", array( 'post_name' => 'lpo' ) );
+		$away = $this->club( 'Tanner Street', array( 'post_name' => 'tanner-street-2' ) );
+
+		$match = $this->publish_match_from_edit_screen( $home, $away );
+
+		// The stored title, not get_the_title(), which rebuilds it from the clubs' meta.
+		// The apostrophe is texturized in club mode only, where the name comes from get_the_title().
+		$this->assertSame( $expected_title, str_replace( '&#8217;', "'", $match->post_title ) );
+		$this->assertSame( $match->ID . '-' . $expected_slug, $match->post_name );
+	}
+
+	public function match_title_modes_and_formats() {
+		$home_first = "Lantern Park O'Neill v Tanner Street";
+		$away_first = "Tanner Street v Lantern Park O'Neill";
+
+		return array(
+			'league, home first' => array( 'league', '%home% vs %away%', $home_first, 'lantern-park-oneill-v-tanner-street' ),
+			'league, away first' => array( 'league', '%away% vs %home%', $away_first, 'tanner-street-v-lantern-park-oneill' ),
+			'club, home first'   => array( 'club', '%home% vs %away%', $home_first, 'lantern-park-oneill-v-tanner-street' ),
+			'club, away first'   => array( 'club', '%away% vs %home%', $away_first, 'tanner-street-v-lantern-park-oneill' ),
+		);
 	}
 
 	public function test_match_title_without_clubs_does_not_error() {
