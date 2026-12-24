@@ -86,7 +86,7 @@ class WPCM_Admin_Assets {
 
 		wp_register_script( 'order-chosen', WPCM()->plugin_url() . '/assets/js/vendor/jquery-chosen/chosen.order.jquery' . $suffix . '.js', array('jquery'), '1.2.1' );
 
-		wp_register_script( 'chosen', WPCM()->plugin_url() . '/assets/js/vendor/jquery-chosen/chosen.jquery' . $suffix . '.js', array('jquery'), '1.8.2' );
+		wp_register_script( 'chosen', WPCM()->plugin_url() . '/assets/js/vendor/jquery-chosen/chosen.jquery' . $suffix . '.js', array('jquery'), WPCM_VERSION ); // Patched copy of 1.8.2, so not versioned as upstream.
 
 		wp_register_script( 'google-maps', '//maps.googleapis.com/maps/api/js?key=' . $api_key . '&libraries=places', array(), null, false ); // phpcs:ignore WordPress.WP.EnqueuedResourceParameters.MissingVersion
 
@@ -94,7 +94,7 @@ class WPCM_Admin_Assets {
 
 		wp_register_script( 'wpclubmanager-admin-locationpicker', WPCM()->plugin_url() . '/assets/js/admin/locationpicker.js', array( 'jquery', 'google-maps', 'jquery-locationpicker' ), WPCM_VERSION, true );
 
-		wp_register_script( 'jquery-timepicker', WPCM()->plugin_url() . '/assets/js/vendor/jquery.timepicker' .$suffix . '.js', array( 'jquery' ), '1.13.4', true );
+		wp_register_script( 'jquery-timepicker', WPCM()->plugin_url() . '/assets/js/vendor/jquery.timepicker' .$suffix . '.js', array( 'jquery' ), WPCM_VERSION, true ); // Patched copy of 1.13.4, so not versioned as upstream.
 
 		wp_register_script( 'wpclubmanager-admin-combify', WPCM()->plugin_url() . '/assets/js/admin/combify' .$suffix . '.js', array( 'jquery' ), WPCM_VERSION, true );
 

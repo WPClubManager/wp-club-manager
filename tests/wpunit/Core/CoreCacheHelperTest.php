@@ -155,6 +155,23 @@ class CoreCacheHelperTest extends WPCMTestCase {
 	}
 
 	/**
+	 * Before WP 5.5 deleted_post passes only the post ID. The handler must not
+	 * require the post object, or deleting any post is a fatal error.
+	 */
+	public function test_post_deleted_handler_accepts_only_the_post_id() {
+		$before = WPCM_Cache_Helper::get_cache_version();
+		WPCM_Cache_Helper::maybe_bump_on_post_deleted( 123 );
+		$this->assertGreaterThan( $before, WPCM_Cache_Helper::get_cache_version() );
+	}
+
+	public function test_post_deleted_handler_ignores_other_post_types() {
+		$post   = self::factory()->post->create_and_get();
+		$before = WPCM_Cache_Helper::get_cache_version();
+		WPCM_Cache_Helper::maybe_bump_on_post_deleted( $post->ID, $post );
+		$this->assertSame( $before, WPCM_Cache_Helper::get_cache_version() );
+	}
+
+	/**
 	 * delete_plugin_transients now bumps the cache version rather than
 	 * deleting individual transients. The shortcode will generate a new key
 	 * on the next request, so stale data becomes unreachable.

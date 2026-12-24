@@ -180,6 +180,13 @@ class WPCM_Meta_Box_Match_Details {
 					<select name='wpcm_referee' id="wpcm_referee" class="combify-input">
 						<option value=""<?php echo ( '' === $referee ? ' selected' : '' ); ?>></option>
 						<?php
+						// A referee saved by an import or before the list existed may not be in the
+						// list. Show it, or the empty option is selected and saving clears it.
+						if ( '' !== (string) $referee && ! in_array( $referee, (array) $option_list, true ) ) {
+							?>
+							<option value="<?php echo esc_attr( $referee ); ?>" selected><?php echo esc_html( $referee ); ?></option>
+							<?php
+						}
 						foreach ( $option_list as $option ) {
 							?>
 							<option value="<?php echo esc_attr( $option ); ?>"<?php echo ( $option === $referee ? ' selected' : null ); ?>><?php echo esc_html( $option ); ?></option>
@@ -201,6 +208,8 @@ class WPCM_Meta_Box_Match_Details {
 		wpclubmanager_wp_checkbox( array(
 			'id'    => 'wpcm_friendly',
 			'label' => __( 'Friendly', 'wp-club-manager' ),
+			// Quick edit saves 1 rather than yes; without this the box is empty and saving clears it.
+			'value' => wpcm_is_friendly( $post->ID ) ? 'yes' : '',
 		) );
 
 		do_action( 'wpclubmanager_admin_match_details', $post->ID );

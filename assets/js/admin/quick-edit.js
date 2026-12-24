@@ -55,7 +55,9 @@ jQuery(function( $ ) {
 
 		// Set the property: once it has been set, the browser ignores the checked attribute.
 		$( 'input[name="wpcm_played"]', '.inline-edit-row' ).prop( 'checked', '1' === played );
-		$( 'input[name="wpcm_friendly"]', '.inline-edit-row' ).prop( 'checked', '1' === friendly );
+
+		// The edit screen saves "yes" and quick edit saves "1".
+		$( 'input[name="wpcm_friendly"]', '.inline-edit-row' ).prop( 'checked', '' !== friendly && '0' !== friendly );
 
 	});
 	

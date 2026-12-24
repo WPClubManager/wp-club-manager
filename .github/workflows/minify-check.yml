@@ -11,7 +11,7 @@ on:
       - ".github/workflows/minify-check.yml"
   push:
     branches:
-      - main
+      - master
       - develop
 
 concurrency:

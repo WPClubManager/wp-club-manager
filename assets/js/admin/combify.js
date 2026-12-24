@@ -22,16 +22,12 @@
             select.hide();
 
             //Insert new HTML for a text input and a button to trigger the dropdown
-            var wrapper = $('<div>' +
-                '<span class="ui-combobox">' +
-                '<input type="hidden" class="insertedInput" id="' + id + '" name="' + name + '">' +
-                '<input type="text" id="' + textInputId + '" class="ui-combobox-input">' +
-                '</span></div>');
-
-            //Set the values separately so quotes in them can't break the markup
-            wrapper.find('.insertedInput').val(selectedValue);
-            wrapper.find('.ui-combobox-input').val(selectedText);
-            select.before(wrapper);
+            // Set attributes and values through jQuery, never by concatenating HTML: option
+            // text comes from saved data (referee names from imports), so a quote would break
+            // the markup and crafted text would run as script.
+            var hiddenInput = $('<input type="hidden" class="insertedInput">').attr({ id: id, name: name }).val(selectedValue),
+                textInput = $('<input type="text" class="ui-combobox-input">').attr('id', textInputId).val(selectedText);
+            select.before($('<div>').append($('<span class="ui-combobox">').append(hiddenInput, textInput)));
 
             //Remove the the id and name from the original select since they are now on the hidden input so that posted forms will get the correct value
             select.removeAttr('id', null)
@@ -51,7 +47,7 @@
                 select: function (event, ui) {
                     //For some reason selecting a value doesn't automatically trigger the change event on the input, so trigger it here
                     this.value = ui.item.value;
-                    var option = $(select).find('option').filter(function () { return $(this).html() == ui.item.value; }).first()
+                    var option = $(select).find('option').filter(function () { return $(this).text() == ui.item.value; }).first()
                     var selectValue = option.val();
                     
                     //set the value of the hidden input to the option value that matches the selected autocomplete value
@@ -61,7 +57,7 @@
             })
             .on('change', function() {
                 var value = $(this).val();
-                var option = $(select).find('option').filter(function () { return $(this).html() == value; }).first()
+                var option = $(select).find('option').filter(function () { return $(this).text() == value; }).first()
 
 								//If no matching option is found in the select list, then set the hidden input to the entered value
 								if(!option.length){
@@ -111,7 +107,7 @@
                 var text = $(this).find("option:selected").text();
                 
                 //find the option that matches the value
-                var option = $(select).find('option').filter(function () { return $(this).html() == text }).first()
+                var option = $(select).find('option').filter(function () { return $(this).text() == text }).first()
                 hiddenInput.val(selectedValue);
                 $(textInputSelector).val(option.text());  //set the visible textbox to the value of the options text
                 hiddenInput.trigger('change');

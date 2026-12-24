@@ -73,6 +73,23 @@ class WPCMTestCase extends \Codeception\TestCase\WPTestCase {
 	}
 
 	/**
+	 * Load WPCM_CLI, with stand-ins for the WP-CLI classes it uses and an empty message log.
+	 */
+	protected function load_wp_cli() {
+		if ( ! class_exists( 'WP_CLI_Command', false ) ) {
+			eval( 'class WP_CLI_Command {}' ); // phpcs:ignore Squiz.PHP.Eval.Discouraged
+		}
+		if ( ! class_exists( 'WP_CLI', false ) ) {
+			eval( 'class WP_CLI { public static $log = array(); public static function confirm( $m ) { self::$log[] = "confirm"; } public static function success( $m ) { self::$log[] = "success"; } }' ); // phpcs:ignore Squiz.PHP.Eval.Discouraged
+		}
+		require_once WPCM_PATH . 'includes/class-wpcm-cli.php';
+
+		if ( property_exists( 'WP_CLI', 'log' ) ) {
+			WP_CLI::$log = array();
+		}
+	}
+
+	/**
 	 * Filter out known WordPress 6.7+ block bindings "incorrect usage" notice
 	 * from twentytwentyfive theme. This fires unpredictably depending on
 	 * whether block registration is triggered during the test.

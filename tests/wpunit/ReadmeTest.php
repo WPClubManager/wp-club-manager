@@ -10,6 +10,9 @@
  * - No legacy contributor handles (leonterry, daveyjake)
  * - Scoreline theme (not sold) removed from listing
  * - Description mentions blocks (block-ready)
+ *
+ * Also checks the header fields wordpress.org search reads, and that the
+ * contact link works.
  */
 class ReadmeTest extends WPCMTestCase {
 
@@ -142,5 +145,40 @@ class ReadmeTest extends WPCMTestCase {
 			$this->readme,
 			'readme.txt description must mention blocks (block-ready plugin)'
 		);
+	}
+
+	/**
+	 * The header must have exactly one Stable Tag line. 2.4.2 shipped with two,
+	 * from an unresolved merge conflict.
+	 */
+	public function test_single_stable_tag() {
+		$this->assertSame(
+			1,
+			preg_match_all( '/^Stable Tag:/mi', $this->readme ),
+			'readme.txt must have exactly one Stable Tag line'
+		);
+	}
+
+	/**
+	 * WordPress.org ignores tags after the fifth.
+	 */
+	public function test_no_more_than_five_tags() {
+		$this->assertSame( 1, preg_match( '/^Tags:(.+)$/mi', $this->readme, $matches ) );
+		$this->assertLessThanOrEqual( 5, count( explode( ',', $matches[1] ) ) );
+	}
+
+	/**
+	 * WordPress.org cuts the short description at 150 characters.
+	 */
+	public function test_short_description_fits() {
+		$sections = preg_split( '/\R\R/', $this->readme );
+		$this->assertLessThanOrEqual( 150, mb_strlen( trim( $sections[1] ) ) );
+	}
+
+	/**
+	 * The store has no /contact/ page; the form is on /support/.
+	 */
+	public function test_no_dead_contact_link() {
+		$this->assertStringNotContainsString( 'wpclubmanager.com/contact', $this->readme );
 	}
 }
