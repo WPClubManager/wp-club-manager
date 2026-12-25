@@ -1273,6 +1273,19 @@ if ( ! class_exists( 'WPCM_Admin_Post_Types' ) ) :
 		}
 
 		/**
+		 * Slug of the term chosen in a list table filter.
+		 *
+		 * @param string $taxonomy
+		 * @return string|null
+		 */
+		private function get_selected_filter_slug( $taxonomy ) {
+			$slug = WPCM_Admin_Settings::get_request_var( $taxonomy, false, 'get' );
+
+			// Not sanitize_text_field(): non-Latin slugs are stored percent-encoded, and it strips that.
+			return $slug ? sanitize_title( $slug ) : null;
+		}
+
+		/**
 		 * Taxonomy filter dropdowns
 		 *
 		 * @return void
@@ -1283,8 +1296,7 @@ if ( ! class_exists( 'WPCM_Admin_Post_Types' ) ) :
 
 			if ( 'wpcm_match' === $typenow ) {
 				// comp dropdown
-				$selected = WPCM_Admin_Settings::get_request_var( 'wpcm_comp', false, 'get' );
-				$selected = $selected ? sanitize_text_field( $selected ) : null;
+				$selected = $this->get_selected_filter_slug( 'wpcm_comp' );
 				$args     = array(
 					'show_option_all' => __( 'Show all competitions', 'wp-club-manager' ),
 					'taxonomy'        => 'wpcm_comp',
@@ -1294,8 +1306,7 @@ if ( ! class_exists( 'WPCM_Admin_Post_Types' ) ) :
 				wpcm_dropdown_taxonomies( $args );
 				echo PHP_EOL;
 				// season dropdown
-				$selected = WPCM_Admin_Settings::get_request_var( 'wpcm_season', false, 'get' );
-				$selected = $selected ? sanitize_text_field( $selected ) : null;
+				$selected = $this->get_selected_filter_slug( 'wpcm_season' );
 				$args     = array(
 					'show_option_all' => __( 'Show all seasons', 'wp-club-manager' ),
 					'taxonomy'        => 'wpcm_season',
@@ -1306,8 +1317,7 @@ if ( ! class_exists( 'WPCM_Admin_Post_Types' ) ) :
 				echo PHP_EOL;
 				// team dropdown
 				if ( is_club_mode() ) {
-					$selected = WPCM_Admin_Settings::get_request_var( 'wpcm_team', false, 'get' );
-					$selected = $selected ? sanitize_text_field( $selected ) : null;
+					$selected = $this->get_selected_filter_slug( 'wpcm_team' );
 					$args     = array(
 						'show_option_all' => __( 'Show all teams', 'wp-club-manager' ),
 						'taxonomy'        => 'wpcm_team',
@@ -1321,8 +1331,7 @@ if ( ! class_exists( 'WPCM_Admin_Post_Types' ) ) :
 
 			if ( 'wpcm_club' === $typenow ) {
 				// comp dropdown
-				$selected = WPCM_Admin_Settings::get_request_var( 'wpcm_comp', false, 'get' );
-				$selected = $selected ? sanitize_text_field( $selected ) : null;
+				$selected = $this->get_selected_filter_slug( 'wpcm_comp' );
 				$args     = array(
 					'show_option_all' => __( 'Show all competitions', 'wp-club-manager' ),
 					'taxonomy'        => 'wpcm_comp',
@@ -1332,8 +1341,7 @@ if ( ! class_exists( 'WPCM_Admin_Post_Types' ) ) :
 				wpcm_dropdown_taxonomies( $args );
 				echo PHP_EOL;
 				// season dropdown
-				$selected = WPCM_Admin_Settings::get_request_var( 'wpcm_season', false, 'get' );
-				$selected = $selected ? sanitize_text_field( $selected ) : null;
+				$selected = $this->get_selected_filter_slug( 'wpcm_season' );
 				$args     = array(
 					'show_option_all' => __( 'Show all seasons', 'wp-club-manager' ),
 					'taxonomy'        => 'wpcm_season',
@@ -1345,8 +1353,7 @@ if ( ! class_exists( 'WPCM_Admin_Post_Types' ) ) :
 
 			if ( 'wpcm_player' === $typenow ) {
 				// position dropdown
-				$selected = WPCM_Admin_Settings::get_request_var( 'wpcm_position', false, 'get' );
-				$selected = $selected ? sanitize_text_field( $selected ) : null;
+				$selected = $this->get_selected_filter_slug( 'wpcm_position' );
 				$args     = array(
 					'show_option_all' => __( 'Show all positions', 'wp-club-manager' ),
 					'taxonomy'        => 'wpcm_position',
@@ -1357,8 +1364,7 @@ if ( ! class_exists( 'WPCM_Admin_Post_Types' ) ) :
 				echo PHP_EOL;
 				// team dropdown
 				if ( is_club_mode() ) {
-					$selected = WPCM_Admin_Settings::get_request_var( 'wpcm_team', false, 'get' );
-					$selected = $selected ? sanitize_text_field( $selected ) : null;
+					$selected = $this->get_selected_filter_slug( 'wpcm_team' );
 					$args     = array(
 						'show_option_all' => __( 'Show all teams', 'wp-club-manager' ),
 						'taxonomy'        => 'wpcm_team',
@@ -1370,8 +1376,7 @@ if ( ! class_exists( 'WPCM_Admin_Post_Types' ) ) :
 					echo PHP_EOL;
 				}
 				// season dropdown
-				$selected = WPCM_Admin_Settings::get_request_var( 'wpcm_season', false, 'get' );
-				$selected = $selected ? sanitize_text_field( $selected ) : null;
+				$selected = $this->get_selected_filter_slug( 'wpcm_season' );
 				$args     = array(
 					'show_option_all' => __( 'Show all seasons', 'wp-club-manager' ),
 					'taxonomy'        => 'wpcm_season',
@@ -1383,8 +1388,7 @@ if ( ! class_exists( 'WPCM_Admin_Post_Types' ) ) :
 
 			if ( 'wpcm_roster' === $typenow ) {
 				// season dropdown
-				$selected = WPCM_Admin_Settings::get_request_var( 'wpcm_season', false, 'get' );
-				$selected = $selected ? sanitize_text_field( $selected ) : null;
+				$selected = $this->get_selected_filter_slug( 'wpcm_season' );
 				$args     = array(
 					'show_option_all' => __( 'Show all seasons', 'wp-club-manager' ),
 					'taxonomy'        => 'wpcm_season',
@@ -1394,8 +1398,7 @@ if ( ! class_exists( 'WPCM_Admin_Post_Types' ) ) :
 				wpcm_dropdown_taxonomies( $args );
 				echo PHP_EOL;
 				// team dropdown
-				$selected = WPCM_Admin_Settings::get_request_var( 'wpcm_team', false, 'get' );
-				$selected = $selected ? sanitize_text_field( $selected ) : null;
+				$selected = $this->get_selected_filter_slug( 'wpcm_team' );
 				$args     = array(
 					'show_option_all' => __( 'Show all teams', 'wp-club-manager' ),
 					'taxonomy'        => 'wpcm_team',
@@ -1408,8 +1411,7 @@ if ( ! class_exists( 'WPCM_Admin_Post_Types' ) ) :
 
 			if ( 'wpcm_table' === $typenow ) {
 				// comp dropdown
-				$comp     = WPCM_Admin_Settings::get_request_var( 'wpcm_comp', false, 'get' );
-				$selected = $comp ? sanitize_text_field( $comp ) : null;
+				$selected = $this->get_selected_filter_slug( 'wpcm_comp' );
 				$args     = array(
 					'show_option_all' => __( 'Show all competitions', 'wp-club-manager' ),
 					'taxonomy'        => 'wpcm_comp',
@@ -1419,8 +1421,7 @@ if ( ! class_exists( 'WPCM_Admin_Post_Types' ) ) :
 				wpcm_dropdown_taxonomies( $args );
 				echo PHP_EOL;
 				// season dropdown
-				$season   = WPCM_Admin_Settings::get_request_var( 'wpcm_season', false, 'get' );
-				$selected = $season ? sanitize_text_field( $season ) : null;
+				$selected = $this->get_selected_filter_slug( 'wpcm_season' );
 				$args     = array(
 					'show_option_all' => __( 'Show all seasons', 'wp-club-manager' ),
 					'taxonomy'        => 'wpcm_season',
@@ -1431,8 +1432,7 @@ if ( ! class_exists( 'WPCM_Admin_Post_Types' ) ) :
 				echo PHP_EOL;
 				// team dropdown
 				if ( is_club_mode() ) {
-					$selected = WPCM_Admin_Settings::get_request_var( 'wpcm_team', false, 'get' );
-					$selected = $selected ? sanitize_text_field( $selected ) : null;
+					$selected = $this->get_selected_filter_slug( 'wpcm_team' );
 					$args     = array(
 						'show_option_all' => __( 'Show all teams', 'wp-club-manager' ),
 						'taxonomy'        => 'wpcm_team',
