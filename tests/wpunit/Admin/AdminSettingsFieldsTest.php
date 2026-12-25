@@ -473,5 +473,20 @@ class AdminSettingsFieldsTest extends WPCMTestCase {
 			)
 		);
 		$this->assertSame( 'yes', get_option( 'wpcm_show_stats_admintest' ) );
+		$this->assertSame( 'yes', get_option( 'wpcm_match_show_stats_admintest' ), 'The match templates need this option too.' );
+	}
+
+	public function test_configure_sport_keeps_a_match_column_switched_off() {
+		// What the Matches tab stores for an unticked box.
+		update_option( 'wpcm_match_show_stats_admintest', 'no' );
+
+		WPCM_Admin_Settings::configure_sport(
+			array(
+				'terms'        => array(),
+				'stats_labels' => array( 'admintest' => 'Admin test' ),
+			)
+		);
+
+		$this->assertSame( 'no', get_option( 'wpcm_match_show_stats_admintest' ) );
 	}
 }

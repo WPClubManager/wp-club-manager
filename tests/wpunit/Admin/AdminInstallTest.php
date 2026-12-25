@@ -70,6 +70,21 @@ class AdminInstallTest extends WPCMTestCase {
 		$this->assertSame( '~', get_option( 'wpcm_match_goals_delimiter' ) );
 	}
 
+	/** Runs on every plugin update, so sites set up before #200 get the options themes and addons read. */
+	public function test_create_options_adds_missing_match_stats_and_keeps_saved_ones() {
+		update_option( 'wpcm_sport', 'rugby' );
+		foreach ( array( 't', 'c' ) as $key ) {
+			update_option( 'wpcm_show_stats_' . $key, 'yes' );
+		}
+		delete_option( 'wpcm_match_show_stats_t' );
+		update_option( 'wpcm_match_show_stats_c', 'no' );
+
+		$this->installer()->create_options();
+
+		$this->assertSame( 'yes', get_option( 'wpcm_match_show_stats_t' ) );
+		$this->assertSame( 'no', get_option( 'wpcm_match_show_stats_c' ) );
+	}
+
 	public function test_create_roles_adds_player_staff_and_caps() {
 		$installer = $this->installer();
 		$installer->remove_roles();

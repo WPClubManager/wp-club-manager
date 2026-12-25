@@ -51,7 +51,7 @@ global $post; ?>
 			$stat = '&mdash;';
 		}
 
-		if ( ! in_array( $key, wpcm_exclude_keys(), true ) && get_option( 'wpcm_show_stats_' . $key ) === 'yes' && get_option( 'wpcm_match_show_stats_' . $key ) === 'yes' ) {
+		if ( ! in_array( $key, wpcm_exclude_keys(), true ) && get_option( 'wpcm_show_stats_' . $key ) === 'yes' && get_option( 'wpcm_match_show_stats_' . $key, 'yes' ) === 'yes' ) {
 			?>
 
 			<td class="stats <?php echo esc_attr( $key ); ?>"><?php echo esc_html( $stat ); ?></td>
@@ -60,19 +60,19 @@ global $post; ?>
 		}
 	}
 
-	if ( get_option( 'wpcm_show_stats_greencards' ) === 'yes' || get_option( 'wpcm_show_stats_yellowcards' ) === 'yes' || get_option( 'wpcm_show_stats_blackcards' ) === 'yes' || get_option( 'wpcm_show_stats_redcards' ) === 'yes' ) {
+	if ( ( get_option( 'wpcm_show_stats_greencards' ) === 'yes' && get_option( 'wpcm_match_show_stats_greencards', 'yes' ) === 'yes' ) || ( get_option( 'wpcm_show_stats_yellowcards' ) === 'yes' && get_option( 'wpcm_match_show_stats_yellowcards', 'yes' ) === 'yes' ) || ( get_option( 'wpcm_show_stats_blackcards' ) === 'yes' && get_option( 'wpcm_match_show_stats_blackcards', 'yes' ) === 'yes' ) || ( get_option( 'wpcm_show_stats_redcards' ) === 'yes' && get_option( 'wpcm_match_show_stats_redcards', 'yes' ) === 'yes' ) ) {
 		?>
 
 		<td class="notes">
 
-			<?php if ( get_option( 'wpcm_show_stats_greencards' ) === 'yes' && isset( $value['greencards'] ) && get_option( 'wpcm_show_stats_greencards' ) === 'yes' ) { ?>
+			<?php if ( get_option( 'wpcm_show_stats_greencards' ) === 'yes' && isset( $value['greencards'] ) && get_option( 'wpcm_match_show_stats_greencards', 'yes' ) === 'yes' ) { ?>
 
 				<span class="greencard" title="<?php esc_html_e( 'Green Card', 'wp-club-manager' ); ?>"><?php esc_html_e( 'Green Card', 'wp-club-manager' ); ?></span>
 
 				<?php
 			}
 
-			if ( get_option( 'wpcm_show_stats_yellowcards' ) === 'yes' && isset( $value['yellowcards'] ) && get_option( 'wpcm_show_stats_yellowcards' ) === 'yes' ) {
+			if ( get_option( 'wpcm_show_stats_yellowcards' ) === 'yes' && isset( $value['yellowcards'] ) && get_option( 'wpcm_match_show_stats_yellowcards', 'yes' ) === 'yes' ) {
 				?>
 
 				<span class="yellowcard" title="<?php esc_html_e( 'Yellow Card', 'wp-club-manager' ); ?>"><?php esc_html_e( 'Yellow Card', 'wp-club-manager' ); ?></span>
@@ -80,7 +80,7 @@ global $post; ?>
 				<?php
 			}
 
-			if ( get_option( 'wpcm_show_stats_blackcards' ) === 'yes' && isset( $value['blackcards'] ) && get_option( 'wpcm_show_stats_blackcards' ) === 'yes' ) {
+			if ( get_option( 'wpcm_show_stats_blackcards' ) === 'yes' && isset( $value['blackcards'] ) && get_option( 'wpcm_match_show_stats_blackcards', 'yes' ) === 'yes' ) {
 				?>
 
 				<span class="blackcard" title="<?php esc_html_e( 'Black Card', 'wp-club-manager' ); ?>"><?php esc_html_e( 'Black Card', 'wp-club-manager' ); ?></span>
@@ -88,7 +88,7 @@ global $post; ?>
 				<?php
 			}
 
-			if ( get_option( 'wpcm_show_stats_redcards' ) === 'yes' && isset( $value['redcards'] ) && get_option( 'wpcm_show_stats_redcards' ) === 'yes' ) {
+			if ( get_option( 'wpcm_show_stats_redcards' ) === 'yes' && isset( $value['redcards'] ) && get_option( 'wpcm_match_show_stats_redcards', 'yes' ) === 'yes' ) {
 				?>
 
 				<span class="redcard" title="<?php esc_html_e( 'Red Card', 'wp-club-manager' ); ?>"><?php esc_html_e( 'Red Card', 'wp-club-manager' ); ?></span>

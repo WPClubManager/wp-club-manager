@@ -249,6 +249,95 @@ class MatchesTemplatesTest extends MatchesTestCase {
 		$this->assertStringContainsString( 'Supersub', $html );
 	}
 
+	/**
+	 * A played rugby match with a starter and a sub, stored as the players meta box saves them.
+	 *
+	 * @return int
+	 */
+	private function create_rugby_match() {
+		update_option( 'wpcm_sport', 'rugby' );
+		foreach ( array_keys( wpcm_get_preset_labels() ) as $key ) {
+			update_option( 'wpcm_show_stats_' . $key, 'yes' );
+			delete_option( 'wpcm_match_show_stats_' . $key );
+		}
+
+		$stats = array(
+			'checked'     => '1',
+			't'           => '3',
+			'c'           => '0',
+			'p'           => '0',
+			'dg'          => '0',
+			'yellowcards' => '1',
+			'rating'      => '8',
+		);
+
+		return $this->create_result( $this->home, $this->away, 15, 0, array(
+			'meta' => array(
+				'wpcm_players' => maybe_serialize( array(
+					'lineup' => array( $this->create_player( 'Starter' ) => $stats ),
+					'subs'   => array( $this->create_player( 'Supersub' ) => $stats ),
+				) ),
+			),
+		) );
+	}
+
+	public function test_lineup_shows_stats_when_match_options_were_never_saved() {
+		$match = $this->create_rugby_match();
+
+		$html = $this->render_template( 'single-match/lineup.php', $match );
+
+		// One each for the lineup and the subs table.
+		$this->assertSame( 2, substr_count( $html, '<th class="t">' ) );
+		$this->assertSame( 2, substr_count( $html, '<td class="stats t">3</td>' ) );
+		$this->assertSame( 2, substr_count( $html, '<th class="notes">' ) );
+		$this->assertSame( 2, substr_count( $html, 'class="yellowcard"' ) );
+	}
+
+	public function test_lineup_hides_a_stat_switched_off_for_matches() {
+		$match = $this->create_rugby_match();
+		update_option( 'wpcm_match_show_stats_t', 'no' );
+
+		$html = $this->render_template( 'single-match/lineup.php', $match );
+
+		$this->assertStringNotContainsString( '<th class="t">', $html );
+		$this->assertStringNotContainsString( 'class="stats t"', $html );
+		$this->assertSame( 2, substr_count( $html, '<th class="rating">' ) );
+		$this->assertSame( 2, substr_count( $html, 'class="stats rating"' ) );
+	}
+
+	public function test_lineup_hides_a_stat_switched_off_for_players() {
+		$match = $this->create_rugby_match();
+		update_option( 'wpcm_show_stats_t', 'no' );
+
+		$html = $this->render_template( 'single-match/lineup.php', $match );
+
+		$this->assertStringNotContainsString( '<th class="t">', $html );
+		$this->assertStringNotContainsString( 'class="stats t"', $html );
+	}
+
+	public function test_lineup_hides_one_card_switched_off_for_matches() {
+		$match = $this->create_rugby_match();
+		update_option( 'wpcm_match_show_stats_yellowcards', 'no' );
+
+		$html = $this->render_template( 'single-match/lineup.php', $match );
+
+		// Red cards are still on, so the column stays without the yellow card.
+		$this->assertSame( 2, substr_count( $html, '<th class="notes">' ) );
+		$this->assertSame( 2, substr_count( $html, '<td class="notes">' ) );
+		$this->assertStringNotContainsString( 'class="yellowcard"', $html );
+	}
+
+	public function test_lineup_hides_the_cards_column_when_every_card_is_switched_off() {
+		$match = $this->create_rugby_match();
+		update_option( 'wpcm_match_show_stats_yellowcards', 'no' );
+		update_option( 'wpcm_match_show_stats_redcards', 'no' );
+
+		$html = $this->render_template( 'single-match/lineup.php', $match );
+
+		$this->assertStringNotContainsString( '<th class="notes">', $html );
+		$this->assertStringNotContainsString( '<td class="notes">', $html, 'The rows had a cards cell with no heading.' );
+	}
+
 	public function test_cleared_lineup_shows_no_empty_tables() {
 		// What the players meta box stores once every player is unticked.
 		$match = $this->create_result( $this->home, $this->away, 1, 0, array(
