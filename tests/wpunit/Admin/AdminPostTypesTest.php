@@ -505,6 +505,97 @@ class AdminPostTypesTest extends WPCMTestCase {
 		$this->assertStringNotContainsString( 'Premier League', $html );
 	}
 
+	/**
+	 * Quick edit without touching anything: the JS selects the option matching the inline data
+	 * and the form posts that option back.
+	 *
+	 * @dataProvider match_taxonomies_and_term_names
+	 */
+	public function test_untouched_quick_edit_keeps_match_terms( $taxonomy, $class, $name ) {
+		$this->login_as( 'administrator' );
+		$match = self::factory()->post->create( array( 'post_type' => 'wpcm_match' ) );
+		// Create the terms the way the Competitions, Seasons, Teams and Venues screens do,
+		// leaving WordPress to make the slug. The match uses the second one.
+		wp_insert_term( 'Admin First Term', $taxonomy );
+		$term = wp_insert_term( $name, $taxonomy );
+		wp_set_post_terms( $match, $term['term_id'], $taxonomy );
+		$count = (int) wp_count_terms( array( 'taxonomy' => $taxonomy, 'hide_empty' => false ) );
+
+		$html = $this->render( 'render_match_columns', $match, 'name' );
+		$this->assertSame( 1, preg_match( '/<div class="' . $class . '">([^<]+)<\/div>/', $html, $inline ) );
+
+		ob_start();
+		$this->types->quick_edit( 'name', 'wpcm_match' );
+		$form = ob_get_clean();
+		$this->assertSame( 1, preg_match( '/<select[^>]*name="' . $taxonomy . '".*?<\/select>/s', $form, $select ) );
+		$this->assertStringContainsString( '<option value="' . $inline[1] . '">', $select[0] );
+
+		$this->quick_edit( $match, array( $taxonomy => $inline[1] ) );
+
+		$this->assertSame( array( $term['term_id'] ), wp_get_object_terms( $match, $taxonomy, array( 'fields' => 'ids' ) ) );
+		$this->assertSame( $count, (int) wp_count_terms( array( 'taxonomy' => $taxonomy, 'hide_empty' => false ) ), 'Saving does not create a term.' );
+	}
+
+	public function match_taxonomies_and_term_names() {
+		$taxonomies = array(
+			'wpcm_comp'   => 'comp',
+			'wpcm_season' => 'season',
+			'wpcm_team'   => 'team',
+			'wpcm_venue'  => 'venue',
+		);
+		// WordPress stores non-Latin slugs percent-encoded, such as %d0%ba%d1%83.
+		$names = array(
+			'latin'               => 'Second Term',
+			'number'              => '2025',
+			'cyrillic'            => 'Кубок',
+			'cyrillic and number' => 'Сезон 2025',
+			'greek and latin'     => 'Κύπελλο Cup',
+		);
+
+		$cases = array();
+		foreach ( $taxonomies as $taxonomy => $class ) {
+			foreach ( $names as $label => $name ) {
+				$cases[ $taxonomy . ', ' . $label ] = array( $taxonomy, $class, $name );
+			}
+		}
+		return $cases;
+	}
+
+	public function test_quick_edit_changes_match_term_to_non_latin_term() {
+		$this->login_as( 'administrator' );
+		$match = self::factory()->post->create( array( 'post_type' => 'wpcm_match' ) );
+		$old   = wp_insert_term( 'Admin League', 'wpcm_comp' );
+		$new   = wp_insert_term( 'Кубок', 'wpcm_comp' );
+		wp_set_post_terms( $match, $old['term_id'], 'wpcm_comp' );
+
+		$this->quick_edit( $match, array( 'wpcm_comp' => get_term( $new['term_id'] )->slug ) );
+
+		$this->assertSame( array( $new['term_id'] ), wp_get_object_terms( $match, 'wpcm_comp', array( 'fields' => 'ids' ) ) );
+	}
+
+	/**
+	 * @dataProvider match_term_values_that_change_nothing
+	 */
+	public function test_quick_edit_leaves_match_terms_without_a_valid_choice( $data ) {
+		$this->login_as( 'administrator' );
+		$match = self::factory()->post->create( array( 'post_type' => 'wpcm_match' ) );
+		$comp  = wp_insert_term( 'Admin League', 'wpcm_comp' );
+		wp_set_post_terms( $match, $comp['term_id'], 'wpcm_comp' );
+
+		$this->quick_edit( $match, $data );
+
+		$this->assertSame( array( $comp['term_id'] ), wp_get_object_terms( $match, 'wpcm_comp', array( 'fields' => 'ids' ) ) );
+		$this->assertFalse( get_term_by( 'slug', 'deleted-comp', 'wpcm_comp' ) );
+	}
+
+	public function match_term_values_that_change_nothing() {
+		return array(
+			'not in the request' => array( array() ),
+			'No Change'          => array( array( 'wpcm_comp' => '' ) ),
+			'deleted meanwhile'  => array( array( 'wpcm_comp' => 'deleted-comp' ) ),
+		);
+	}
+
 	public function test_other_columns_render() {
 		$club   = $this->club( 'Admin Cols' );
 		$player = self::factory()->post->create( array( 'post_type' => 'wpcm_player' ) );
