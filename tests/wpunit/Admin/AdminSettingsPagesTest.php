@@ -160,6 +160,25 @@ class AdminSettingsPagesTest extends WPCMTestCase {
 		$this->assertSame( 'soccer', get_option( 'wpcm_sport' ), 'An unknown sport is not stored.' );
 	}
 
+	public function test_general_tab_sport_change_switches_on_match_stats() {
+		$general = $this->pages()['general'];
+		update_option( 'wpcm_sport', 'soccer' );
+		delete_option( 'wpcm_match_show_stats_t' );
+		update_option( 'wpcm_match_show_stats_yellowcards', 'no' );
+		$this->set_post(
+			array(
+				'_wpnonce'   => wp_create_nonce( 'wpclubmanager-settings' ),
+				'wpcm_sport' => 'rugby',
+			)
+		);
+
+		$general->save();
+
+		$this->assertSame( 'rugby', get_option( 'wpcm_sport' ) );
+		$this->assertSame( 'yes', get_option( 'wpcm_match_show_stats_t' ) );
+		$this->assertSame( 'no', get_option( 'wpcm_match_show_stats_yellowcards' ), 'A column switched off stays off.' );
+	}
+
 	public function test_settings_page_output_wraps_tabs() {
 		global $current_tab;
 		$this->set_get( array( 'tab' => 'players' ) );

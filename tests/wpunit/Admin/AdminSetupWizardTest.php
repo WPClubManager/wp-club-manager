@@ -94,6 +94,21 @@ class AdminSetupWizardTest extends WPCMTestCase {
 		$this->assertStringContainsString( 'step=club', $location );
 	}
 
+	public function test_general_step_switches_on_match_stats_for_the_sport() {
+		update_option( 'wpcm_sport', 'soccer' );
+		$keys = array_keys( WPCM()->sports->rugby['stats_labels'] );
+		foreach ( $keys as $key ) {
+			delete_option( 'wpcm_match_show_stats_' . $key );
+		}
+
+		$this->submit_step( 'general', array( 'club_sport' => 'rugby' ) );
+
+		$this->assertContains( 't', $keys );
+		foreach ( $keys as $key ) {
+			$this->assertSame( 'yes', get_option( 'wpcm_match_show_stats_' . $key ), $key );
+		}
+	}
+
 	public function test_general_step_ignores_unknown_sport() {
 		update_option( 'wpcm_sport', 'soccer' );
 
