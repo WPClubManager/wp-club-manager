@@ -46,6 +46,42 @@ function wpcm_get_preset_labels( $type = 'players', $format = 'label' ) {
 }
 
 /**
+ * Get the current sport's player statistics that are switched on for match pages, cards included.
+ *
+ * Options left over from another sport stay stored, so only the current sport's keys count.
+ *
+ * @return array Labels keyed by statistic.
+ */
+function wpcm_get_match_shown_labels() {
+	$labels = array();
+	foreach ( wpcm_get_preset_labels() as $key => $label ) {
+		if ( 'yes' === get_option( 'wpcm_show_stats_' . $key ) && 'yes' === get_option( 'wpcm_match_show_stats_' . $key, 'yes' ) ) {
+			$labels[ $key ] = $label;
+		}
+	}
+
+	return $labels;
+}
+
+/**
+ * Get the labels of the statistics columns in match lineups, without the cards.
+ *
+ * @return array Labels keyed by statistic.
+ */
+function wpcm_get_match_stats_labels() {
+	return array_diff_key( wpcm_get_match_shown_labels(), array_flip( wpcm_exclude_keys() ) );
+}
+
+/**
+ * Get the cards shown in match lineups.
+ *
+ * @return string[] Card keys, empty when the sport has no cards or they are all switched off.
+ */
+function wpcm_get_match_cards() {
+	return array_values( array_intersect( array( 'greencards', 'yellowcards', 'blackcards', 'redcards' ), array_keys( wpcm_get_match_shown_labels() ) ) );
+}
+
+/**
  * Get preset stats and standings.
  *
  * @param string $section

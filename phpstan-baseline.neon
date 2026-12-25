@@ -1831,11 +1831,6 @@ parameters:
 			path: templates/single-match/lineup-row.php
 
 		-
-			message: "#^Variable \\$value might not be defined\\.$#"
-			count: 2
-			path: templates/single-match/lineup-row.php
-
-		-
 			message: "#^If condition is always true\\.$#"
 			count: 1
 			path: templates/single-match/venue.php
