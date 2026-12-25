@@ -1188,9 +1188,15 @@ if ( ! class_exists( 'WPCM_Admin_Post_Types' ) ) :
 			if ( 'wpcm_match' === $post->post_type ) {
 				// Save fields
 				foreach ( array( 'wpcm_team', 'wpcm_comp', 'wpcm_season', 'wpcm_venue' ) as $taxonomy ) {
-					$term = WPCM_Admin_Settings::get_request_var( $taxonomy );
+					$slug = WPCM_Admin_Settings::get_request_var( $taxonomy );
+					if ( ! $slug ) {
+						continue;
+					}
+					// Not wpcm_clean(): non-Latin slugs are stored percent-encoded, and sanitize_text_field() strips that.
+					// Save the ID, because an unknown slug would create a new term.
+					$term = get_term_by( 'slug', sanitize_title( $slug ), $taxonomy );
 					if ( $term ) {
-						wp_set_object_terms( $post_id, wpcm_clean( $term ), $taxonomy );
+						wp_set_object_terms( $post_id, $term->term_id, $taxonomy );
 					}
 				}
 
