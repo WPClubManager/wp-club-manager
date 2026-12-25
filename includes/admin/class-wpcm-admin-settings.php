@@ -1071,6 +1071,8 @@ if ( ! class_exists( 'WPCM_Admin_Settings' ) ) :
 
 			foreach ( $stats_labels as $key => $value ) :
 				update_option( 'wpcm_show_stats_' . $key, 'yes' );
+				// The match templates check this one too. Added, not updated, so a column switched off stays off.
+				add_option( 'wpcm_match_show_stats_' . $key, 'yes' );
 				endforeach;
 
 			update_option( 'wpcm_primary_result', 0 );
