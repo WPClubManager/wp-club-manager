@@ -15,7 +15,8 @@ global $post;
 
 $played                   = get_post_meta( $post->ID, 'wpcm_played', true );
 $players                  = maybe_unserialize( get_post_meta( $post->ID, 'wpcm_players', true ) );
-$wpcm_player_stats_labels = wpcm_get_preset_labels();
+$wpcm_player_stats_labels = wpcm_get_match_stats_labels();
+$wpcm_match_cards         = wpcm_get_match_cards();
 $subs_not_used            = get_post_meta( $post->ID, '_wpcm_match_subs_not_used', true );
 $count                    = 0;
 
@@ -55,15 +56,13 @@ if ( $played && is_array( $players ) ) {
 
 						<?php
 						foreach ( $wpcm_player_stats_labels as $key => $val ) {
-							if ( ! in_array( $key, wpcm_exclude_keys(), true ) && 'yes' === get_option( 'wpcm_show_stats_' . $key ) && 'yes' === get_option( 'wpcm_match_show_stats_' . $key, 'yes' ) ) {
-								?>
+							?>
 
 								<th class="<?php echo esc_attr( $key ); ?>"><?php echo esc_html( $val ); ?></th>
 
-								<?php
-							}
+							<?php
 						}
-						if ( ( 'yes' === get_option( 'wpcm_show_stats_greencards' ) && 'yes' === get_option( 'wpcm_match_show_stats_greencards', 'yes' ) ) || ( 'yes' === get_option( 'wpcm_show_stats_yellowcards' ) && 'yes' === get_option( 'wpcm_match_show_stats_yellowcards', 'yes' ) ) || ( 'yes' === get_option( 'wpcm_show_stats_blackcards' ) && 'yes' === get_option( 'wpcm_match_show_stats_blackcards', 'yes' ) ) || ( 'yes' === get_option( 'wpcm_show_stats_redcards' ) && 'yes' === get_option( 'wpcm_match_show_stats_redcards', 'yes' ) ) ) {
+						if ( $wpcm_match_cards ) {
 							?>
 
 								<th class="notes"><?php esc_html_e( 'Cards', 'wp-club-manager' ); ?></th>
@@ -113,15 +112,13 @@ if ( $played && is_array( $players ) ) {
 
 						<?php
 						foreach ( $wpcm_player_stats_labels as $key => $val ) {
-							if ( ! in_array( $key, wpcm_exclude_keys(), true ) && 'yes' === get_option( 'wpcm_show_stats_' . $key ) && 'yes' === get_option( 'wpcm_match_show_stats_' . $key, 'yes' ) ) {
-								?>
+							?>
 
 								<th class="<?php echo esc_attr( $key ); ?>"><?php echo esc_html( $val ); ?></th>
 
-								<?php
-							}
+							<?php
 						}
-						if ( ( 'yes' === get_option( 'wpcm_show_stats_greencards' ) && 'yes' === get_option( 'wpcm_match_show_stats_greencards', 'yes' ) ) || ( 'yes' === get_option( 'wpcm_show_stats_yellowcards' ) && 'yes' === get_option( 'wpcm_match_show_stats_yellowcards', 'yes' ) ) || ( 'yes' === get_option( 'wpcm_show_stats_blackcards' ) && 'yes' === get_option( 'wpcm_match_show_stats_blackcards', 'yes' ) ) || ( 'yes' === get_option( 'wpcm_show_stats_redcards' ) && 'yes' === get_option( 'wpcm_match_show_stats_redcards', 'yes' ) ) ) {
+						if ( $wpcm_match_cards ) {
 							?>
 
 								<th class="notes"><?php esc_html_e( 'Cards', 'wp-club-manager' ); ?></th>

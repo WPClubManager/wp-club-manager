@@ -338,6 +338,157 @@ class MatchesTemplatesTest extends MatchesTestCase {
 		$this->assertStringNotContainsString( '<td class="notes">', $html, 'The rows had a cards cell with no heading.' );
 	}
 
+	/**
+	 * The column classes of a rendered lineup, as headings and one list per row.
+	 *
+	 * @param string $html Rendered lineup template.
+	 *
+	 * @return array[] One array per table, with 'headings' and 'rows' keys.
+	 */
+	private function get_lineup_columns( $html ) {
+		$dom = new DOMDocument();
+		$dom->loadHTML( '<?xml encoding="utf-8"?>' . $html, LIBXML_NOERROR );
+		$xpath = new DOMXPath( $dom );
+
+		$tables = array();
+		foreach ( $xpath->query( '//table' ) as $table ) {
+			$rows = array();
+			foreach ( $xpath->query( './/tr', $table ) as $row ) {
+				$columns = array();
+				foreach ( $xpath->query( './th|./td', $row ) as $cell ) {
+					$columns[] = str_replace( 'stats ', '', $cell->getAttribute( 'class' ) );
+				}
+				$rows[] = $columns;
+			}
+			$tables[] = array(
+				'headings' => array_shift( $rows ),
+				'rows'     => $rows,
+			);
+		}
+
+		return $tables;
+	}
+
+	/**
+	 * Every shape of player statistics that can be stored for a rugby match.
+	 *
+	 * @return array
+	 */
+	public function stored_player_stats_provider() {
+		return array(
+			// The players meta box, with the red card left unticked.
+			'edit screen'            => array(
+				array( 'checked' => '1', 't' => '3', 'c' => '0', 'p' => '0', 'dg' => '0', 'yellowcards' => '1', 'rating' => '8', 'mvp' => '1' ),
+				array( '3', '—', '—', '—', '8' ),
+			),
+			'cleared input'          => array(
+				array( 'checked' => '1', 't' => '', 'c' => '2', 'p' => '0', 'dg' => '0', 'rating' => '8' ),
+				array( '—', '2', '—', '—', '8' ),
+			),
+			// The importer stores only the values in the file.
+			'import without values'  => array(
+				array( 'checked' => '1' ),
+				array( '—', '—', '—', '—', '—' ),
+			),
+			'import with two values' => array(
+				array( 'checked' => '1', 't' => '3', 'c' => '2' ),
+				array( '3', '2', '—', '—', '—' ),
+			),
+			'statistic added later'  => array(
+				array( 'checked' => '1', 't' => '3', 'p' => '1', 'dg' => '0', 'rating' => '8' ),
+				array( '3', '—', '1', '—', '8' ),
+			),
+			// Saved while the sport was soccer.
+			'another sport'          => array(
+				array( 'checked' => '1', 'goals' => '7', 'assists' => '6', 'yellowcards' => '1', 'rating' => '8' ),
+				array( '—', '—', '—', '—', '8' ),
+			),
+		);
+	}
+
+	/**
+	 * @dataProvider stored_player_stats_provider
+	 *
+	 * @param array    $stats    Stored statistics.
+	 * @param string[] $expected Text of the statistics cells.
+	 */
+	public function test_lineup_statistics_line_up_with_their_headings( $stats, $expected ) {
+		// The first install stores the soccer options, and changing sport keeps them.
+		update_option( 'wpcm_show_stats_goals', 'yes' );
+		update_option( 'wpcm_match_show_stats_goals', 'yes' );
+		update_option( 'wpcm_show_stats_assists', 'yes' );
+		update_option( 'wpcm_match_show_stats_assists', 'yes' );
+		$match = $this->create_rugby_match();
+		update_post_meta( $match, 'wpcm_players', maybe_serialize( array(
+			'lineup' => array( $this->create_player( 'Starter' ) => $stats ),
+			'subs'   => array( $this->create_player( 'Supersub' ) => $stats ),
+		) ) );
+
+		$html   = $this->render_template( 'single-match/lineup.php', $match );
+		$tables = $this->get_lineup_columns( $html );
+
+		$this->assertCount( 2, $tables );
+		foreach ( $tables as $table ) {
+			$this->assertSame( array( 'name', 't', 'c', 'p', 'dg', 'rating', 'notes' ), $table['headings'] );
+			$this->assertSame( array( $table['headings'] ), $table['rows'] );
+		}
+		preg_match_all( '#<td class="stats [^"]*">([^<]*)</td>#', $html, $cells );
+		$this->assertSame( array_merge( $expected, $expected ), array_map( 'html_entity_decode', $cells[1] ) );
+	}
+
+	public function test_lineup_unused_sub_has_a_cell_for_every_heading() {
+		$match = $this->create_rugby_match();
+		update_post_meta( $match, '_wpcm_match_subs_not_used', array( $this->create_player( 'Benchwarmer' ) => array( 'checked' => '1' ) ) );
+
+		$tables = $this->get_lineup_columns( $this->render_template( 'single-match/lineup.php', $match ) );
+
+		// The used sub, then the unused one.
+		$this->assertSame( array( $tables[1]['headings'], $tables[1]['headings'] ), $tables[1]['rows'] );
+	}
+
+	public function test_lineup_has_no_cards_column_for_a_sport_without_cards() {
+		// The first install stores the soccer card options, and choosing a sport keeps them.
+		foreach ( array( 'yellowcards', 'redcards' ) as $card ) {
+			update_option( 'wpcm_show_stats_' . $card, 'yes' );
+			update_option( 'wpcm_match_show_stats_' . $card, 'yes' );
+		}
+		update_option( 'wpcm_sport', 'basketball' );
+		WPCM_Admin_Settings::configure_sport( wpcm_get_sport_presets()['basketball'] );
+		$match = $this->create_result( $this->home, $this->away, 80, 70, array(
+			'meta' => array(
+				'wpcm_players' => maybe_serialize( array(
+					'lineup' => array( $this->create_player( 'Starter' ) => array( 'checked' => '1' ) ),
+					// Saved while the sport was soccer.
+					'subs'   => array( $this->create_player( 'Supersub' ) => array( 'checked' => '1', 'yellowcards' => '1' ) ),
+				) ),
+			),
+		) );
+
+		$html = $this->render_template( 'single-match/lineup.php', $match );
+
+		$this->assertStringNotContainsString( 'class="notes"', $html );
+		$this->assertStringNotContainsString( 'class="yellowcard"', $html );
+		foreach ( $this->get_lineup_columns( $html ) as $table ) {
+			$this->assertGreaterThan( 1, count( $table['headings'] ) );
+			$this->assertSame( array( $table['headings'] ), $table['rows'] );
+		}
+	}
+
+	public function test_lineup_hides_a_card_the_sport_does_not_have() {
+		$match = $this->create_rugby_match();
+		// Left over from Gaelic football.
+		update_option( 'wpcm_show_stats_blackcards', 'yes' );
+		update_option( 'wpcm_match_show_stats_blackcards', 'yes' );
+		update_post_meta( $match, 'wpcm_players', maybe_serialize( array(
+			'lineup' => array( $this->create_player( 'Starter' ) => array( 'checked' => '1', 'blackcards' => '1', 'redcards' => '1' ) ),
+		) ) );
+
+		$html = $this->render_template( 'single-match/lineup.php', $match );
+
+		$this->assertStringContainsString( 'class="redcard"', $html );
+		$this->assertStringNotContainsString( 'class="blackcard"', $html );
+	}
+
 	public function test_cleared_lineup_shows_no_empty_tables() {
 		// What the players meta box stores once every player is unticked.
 		$match = $this->create_result( $this->home, $this->away, 1, 0, array(
