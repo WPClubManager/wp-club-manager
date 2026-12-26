@@ -162,6 +162,43 @@ class MatchesImporterTest extends MatchesTestCase {
 		$this->assertSame( 'draw', wpcm_get_match_outcome( $match ) );
 	}
 
+	/**
+	 * Cricket results are read from the runs, not the goals.
+	 */
+	public function test_import_cricket_result_is_stored_as_runs() {
+		update_option( 'wpcm_sport', 'cricket' );
+		$home = $this->create_club( 'Arsenal' );
+		update_option( 'wpcm_default_club', (string) $home );
+
+		$this->import_rows( array(
+			array( '2024/01/15', '15:00', 'Arsenal', 'Chelsea', '200 - 150' ),
+			array( '2024/01/22', '15:00', 'Chelsea', 'Arsenal', '180-90' ),
+			array( '2024/01/29', '15:00', 'Chelsea', 'Arsenal' ),
+		) );
+
+		$matches = $this->imported_matches();
+		$runs    = maybe_unserialize( get_post_meta( $matches[0]->ID, '_wpcm_match_runs', true ) );
+		$this->assertSame(
+			array(
+				'home' => '200',
+				'away' => '150',
+			),
+			$runs
+		);
+		$this->assertSame( '200', get_post_meta( $matches[0]->ID, 'wpcm_home_goals', true ), 'The dashboard still reads the goals.' );
+		$this->assertSame( 'win', wpcm_get_match_outcome( $matches[0]->ID ) );
+		$this->assertSame( 'loss', wpcm_get_match_outcome( $matches[1]->ID ) );
+		$this->assertFalse( metadata_exists( 'post', $matches[2]->ID, '_wpcm_match_runs' ), 'A fixture has no runs.' );
+	}
+
+	public function test_import_other_sports_do_not_store_runs() {
+		$this->import_rows( array(
+			array( '2024/01/15', '15:00', 'Arsenal', 'Chelsea', '2-1' ),
+		) );
+
+		$this->assertFalse( metadata_exists( 'post', $this->imported_matches()[0]->ID, '_wpcm_match_runs' ) );
+	}
+
 	public function test_import_result_without_separator_does_not_error() {
 		$this->import_rows( array(
 			array( '2024/01/15', '15:00', 'Arsenal', 'Chelsea', '3' ),

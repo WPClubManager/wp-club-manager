@@ -710,6 +710,25 @@ class AdminScreensTest extends WPCMTestCase {
 		);
 	}
 
+	/**
+	 * The head to head skips postponed matches, so it can count none of the season's matches.
+	 */
+	public function test_dashboard_loads_when_every_played_match_was_postponed() {
+		$this->login_as( 'administrator' );
+		update_option( 'wpcm_mode', 'club' );
+		$season = $this->make_dashboard_season();
+		$home   = $this->make_dashboard_club( 'Mill Lane' );
+		$away   = $this->make_dashboard_club( 'Harbour Town' );
+		update_option( 'wpcm_default_club', (string) $home );
+		$match = $this->make_dashboard_match( $home, $away, 'Walkover', '2020-01-04 15:00:00', true, $season );
+		update_post_meta( $match, '_wpcm_postponed', '1' );
+		update_post_meta( $match, '_wpcm_walkover', 'home_win' );
+
+		$matches = $this->dashboard_matches();
+
+		$this->assertSame( array( $match ), wp_list_pluck( $matches['publish'], 'ID' ) );
+	}
+
 	public function dashboard_modes() {
 		return array(
 			'club mode'   => array( 'club' ),
