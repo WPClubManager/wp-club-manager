@@ -729,4 +729,97 @@ class AdminPostTypesTest extends WPCMTestCase {
 		$this->assertStringContainsString( 'name="wpcm_season"', $html );
 		$this->assertMatchesRegularExpression( '/value="admin-filter-season"[^>]*selected/', $html );
 	}
+
+	private function filter_dropdowns( $post_type ) {
+		$GLOBALS['typenow'] = $post_type;
+
+		ob_start();
+		$this->types->request_filter_dropdowns();
+		return ob_get_clean();
+	}
+
+	/**
+	 * The slugs a browser would submit for one filter: the options marked as selected.
+	 */
+	private function selected_filter_options( $html, $taxonomy ) {
+		$this->assertSame( 1, preg_match( '/<select[^>]*name="' . $taxonomy . '".*?<\/select>/s', $html, $select ), "The $taxonomy filter is shown once." );
+		preg_match_all( '/<option value="([^"]*)"[^>]*selected/', $select[0], $options );
+		return $options[1];
+	}
+
+	/**
+	 * @dataProvider filter_lists_and_term_names
+	 */
+	public function test_filter_dropdowns_keep_the_chosen_terms( $post_type, $mode, $taxonomies, $name ) {
+		update_option( 'wpcm_mode', $mode );
+		$slugs = array();
+		foreach ( $taxonomies as $taxonomy ) {
+			// As the term screens do, leaving WordPress to make the slug.
+			wp_insert_term( 'Admin First Term', $taxonomy );
+			$term               = wp_insert_term( $name, $taxonomy );
+			$slugs[ $taxonomy ] = get_term( $term['term_id'] )->slug;
+		}
+
+		// The filter form submits the option's value, which is the stored slug.
+		$this->set_get( $slugs );
+		$html = $this->filter_dropdowns( $post_type );
+		foreach ( $slugs as $taxonomy => $slug ) {
+			$this->assertSame( array( $slug ), $this->selected_filter_options( $html, $taxonomy ), "$taxonomy from the filter form" );
+		}
+
+		// A link with the stored slug in it reaches PHP already decoded.
+		$this->set_get( array_map( 'urldecode', $slugs ) );
+		$html = $this->filter_dropdowns( $post_type );
+		foreach ( $slugs as $taxonomy => $slug ) {
+			$this->assertSame( array( $slug ), $this->selected_filter_options( $html, $taxonomy ), "$taxonomy from a link" );
+		}
+	}
+
+	public function filter_lists_and_term_names() {
+		$lists = array(
+			'matches, club mode'   => array( 'wpcm_match', 'club', array( 'wpcm_comp', 'wpcm_season', 'wpcm_team' ) ),
+			'matches, league mode' => array( 'wpcm_match', 'league', array( 'wpcm_comp', 'wpcm_season' ) ),
+			'clubs'                => array( 'wpcm_club', 'league', array( 'wpcm_comp', 'wpcm_season' ) ),
+			'players, club mode'   => array( 'wpcm_player', 'club', array( 'wpcm_position', 'wpcm_team', 'wpcm_season' ) ),
+			'players, league mode' => array( 'wpcm_player', 'league', array( 'wpcm_position', 'wpcm_season' ) ),
+			'rosters'              => array( 'wpcm_roster', 'club', array( 'wpcm_season', 'wpcm_team' ) ),
+			'tables, club mode'    => array( 'wpcm_table', 'club', array( 'wpcm_comp', 'wpcm_season', 'wpcm_team' ) ),
+			'tables, league mode'  => array( 'wpcm_table', 'league', array( 'wpcm_comp', 'wpcm_season' ) ),
+		);
+		$names = array(
+			'latin'               => 'Second Term',
+			'number'              => '2025',
+			'cyrillic'            => 'Кубок',
+			'cyrillic and number' => 'Сезон 2025',
+			'greek and latin'     => 'Κύπελλο Cup',
+		);
+
+		$cases = array();
+		foreach ( $lists as $list => $args ) {
+			foreach ( $names as $label => $name ) {
+				$cases[ $list . ', ' . $label ] = array_merge( $args, array( $name ) );
+			}
+		}
+		return $cases;
+	}
+
+	/**
+	 * @dataProvider filter_values_that_select_nothing
+	 */
+	public function test_filter_dropdowns_show_all_without_a_valid_choice( $get ) {
+		wp_insert_term( 'Кубок', 'wpcm_comp' );
+		$this->set_get( $get );
+
+		$this->assertSame( array(), $this->selected_filter_options( $this->filter_dropdowns( 'wpcm_match' ), 'wpcm_comp' ) );
+	}
+
+	public function filter_values_that_select_nothing() {
+		return array(
+			'not in the request' => array( array() ),
+			'show all'           => array( array( 'wpcm_comp' => '0' ) ),
+			'empty'              => array( array( 'wpcm_comp' => '' ) ),
+			'array'              => array( array( 'wpcm_comp' => array( 'x' ) ) ),
+			'unknown term'       => array( array( 'wpcm_comp' => 'Сезон' ) ),
+		);
+	}
 }
