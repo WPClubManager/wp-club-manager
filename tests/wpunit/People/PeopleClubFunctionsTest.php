@@ -156,6 +156,9 @@ class PeopleClubFunctionsTest extends WPCMTestCase {
 			'quick edited, extras lose it'     => array( 'losses', $this->cricket_match( $r, $h, array( '150', '160' ), array( '20', '0' ), array( '150', '160' ) ) ),
 			'imported, no extras'              => array( 'losses', $this->cricket_match( $h, $r, array( '99', '100' ), null, array( '99', '100' ) ) ),
 			'imported before runs were stored' => array( 'wins', $this->cricket_match( $h, $r, null, null, array( '200', '150' ) ) ),
+			// The edit screen shows missing runs and extras as 0 and saves them, but leaves the goals alone.
+			'imported, then updated'           => array( 'wins', $this->cricket_match( $h, $r, array( '0', '0' ), array( '0', '0' ), array( '200', '150' ) ) ),
+			'edit screen, 0-0'                 => array( 'draws', $this->cricket_match( $h, $r, array( '0', '0' ), array( '0', '0' ) ) ),
 		);
 
 		foreach ( $cases as $name => $case ) {
@@ -166,7 +169,7 @@ class PeopleClubFunctionsTest extends WPCMTestCase {
 			$this->assertSame( 1, $outcome[ $expected ], $name );
 			$this->assertSame( 1, $outcome['wins'] + $outcome['draws'] + $outcome['losses'], $name );
 
-			if ( 'imported before runs were stored' === $name ) {
+			if ( in_array( $name, array( 'imported before runs were stored', 'imported, then updated' ), true ) ) {
 				// The match outcome doesn't fall back to the goals.
 				continue;
 			}

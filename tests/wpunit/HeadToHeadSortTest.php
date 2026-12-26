@@ -303,6 +303,49 @@ class HeadToHeadSortTest extends WPCMTestCase {
 		);
 	}
 
+	public function test_h2h_uses_goals_for_imported_cricket_matches_updated_on_the_edit_screen() {
+		update_option( 'wpcm_sport', 'cricket' );
+		// The edit screen shows missing runs and extras as 0 and saves them, but leaves the goals alone.
+		$match = $this->create_match( $this->club_a, $this->club_b, '', '' );
+		$this->set_cricket_score( $match, array( '0', '0' ), array( '0', '0' ) );
+		update_post_meta( $match, 'wpcm_home_goals', '200' );
+		update_post_meta( $match, 'wpcm_away_goals', '150' );
+
+		wpcm_set_h2h_context( $this->comp_id, $this->season_id );
+
+		$this->assertSame(
+			array(
+				'a_points' => 3,
+				'b_points' => 0,
+				'a_gd'     => 50,
+				'b_gd'     => -50,
+				'a_goals'  => 200,
+				'b_goals'  => 150,
+			),
+			wpcm_get_h2h_points( $this->club_a, $this->club_b )
+		);
+	}
+
+	public function test_h2h_counts_a_0_0_cricket_match_without_goals_as_a_draw() {
+		update_option( 'wpcm_sport', 'cricket' );
+		$match = $this->create_match( $this->club_a, $this->club_b, '', '' );
+		$this->set_cricket_score( $match, array( '0', '0' ), array( '0', '0' ) );
+
+		wpcm_set_h2h_context( $this->comp_id, $this->season_id );
+
+		$this->assertSame(
+			array(
+				'a_points' => 1,
+				'b_points' => 1,
+				'a_gd'     => 0,
+				'b_gd'     => 0,
+				'a_goals'  => 0,
+				'b_goals'  => 0,
+			),
+			wpcm_get_h2h_points( $this->club_a, $this->club_b )
+		);
+	}
+
 	public function test_h2h_tiebreaker_separates_cricket_clubs() {
 		update_option( 'wpcm_sport', 'cricket' );
 		// A and B both win one, lose one and draw one, so they are level on points. B beat A.

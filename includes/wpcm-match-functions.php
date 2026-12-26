@@ -230,6 +230,33 @@ function wpcm_get_cricket_score( $post ) {
 }
 
 /**
+ * Get the score that decides a match in head-to-head records.
+ *
+ * Cricket uses runs plus extras. Matches imported before runs were stored only have goals, and
+ * updating one on the edit screen stores 0-0 runs and extras, so those use the goals.
+ *
+ * @param int $post Match ID.
+ * @return array Home and away scores.
+ */
+function wpcm_get_head_to_head_score( $post ) {
+
+	$goals = array(
+		'home' => get_post_meta( $post, 'wpcm_home_goals', true ),
+		'away' => get_post_meta( $post, 'wpcm_away_goals', true ),
+	);
+
+	if ( 'cricket' !== get_option( 'wpcm_sport' ) || ! is_array( maybe_unserialize( get_post_meta( $post, '_wpcm_match_runs', true ) ) ) ) {
+		return $goals;
+	}
+
+	$score     = wpcm_get_cricket_score( $post );
+	$no_score  = ! $score['home'] && ! $score['away'];
+	$has_goals = (float) $goals['home'] || (float) $goals['away'];
+
+	return $no_score && $has_goals ? $goals : $score;
+}
+
+/**
  * Get match outcome - win, loss or draw.
  *
  * @access public
