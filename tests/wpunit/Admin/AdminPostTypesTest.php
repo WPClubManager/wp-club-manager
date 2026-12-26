@@ -300,6 +300,10 @@ class AdminPostTypesTest extends WPCMTestCase {
 			'home' => '0',
 			'away' => '0',
 		);
+		$blank  = array(
+			'home' => '',
+			'away' => '',
+		);
 		$extras = array(
 			'home' => '5',
 			'away' => '3',
@@ -321,10 +325,34 @@ class AdminPostTypesTest extends WPCMTestCase {
 				$score,
 			),
 			'imported before runs were stored'       => array( array( 'wpcm_goals' => array( 'total' => $score ) ), $score ),
+			'import updated on the edit screen'      => array(
+				array(
+					'_wpcm_match_runs'   => $zero,
+					'_wpcm_match_extras' => $zero,
+					'wpcm_goals'         => array( 'total' => $score ),
+				),
+				$score,
+			),
+			'import updated with blank runs'         => array(
+				array(
+					'_wpcm_match_runs'   => $blank,
+					'_wpcm_match_extras' => $blank,
+					'wpcm_goals'         => array( 'total' => $score ),
+				),
+				$score,
+			),
+			'no runs, but extras entered'            => array(
+				array(
+					'_wpcm_match_runs'   => $zero,
+					'_wpcm_match_extras' => $extras,
+					'wpcm_goals'         => array( 'total' => $score ),
+				),
+				$zero,
+			),
 			'a real nil score'                       => array(
 				array(
 					'_wpcm_match_runs' => $zero,
-					'wpcm_goals'       => array( 'total' => $score ),
+					'wpcm_goals'       => array( 'total' => $zero ),
 				),
 				$zero,
 			),
@@ -519,6 +547,46 @@ class AdminPostTypesTest extends WPCMTestCase {
 			$this->assertSame( $total['home'], get_post_meta( $match, 'wpcm_home_goals', true ), "$variant: home goals" );
 			$this->assertSame( $total['away'], get_post_meta( $match, 'wpcm_away_goals', true ), "$variant: away goals" );
 		}
+	}
+
+	/**
+	 * Updating an older import on the edit screen stores 0-0 runs and extras next to its goals.
+	 */
+	public function test_quick_edit_cricket_one_side_of_an_import_updated_on_the_edit_screen_keeps_the_other() {
+		update_option( 'wpcm_sport', 'cricket' );
+		$this->login_as( 'administrator' );
+		$zero   = array(
+			'home' => '0',
+			'away' => '0',
+		);
+		$filled = array(
+			'home' => '250',
+			'away' => '200',
+		);
+		$score  = array(
+			'home' => '255',
+			'away' => '200',
+		);
+		$match  = $this->match_with_scores( array(
+			'_wpcm_match_runs'   => $zero,
+			'_wpcm_match_extras' => $zero,
+			'wpcm_goals'         => array( 'total' => $filled ),
+			'wpcm_home_goals'    => '250',
+			'wpcm_away_goals'    => '200',
+		) );
+
+		$this->quick_edit(
+			$match,
+			array(
+				'wpcm_goals'        => array( 'total' => $score ),
+				'wpcm_filled_goals' => array_merge( $filled, array( 'filled' => '1' ) ),
+			)
+		);
+
+		$this->assertSame( $score, maybe_unserialize( get_post_meta( $match, '_wpcm_match_runs', true ) ) );
+		$this->assertSame( $score, maybe_unserialize( get_post_meta( $match, 'wpcm_goals', true ) )['total'] );
+		$this->assertSame( '255', get_post_meta( $match, 'wpcm_home_goals', true ) );
+		$this->assertSame( '200', get_post_meta( $match, 'wpcm_away_goals', true ) );
 	}
 
 	public function test_quick_edit_other_sports_use_goals_and_store_no_runs() {
