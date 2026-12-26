@@ -85,8 +85,9 @@ function wpcm_head_to_head_count( $matches ) {
 
 			++$count;
 			$home_club  = get_post_meta( $match->ID, 'wpcm_home_club', true );
-			$home_goals = get_post_meta( $match->ID, 'wpcm_home_goals', true );
-			$away_goals = get_post_meta( $match->ID, 'wpcm_away_goals', true );
+			$score      = wpcm_get_head_to_head_score( $match->ID );
+			$home_goals = $score['home'];
+			$away_goals = $score['away'];
 
 			if ( $home_goals === $away_goals ) {
 				++$draws;

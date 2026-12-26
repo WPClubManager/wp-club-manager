@@ -1196,6 +1196,22 @@ if ( ! class_exists( 'WPCM_Admin_Post_Types' ) ) :
 		}
 
 		/**
+		 * Tidy a home and away score posted by quick edit.
+		 *
+		 * @param mixed $score
+		 * @return array Home and away scores. A missing or invalid side is blank.
+		 */
+		private function clean_quick_edit_score( $score ) {
+			$clean = array();
+			foreach ( array( 'home', 'away' ) as $side ) {
+				$value          = is_array( $score ) ? wpcm_array_value( $score, $side, '' ) : '';
+				$clean[ $side ] = is_scalar( $value ) ? wpcm_clean( $value ) : '';
+			}
+
+			return $clean;
+		}
+
+		/**
 		 * Quick edit.
 		 *
 		 * @param int     $post_id
@@ -1251,19 +1267,22 @@ if ( ! class_exists( 'WPCM_Admin_Post_Types' ) ) :
 
 				$goals = WPCM_Admin_Settings::get_request_var( 'wpcm_goals', true );
 				if ( $goals && isset( $goals['total'] ) && is_array( $goals['total'] ) ) {
-					$existing = (array) maybe_unserialize( get_post_meta( $post_id, 'wpcm_goals', true ) );
-					$home     = isset( $goals['total']['home'] ) && is_scalar( $goals['total']['home'] ) ? wpcm_clean( $goals['total']['home'] ) : '';
-					$away     = isset( $goals['total']['away'] ) && is_scalar( $goals['total']['away'] ) ? wpcm_clean( $goals['total']['away'] ) : '';
-
-					$score      = array(
-						'home' => $home,
-						'away' => $away,
-					);
+					$existing   = (array) maybe_unserialize( get_post_meta( $post_id, 'wpcm_goals', true ) );
+					$score      = $this->clean_quick_edit_score( $goals['total'] );
+					$home       = $score['home'];
+					$away       = $score['away'];
 					$is_cricket = 'cricket' === get_option( 'wpcm_sport' );
+
+					// Compare with the score the form was filled with: the stored one may have changed since the list loaded.
+					// Without it (blank or not sent), compare with the stored score.
+					$filled = $this->clean_quick_edit_score( WPCM_Admin_Settings::get_request_var( 'wpcm_filled_goals', true ) );
+					if ( '' === $filled['home'] . $filled['away'] ) {
+						$filled = $this->get_quick_edit_score( $post_id );
+					}
 
 					// An unchanged cricket score may be filled in from the runs or, for older imports, the goals.
 					// Saving it would overwrite one with the other.
-					if ( ! $is_cricket || $this->get_quick_edit_score( $post_id ) !== $score ) {
+					if ( ! $is_cricket || $filled !== $score ) {
 						$existing['total'] = $score;
 						update_post_meta( $post_id, 'wpcm_goals', maybe_serialize( $existing ) );
 						update_post_meta( $post_id, 'wpcm_home_goals', $home );

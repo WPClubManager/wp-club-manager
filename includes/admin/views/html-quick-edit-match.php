@@ -142,6 +142,12 @@ if ( ! defined( 'ABSPATH' ) ) {
 				</tbody>
 			</table>
 
+			<?php if ( 'cricket' === get_option( 'wpcm_sport' ) ) : ?>
+				<?php // The score the form was filled with, so that saving can tell whether it was changed. ?>
+				<input type="hidden" name="wpcm_filled_goals[home]" value="" />
+				<input type="hidden" name="wpcm_filled_goals[away]" value="" />
+			<?php endif; ?>
+
 		</div>
 
 		<?php do_action( 'wpclubmanager_match_quick_edit_right_end' ); ?>

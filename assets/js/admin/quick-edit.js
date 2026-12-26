@@ -37,6 +37,9 @@ jQuery(function( $ ) {
 
 		$( 'input[name="wpcm_goals[total][home]"]', '.inline-edit-row' ).val( home_goals );
 		$( 'input[name="wpcm_goals[total][away]"]', '.inline-edit-row' ).val( away_goals );
+		// Cricket only: the score before any changes, so that saving can tell whether it was changed.
+		$( 'input[name="wpcm_filled_goals[home]"]', '.inline-edit-row' ).val( home_goals );
+		$( 'input[name="wpcm_filled_goals[away]"]', '.inline-edit-row' ).val( away_goals );
 		$( 'input[name="wpcm_referee"]', '.inline-edit-row' ).val( referee );
 		$( 'input[name="wpcm_attendance"]', '.inline-edit-row' ).val( attendance );
 		clearBoolean( $( 'select[name="wpcm_team"] option, select[name="wpcm_season"] option, select[name="wpcm_comp"] option, select[name="wpcm_venue"] option' ), 'selected' );
