@@ -396,7 +396,8 @@ if ( ! function_exists( 'wpcm_get_h2h_points' ) ) {
 				continue;
 			}
 
-			if ( 'cricket' === $sport ) {
+			// Cricket matches imported before runs were stored only have goals.
+			if ( 'cricket' === $sport && is_array( maybe_unserialize( get_post_meta( $match_id, '_wpcm_match_runs', true ) ) ) ) {
 				$score      = wpcm_get_cricket_score( $match_id );
 				$home_goals = (int) $score['home'];
 				$away_goals = (int) $score['away'];

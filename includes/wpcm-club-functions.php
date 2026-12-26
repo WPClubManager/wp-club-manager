@@ -85,7 +85,8 @@ function wpcm_head_to_head_count( $matches ) {
 
 			++$count;
 			$home_club = get_post_meta( $match->ID, 'wpcm_home_club', true );
-			if ( 'cricket' === get_option( 'wpcm_sport' ) ) {
+			// Cricket matches imported before runs were stored only have goals.
+			if ( 'cricket' === get_option( 'wpcm_sport' ) && is_array( maybe_unserialize( get_post_meta( $match->ID, '_wpcm_match_runs', true ) ) ) ) {
 				$score      = wpcm_get_cricket_score( $match->ID );
 				$home_goals = $score['home'];
 				$away_goals = $score['away'];

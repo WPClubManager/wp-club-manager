@@ -284,6 +284,25 @@ class HeadToHeadSortTest extends WPCMTestCase {
 		}
 	}
 
+	public function test_h2h_uses_goals_for_cricket_matches_imported_before_runs_were_stored() {
+		update_option( 'wpcm_sport', 'cricket' );
+		$this->create_match( $this->club_a, $this->club_b, '200', '150' );
+
+		wpcm_set_h2h_context( $this->comp_id, $this->season_id );
+
+		$this->assertSame(
+			array(
+				'a_points' => 3,
+				'b_points' => 0,
+				'a_gd'     => 50,
+				'b_gd'     => -50,
+				'a_goals'  => 200,
+				'b_goals'  => 150,
+			),
+			wpcm_get_h2h_points( $this->club_a, $this->club_b )
+		);
+	}
+
 	public function test_h2h_tiebreaker_separates_cricket_clubs() {
 		update_option( 'wpcm_sport', 'cricket' );
 		// A and B both win one, lose one and draw one, so they are level on points. B beat A.
