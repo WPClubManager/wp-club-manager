@@ -146,6 +146,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 				<?php // The score the form was filled with, so that saving can tell whether it was changed. ?>
 				<input type="hidden" name="wpcm_filled_goals[home]" value="" />
 				<input type="hidden" name="wpcm_filled_goals[away]" value="" />
+				<?php // Set by the script, to tell a blank score from fields it didn't fill. ?>
+				<input type="hidden" name="wpcm_filled_goals[filled]" value="" />
 			<?php endif; ?>
 
 		</div>

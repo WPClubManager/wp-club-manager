@@ -233,7 +233,7 @@ function wpcm_get_cricket_score( $post ) {
  * Get the score that decides a match in head-to-head records.
  *
  * Cricket uses runs plus extras. Matches imported before runs were stored only have goals, and
- * updating one on the edit screen stores 0-0 runs and extras, so those use the goals.
+ * updating one on the edit screen used to store 0-0 runs and extras, so those use the goals.
  *
  * @param int $post Match ID.
  * @return array Home and away scores.

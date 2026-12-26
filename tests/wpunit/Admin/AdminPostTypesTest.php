@@ -300,6 +300,10 @@ class AdminPostTypesTest extends WPCMTestCase {
 			'home' => '0',
 			'away' => '0',
 		);
+		$blank  = array(
+			'home' => '',
+			'away' => '',
+		);
 		$extras = array(
 			'home' => '5',
 			'away' => '3',
@@ -321,6 +325,30 @@ class AdminPostTypesTest extends WPCMTestCase {
 				$score,
 			),
 			'imported before runs were stored'       => array( array( 'wpcm_goals' => array( 'total' => $score ) ), $score ),
+			'import updated on the edit screen'      => array(
+				array(
+					'_wpcm_match_runs'   => $zero,
+					'_wpcm_match_extras' => $zero,
+					'wpcm_goals'         => array( 'total' => $score ),
+				),
+				$zero,
+			),
+			'import updated with blank runs'         => array(
+				array(
+					'_wpcm_match_runs'   => $blank,
+					'_wpcm_match_extras' => $blank,
+					'wpcm_goals'         => array( 'total' => $score ),
+				),
+				$blank,
+			),
+			'no runs, but extras entered'            => array(
+				array(
+					'_wpcm_match_runs'   => $zero,
+					'_wpcm_match_extras' => $extras,
+					'wpcm_goals'         => array( 'total' => $score ),
+				),
+				$zero,
+			),
 			'a real nil score'                       => array(
 				array(
 					'_wpcm_match_runs' => $zero,
@@ -425,72 +453,185 @@ class AdminPostTypesTest extends WPCMTestCase {
 	}
 
 	/**
-	 * Quick edits submitted from a match list that still shows 200-150, after the runs were changed to 210-150.
+	 * Quick edits submitted from an out-of-date match list, after the runs were changed to 210-170.
+	 *
+	 * Each case: the submitted score, the score the form was filled with (null if not sent), whether
+	 * the script said it filled the form, and the runs that should be stored afterwards.
 	 *
 	 * @return array[]
 	 */
 	public function stale_cricket_quick_edits() {
-		$old    = array(
-			'home' => '200',
-			'away' => '150',
-		);
-		$stored = array(
-			'home' => '210',
-			'away' => '150',
-		);
-		$new    = array(
-			'home' => '205',
-			'away' => '150',
-		);
-		$blank  = array(
-			'home' => '',
-			'away' => '',
-		);
+		$score  = function ( $home, $away ) {
+			return array(
+				'home' => $home,
+				'away' => $away,
+			);
+		};
+		$old    = $score( '200', '150' );
+		$stored = $score( '210', '170' );
+		$blank  = $score( '', '' );
 
 		return array(
-			'score left alone'                       => array( $old, $old, $stored ),
-			'score changed'                          => array( $new, $old, $new ),
-			'score cleared'                          => array(
-				$blank,
-				$old,
-				array(
-					'home' => '0',
-					'away' => '0',
-				),
-			),
-			'no filled score: compared with stored'  => array( $new, null, $new ),
-			'no filled score, stored score sent'     => array( $stored, null, $stored ),
-			'filled score left empty by old script'  => array( $new, $blank, $new ),
-			'empty filled score, stored score sent'  => array( $stored, $blank, $stored ),
-			'filled score is not a score'            => array( $new, 'junk', $new ),
+			'score left alone'                        => array( $old, $old, true, $stored ),
+			'only home changed'                       => array( $score( '205', '150' ), $old, true, $score( '205', '170' ) ),
+			'only away changed'                       => array( $score( '200', '160' ), $old, true, $score( '210', '160' ) ),
+			'both changed'                            => array( $score( '205', '160' ), $old, true, $score( '205', '160' ) ),
+			'only home cleared'                       => array( $score( '', '150' ), $old, true, $score( '0', '170' ) ),
+			'score cleared'                           => array( $blank, $old, true, $score( '0', '0' ) ),
+			'changed to the stored score'             => array( $score( '210', '150' ), $old, true, $stored ),
+			'blank when the list loaded, left alone'  => array( $blank, $blank, true, $stored ),
+			'blank when the list loaded, home added'  => array( $score( '205', '' ), $blank, true, $score( '205', '170' ) ),
+			'one side blank, left alone'              => array( $score( '200', '' ), $score( '200', '' ), true, $stored ),
+			'one side blank, other side changed'      => array( $score( '205', '' ), $score( '200', '' ), true, $score( '205', '170' ) ),
+			'script without the flag'                 => array( $score( '205', '150' ), $old, false, $score( '205', '170' ) ),
+			'no filled score: compared with stored'   => array( $score( '205', '150' ), null, false, $score( '205', '150' ) ),
+			'no filled score, stored score sent'      => array( $stored, null, false, $stored ),
+			'filled score left empty by old script'   => array( $score( '205', '150' ), $blank, false, $score( '205', '150' ) ),
+			'empty filled score, stored score sent'   => array( $stored, $blank, false, $stored ),
+			'filled score is not a score'             => array( $score( '205', '150' ), 'junk', false, $score( '205', '150' ) ),
 		);
 	}
 
 	/**
 	 * @dataProvider stale_cricket_quick_edits
 	 */
-	public function test_quick_edit_cricket_from_a_stale_list( $submitted, $filled, $expected ) {
+	public function test_quick_edit_cricket_from_a_stale_list( $submitted, $filled, $flag, $expected ) {
 		update_option( 'wpcm_sport', 'cricket' );
 		$this->login_as( 'administrator' );
-		$match = $this->match_with_scores( array(
-			'_wpcm_match_runs' => array(
-				'home' => '210',
-				'away' => '150',
-			),
-		) );
-		$data  = array(
+		$stored = array(
+			'home' => '210',
+			'away' => '170',
+		);
+		$goals  = array(
+			'wpcm_goals'      => array( 'total' => $stored ),
+			'wpcm_home_goals' => '210',
+			'wpcm_away_goals' => '170',
+		);
+		$data   = array(
 			'wpcm_attendance' => '99',
 			'wpcm_goals'      => array( 'total' => $submitted ),
 		);
 		if ( null !== $filled ) {
-			$data['wpcm_filled_goals'] = $filled;
+			// The form always has the flag field. It stays blank unless the script sets it.
+			$data['wpcm_filled_goals'] = is_array( $filled ) ? array_merge( $filled, array( 'filled' => $flag ? '1' : '' ) ) : $filled;
 		}
+		$variants = array(
+			'edit screen'                      => array( '_wpcm_match_runs' => $stored ),
+			'importer or quick edit'           => array_merge( array( '_wpcm_match_runs' => $stored ), $goals ),
+			'imported before runs were stored' => $goals,
+		);
 
-		$this->quick_edit( $match, $data );
+		// Create them all first: creating a match while $_POST holds a quick edit would save that to it.
+		$matches = array_map( array( $this, 'match_with_scores' ), $variants );
 
-		$this->assertSame( '99', get_post_meta( $match, 'wpcm_attendance', true ) );
-		$this->assertSame( $expected, maybe_unserialize( get_post_meta( $match, '_wpcm_match_runs', true ) ) );
-		$this->assertSame( $submitted !== $filled && '210' !== $submitted['home'], metadata_exists( 'post', $match, 'wpcm_goals' ), 'Goals are only written with a new score.' );
+		foreach ( $variants as $variant => $scores ) {
+			$match = $matches[ $variant ];
+
+			$this->quick_edit( $match, $data );
+
+			$this->assertSame( '99', get_post_meta( $match, 'wpcm_attendance', true ), $variant );
+			if ( $submitted === $filled || $submitted === $stored ) {
+				foreach ( array( '_wpcm_match_runs', 'wpcm_goals', 'wpcm_home_goals', 'wpcm_away_goals' ) as $key ) {
+					$this->assertSame( isset( $scores[ $key ] ), metadata_exists( 'post', $match, $key ), "$variant: $key is only written with a changed score." );
+					if ( isset( $scores[ $key ] ) ) {
+						$this->assertSame( $scores[ $key ], maybe_unserialize( get_post_meta( $match, $key, true ) ), "$variant: $key" );
+					}
+				}
+				continue;
+			}
+
+			// A cleared side is blank in the goals and 0 in the runs.
+			$total = maybe_unserialize( get_post_meta( $match, 'wpcm_goals', true ) )['total'];
+			$this->assertSame( $expected, maybe_unserialize( get_post_meta( $match, '_wpcm_match_runs', true ) ), "$variant: runs" );
+			$this->assertEquals( array_map( 'intval', $expected ), array_map( 'intval', $total ), "$variant: goals" );
+			$this->assertSame( $total['home'], get_post_meta( $match, 'wpcm_home_goals', true ), "$variant: home goals" );
+			$this->assertSame( $total['away'], get_post_meta( $match, 'wpcm_away_goals', true ), "$variant: away goals" );
+		}
+	}
+
+	/**
+	 * Updating an older import on the edit screen stores its goals as runs, with 0-0 extras.
+	 */
+	public function test_quick_edit_cricket_one_side_of_an_import_updated_on_the_edit_screen_keeps_the_other() {
+		update_option( 'wpcm_sport', 'cricket' );
+		$this->login_as( 'administrator' );
+		$zero   = array(
+			'home' => '0',
+			'away' => '0',
+		);
+		$filled = array(
+			'home' => '250',
+			'away' => '200',
+		);
+		$score  = array(
+			'home' => '255',
+			'away' => '200',
+		);
+		$match  = $this->match_with_scores( array(
+			'_wpcm_match_runs'   => $filled,
+			'_wpcm_match_extras' => $zero,
+			'wpcm_goals'         => array( 'total' => $filled ),
+			'wpcm_home_goals'    => '250',
+			'wpcm_away_goals'    => '200',
+		) );
+
+		$this->quick_edit(
+			$match,
+			array(
+				'wpcm_goals'        => array( 'total' => $score ),
+				'wpcm_filled_goals' => array_merge( $filled, array( 'filled' => '1' ) ),
+			)
+		);
+
+		$this->assertSame( $score, maybe_unserialize( get_post_meta( $match, '_wpcm_match_runs', true ) ) );
+		$this->assertSame( $score, maybe_unserialize( get_post_meta( $match, 'wpcm_goals', true ) )['total'] );
+		$this->assertSame( '255', get_post_meta( $match, 'wpcm_home_goals', true ) );
+		$this->assertSame( '200', get_post_meta( $match, 'wpcm_away_goals', true ) );
+	}
+
+	/**
+	 * Matches with 0-0 runs next to the goals of an earlier score: corrected to 0-0 on the edit screen, or
+	 * an older import that was updated there.
+	 *
+	 * @return array[] The stored goals, and the submitted score.
+	 */
+	public function cricket_nil_runs_quick_edits() {
+		return array(
+			'one side changed after a correction to 0-0' => array( array( '200', '150' ), array( '5', '0' ) ),
+			'older import given its real score'          => array( array( '250', '200' ), array( '250', '200' ) ),
+		);
+	}
+
+	/**
+	 * @dataProvider cricket_nil_runs_quick_edits
+	 */
+	public function test_quick_edit_cricket_nil_runs_are_shown_and_can_be_changed( $goals, $submitted ) {
+		update_option( 'wpcm_sport', 'cricket' );
+		$this->login_as( 'administrator' );
+		$sides = array( 'home', 'away' );
+		$zero  = array_combine( $sides, array( '0', '0' ) );
+		$score = array_combine( $sides, $submitted );
+		$match = $this->match_with_scores( array(
+			'_wpcm_match_runs'   => $zero,
+			'_wpcm_match_extras' => $zero,
+			'wpcm_goals'         => array( 'total' => array_combine( $sides, $goals ) ),
+			'wpcm_home_goals'    => $goals[0],
+			'wpcm_away_goals'    => $goals[1],
+		) );
+
+		$filled = $this->quick_edit_score( $match );
+		$this->assertSame( $zero, $filled );
+
+		$this->quick_edit(
+			$match,
+			array(
+				'wpcm_goals'        => array( 'total' => $score ),
+				'wpcm_filled_goals' => array_merge( $filled, array( 'filled' => '1' ) ),
+			)
+		);
+
+		$this->assertSame( $score, maybe_unserialize( get_post_meta( $match, '_wpcm_match_runs', true ) ) );
+		$this->assertSame( $score, maybe_unserialize( get_post_meta( $match, 'wpcm_goals', true ) )['total'] );
 	}
 
 	public function test_quick_edit_other_sports_use_goals_and_store_no_runs() {

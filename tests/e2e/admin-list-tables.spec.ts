@@ -252,22 +252,27 @@ test.describe.serial( 'Admin: quick edit of cricket matches', () => {
 		}
 	} );
 
-	test( 'quick edit on an out-of-date list keeps a score changed elsewhere', async ( { page, rest } ) => {
+	const createCricketMatch = async ( page: Page, rest: Parameters<typeof createClub>[ 1 ] ) => {
 		const u = uid();
 		const home = await createClub( page, rest, { title: `QE Batters ${ u }` } );
 		const away = await createClub( page, rest, { title: `QE Bowlers ${ u }` } );
-		const id = await createMatch( page, rest, { home, away, date: isoDate( -3 ), time: '15:00', played: true } );
-		const setRuns = async ( p: Page, runs: [ string, string ] ) => {
-			await editPost( p, id );
-			await p.fill( '#wpcm_match_runs_home', runs[ 0 ] );
-			await p.fill( '#wpcm_match_runs_away', runs[ 1 ] );
-			await publish( p );
-		};
-		await setRuns( page, [ '200', '150' ] );
+		return createMatch( page, rest, { home, away, date: isoDate( -3 ), time: '15:00', played: true } );
+	};
+
+	const setRuns = async ( page: Page, id: number, runs: [ string, string ] ) => {
+		await editPost( page, id );
+		await page.fill( '#wpcm_match_runs_home', runs[ 0 ] );
+		await page.fill( '#wpcm_match_runs_away', runs[ 1 ] );
+		await publish( page );
+	};
+
+	test( 'quick edit on an out-of-date list keeps a score changed elsewhere', async ( { page, rest } ) => {
+		const id = await createCricketMatch( page, rest );
+		await setRuns( page, id, [ '200', '150' ] );
 
 		await listScreen( page, 'wpcm_match' );
 		const other = await page.context().newPage();
-		await setRuns( other, [ '210', '150' ] );
+		await setRuns( other, id, [ '210', '150' ] );
 
 		// The list still has the old score. Only the attendance is changed.
 		let editor = await openQuickEdit( page, id );
@@ -287,6 +292,45 @@ test.describe.serial( 'Admin: quick edit of cricket matches', () => {
 
 		await editPost( other, id );
 		await expect( other.locator( '#wpcm_match_runs_home' ) ).toHaveValue( '205' );
+		await other.close();
+	} );
+
+	test( 'quick edit of one side on an out-of-date list keeps the other side', async ( { page, rest } ) => {
+		const id = await createCricketMatch( page, rest );
+		await setRuns( page, id, [ '200', '150' ] );
+
+		await listScreen( page, 'wpcm_match' );
+		const other = await page.context().newPage();
+		await setRuns( other, id, [ '210', '170' ] );
+
+		const editor = await openQuickEdit( page, id );
+		await expect( editor.locator( 'input[name="wpcm_goals[total][away]"]' ) ).toHaveValue( '150' );
+		await editor.locator( 'input[name="wpcm_goals[total][home]"]' ).fill( '205' );
+		await saveQuickEdit( page, id );
+
+		await editPost( other, id );
+		await expect( other.locator( '#wpcm_match_runs_home' ) ).toHaveValue( '205' );
+		await expect( other.locator( '#wpcm_match_runs_away' ) ).toHaveValue( '170' );
+		await other.close();
+	} );
+
+	test( 'quick edit on an out-of-date list keeps a score that was blank when it loaded', async ( { page, rest } ) => {
+		const id = await createCricketMatch( page, rest );
+		await setRuns( page, id, [ '', '' ] );
+
+		await listScreen( page, 'wpcm_match' );
+		const other = await page.context().newPage();
+		await setRuns( other, id, [ '210', '150' ] );
+
+		const editor = await openQuickEdit( page, id );
+		await expect( editor.locator( 'input[name="wpcm_goals[total][home]"]' ) ).toHaveValue( '' );
+		await editor.locator( 'input[name="wpcm_attendance"]' ).fill( '260' );
+		await saveQuickEdit( page, id );
+
+		await editPost( other, id );
+		await expect( other.locator( '#wpcm_attendance' ) ).toHaveValue( '260' );
+		await expect( other.locator( '#wpcm_match_runs_home' ) ).toHaveValue( '210' );
+		await expect( other.locator( '#wpcm_match_runs_away' ) ).toHaveValue( '150' );
 		await other.close();
 	} );
 } );
