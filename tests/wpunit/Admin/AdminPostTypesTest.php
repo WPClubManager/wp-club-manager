@@ -208,6 +208,237 @@ class AdminPostTypesTest extends WPCMTestCase {
 		$this->assertSame( '', get_post_meta( $match, 'wpcm_friendly', true ) );
 	}
 
+	/**
+	 * A played match with score meta stored the way the save paths store it.
+	 *
+	 * @param array $scores Meta key => value, arrays serialized before saving.
+	 * @return int
+	 */
+	private function match_with_scores( array $scores ) {
+		$match = self::factory()->post->create( array( 'post_type' => 'wpcm_match' ) );
+		update_post_meta( $match, 'wpcm_home_club', $this->club( 'Admin Batters' ) );
+		update_post_meta( $match, 'wpcm_away_club', $this->club( 'Admin Bowlers' ) );
+		update_post_meta( $match, 'wpcm_played', '1' );
+		foreach ( $scores as $key => $value ) {
+			update_post_meta( $match, $key, maybe_serialize( $value ) );
+		}
+		return $match;
+	}
+
+	/**
+	 * The score quick edit would fill in, read from the hidden data in the match list.
+	 *
+	 * @param int $match Match ID.
+	 * @return array
+	 */
+	private function quick_edit_score( $match ) {
+		$html = $this->render( 'render_match_columns', $match, 'name' );
+		$this->assertSame( 1, preg_match( '#<div class="home-goals">(.*?)</div>#', $html, $home ) );
+		$this->assertSame( 1, preg_match( '#<div class="away-goals">(.*?)</div>#', $html, $away ) );
+
+		return array(
+			'home' => $home[1],
+			'away' => $away[1],
+		);
+	}
+
+	public function test_quick_edit_cricket_score_updates_the_result() {
+		update_option( 'wpcm_sport', 'cricket' );
+		$this->login_as( 'administrator' );
+		$match = $this->match_with_scores( array(
+			'_wpcm_match_runs'    => array(
+				'home' => '200',
+				'away' => '150',
+			),
+			'_wpcm_match_extras'  => array(
+				'home' => '5',
+				'away' => '3',
+			),
+			'_wpcm_match_wickets' => array(
+				'home' => '6',
+				'away' => '0',
+			),
+		) );
+		update_option( 'wpcm_default_club', get_post_meta( $match, 'wpcm_home_club', true ) );
+		$this->assertSame( 'win', wpcm_get_match_outcome( $match ) );
+
+		$this->quick_edit(
+			$match,
+			array(
+				'wpcm_played' => '1',
+				'wpcm_goals'  => array(
+					'total' => array(
+						'home' => '150',
+						'away' => '<b>200</b>',
+					),
+				),
+			)
+		);
+
+		$score = array(
+			'home' => '150',
+			'away' => '200',
+		);
+		$this->assertSame( $score, maybe_unserialize( get_post_meta( $match, '_wpcm_match_runs', true ) ) );
+		$this->assertSame( $score, maybe_unserialize( get_post_meta( $match, 'wpcm_goals', true ) )['total'] );
+		$this->assertSame( '200', get_post_meta( $match, 'wpcm_away_goals', true ) );
+		$this->assertSame( array( '155/6', '203/0' ), array_slice( wpcm_get_match_result( $match ), 1, 2 ), 'Extras and wickets are kept.' );
+		$this->assertSame( 'loss', wpcm_get_match_outcome( $match ) );
+	}
+
+	/**
+	 * Stored cricket scores, and what quick edit should show for them.
+	 *
+	 * @return array[]
+	 */
+	public function cricket_scores() {
+		$score  = array(
+			'home' => '200',
+			'away' => '150',
+		);
+		$zero   = array(
+			'home' => '0',
+			'away' => '0',
+		);
+		$extras = array(
+			'home' => '5',
+			'away' => '3',
+		);
+
+		return array(
+			'edit screen: runs and extras, no goals' => array(
+				array(
+					'_wpcm_match_runs'   => $score,
+					'_wpcm_match_extras' => $extras,
+				),
+				$score,
+			),
+			'earlier quick edit: goals differ'       => array(
+				array(
+					'_wpcm_match_runs' => $score,
+					'wpcm_goals'       => array( 'total' => $zero ),
+				),
+				$score,
+			),
+			'imported before runs were stored'       => array( array( 'wpcm_goals' => array( 'total' => $score ) ), $score ),
+			'a real nil score'                       => array(
+				array(
+					'_wpcm_match_runs' => $zero,
+					'wpcm_goals'       => array( 'total' => $score ),
+				),
+				$zero,
+			),
+			'nothing stored'                         => array( array(), $zero ),
+		);
+	}
+
+	/**
+	 * Saving quick edit without touching the score must not write any score, so an import that
+	 * only has goals keeps them and isn't given runs.
+	 *
+	 * @dataProvider cricket_scores
+	 */
+	public function test_quick_edit_cricket_unchanged_score_writes_nothing( $stored, $expected ) {
+		update_option( 'wpcm_sport', 'cricket' );
+		$this->login_as( 'administrator' );
+		$match = $this->match_with_scores( $stored );
+
+		$stored_scores = function () use ( $match ) {
+			$scores = array();
+			foreach ( array( '_wpcm_match_runs', 'wpcm_goals', 'wpcm_home_goals', 'wpcm_away_goals' ) as $key ) {
+				$scores[ $key ] = get_post_meta( $match, $key );
+			}
+			return $scores;
+		};
+		$before        = $stored_scores();
+
+		$filled = $this->quick_edit_score( $match );
+		$this->assertSame( $expected, $filled );
+
+		$this->quick_edit(
+			$match,
+			array(
+				'wpcm_played'     => '1',
+				'wpcm_attendance' => '99',
+				'wpcm_goals'      => array( 'total' => $filled ),
+			)
+		);
+
+		$this->assertSame( '99', get_post_meta( $match, 'wpcm_attendance', true ) );
+		$this->assertSame( $before, $stored_scores() );
+	}
+
+	public function test_quick_edit_cricket_new_score_on_an_older_import_is_saved_as_runs() {
+		update_option( 'wpcm_sport', 'cricket' );
+		$this->login_as( 'administrator' );
+		$match = $this->match_with_scores( array(
+			'wpcm_goals' => array(
+				'total' => array(
+					'home' => '200',
+					'away' => '150',
+				),
+			),
+		) );
+		$score = array(
+			'home' => '210',
+			'away' => '150',
+		);
+
+		$this->quick_edit( $match, array( 'wpcm_goals' => array( 'total' => $score ) ) );
+
+		$this->assertSame( $score, maybe_unserialize( get_post_meta( $match, '_wpcm_match_runs', true ) ) );
+		$this->assertSame( $score, maybe_unserialize( get_post_meta( $match, 'wpcm_goals', true ) )['total'] );
+	}
+
+	public function test_quick_edit_cricket_cleared_score_is_saved_as_zero_runs() {
+		update_option( 'wpcm_sport', 'cricket' );
+		$this->login_as( 'administrator' );
+		$runs = array(
+			'home' => '200',
+			'away' => '150',
+		);
+
+		foreach ( array( 'home', 'away' ) as $side ) {
+			$match = $this->match_with_scores( array( '_wpcm_match_runs' => $runs ) );
+
+			$this->quick_edit( $match, array( 'wpcm_goals' => array( 'total' => array_merge( $runs, array( $side => '' ) ) ) ) );
+
+			$this->assertSame(
+				array_merge( $runs, array( $side => '0' ) ),
+				maybe_unserialize( get_post_meta( $match, '_wpcm_match_runs', true ) )
+			);
+		}
+	}
+
+	public function test_quick_edit_cricket_without_score_fields_keeps_the_runs() {
+		update_option( 'wpcm_sport', 'cricket' );
+		$this->login_as( 'administrator' );
+		$runs  = array(
+			'home' => '200',
+			'away' => '150',
+		);
+		$match = $this->match_with_scores( array( '_wpcm_match_runs' => $runs ) );
+
+		$this->quick_edit( $match, array( 'wpcm_attendance' => '99' ) );
+
+		$this->assertSame( $runs, maybe_unserialize( get_post_meta( $match, '_wpcm_match_runs', true ) ) );
+	}
+
+	public function test_quick_edit_other_sports_use_goals_and_store_no_runs() {
+		update_option( 'wpcm_sport', 'soccer' );
+		$this->login_as( 'administrator' );
+		$score = array(
+			'home' => '2',
+			'away' => '1',
+		);
+		$match = $this->match_with_scores( array( 'wpcm_goals' => array( 'total' => $score ) ) );
+		$this->assertSame( $score, $this->quick_edit_score( $match ) );
+
+		$this->quick_edit( $match, array( 'wpcm_goals' => array( 'total' => $score ) ) );
+
+		$this->assertFalse( metadata_exists( 'post', $match, '_wpcm_match_runs' ) );
+	}
+
 	public function test_quick_edit_can_untick_played() {
 		$this->login_as( 'administrator' );
 		$match = self::factory()->post->create( array( 'post_type' => 'wpcm_match' ) );

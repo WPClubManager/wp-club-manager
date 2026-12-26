@@ -135,7 +135,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 				</thead>
 				<tbody>
 					<tr>
-						<th><?php esc_html_e( 'Score', 'wp-club-manager' ); ?></th>
+						<th><?php 'cricket' === get_option( 'wpcm_sport' ) ? esc_html_e( 'Runs (excluding extras)', 'wp-club-manager' ) : esc_html_e( 'Score', 'wp-club-manager' ); ?></th>
 						<td><input type="text" name="wpcm_goals[total][home]" value="" size="3" /></td>
 						<td><input type="text" name="wpcm_goals[total][away]" value="" size="3" /></td>
 					</tr>

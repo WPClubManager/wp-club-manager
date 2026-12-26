@@ -347,10 +347,50 @@ class MatchesFunctionsTest extends MatchesTestCase {
 		$result = wpcm_get_match_result( $match );
 
 		$this->assertSame( 'Match Drawn', $result[0] );
-		$this->assertSame( '0/0', $result[1] );
+		$this->assertSame( '0', $result[1] );
 
 		update_option( 'wpcm_match_title_format', '%away% vs %home%' );
-		$this->assertSame( '0/0', wpcm_get_match_result( $match )[2] );
+		$this->assertSame( '0', wpcm_get_match_result( $match )[2] );
+	}
+
+	/**
+	 * Stored wickets, and the scores that should show for 200 home and 150 away runs.
+	 *
+	 * @return array[]
+	 */
+	public function cricket_wickets() {
+		return array(
+			'never stored, as imported'   => array( null, '200', '150' ),
+			'zeros typed on edit screen'  => array( array( 'home' => '0', 'away' => '0' ), '200/0', '150/0' ),
+			'blanks typed on edit screen' => array( array( 'home' => '', 'away' => '' ), '200', '150' ),
+			'only one side stored'        => array( array( 'away' => '4' ), '200', '150/4' ),
+			'all out and zero'            => array( array( 'home' => '10', 'away' => '0' ), '200', '150/0' ),
+		);
+	}
+
+	/**
+	 * @dataProvider cricket_wickets
+	 */
+	public function test_result_cricket_shows_wickets_only_when_recorded( $wickets, $home, $away ) {
+		update_option( 'wpcm_sport', 'cricket' );
+		$meta = array(
+			'wpcm_played'      => '1',
+			'_wpcm_match_runs' => serialize( // phpcs:ignore
+				array(
+					'home' => '200',
+					'away' => '150',
+				)
+			),
+		);
+		if ( null !== $wickets ) {
+			$meta['_wpcm_match_wickets'] = serialize( $wickets ); // phpcs:ignore
+		}
+		$match = $this->create_match( $this->home, $this->away, array( 'meta' => $meta ) );
+
+		$this->assertSame( array( $home, $away ), array_slice( wpcm_get_match_result( $match ), 1, 2 ) );
+
+		update_option( 'wpcm_match_title_format', '%away% vs %home%' );
+		$this->assertSame( array( $away, $home ), array_slice( wpcm_get_match_result( $match ), 1, 2 ) );
 	}
 
 	public function test_result_individual_sport() {

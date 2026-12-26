@@ -365,7 +365,12 @@ if ( ! function_exists( 'wpcm_get_match_result' ) ) {
 			);
 			$runs            = array_merge( $defaults, (array) maybe_unserialize( get_post_meta( $post, '_wpcm_match_runs', true ) ) );
 			$extras          = array_merge( $defaults, (array) maybe_unserialize( get_post_meta( $post, '_wpcm_match_extras', true ) ) );
-			$wickets         = array_merge( $defaults, (array) maybe_unserialize( get_post_meta( $post, '_wpcm_match_wickets', true ) ) );
+			$wickets         = (array) maybe_unserialize( get_post_meta( $post, '_wpcm_match_wickets', true ) );
+			// Show no wicket count when none was recorded (imported matches) or the side was all out.
+			$home_wickets    = (string) wpcm_array_value( $wickets, 'home', '' );
+			$home_wickets    = in_array( $home_wickets, array( '', '10' ), true ) ? '' : '/' . $home_wickets;
+			$away_wickets    = (string) wpcm_array_value( $wickets, 'away', '' );
+			$away_wickets    = in_array( $away_wickets, array( '', '10' ), true ) ? '' : '/' . $away_wickets;
 			$cricket_outcome = get_post_meta( $post, '_wpcm_cricket_outcome', true );
 			$outcome1        = '';
 			$outcome2        = '';
@@ -417,10 +422,8 @@ if ( ! function_exists( 'wpcm_get_match_result' ) ) {
 
 			} elseif ( 'cricket' === $sport ) {
 
-				$home_score   = (int) $runs['home'] + (int) $extras['home'];
-				$away_score   = (int) $runs['away'] + (int) $extras['away'];
-				$home_wickets = ( '10' === (string) $wickets['home'] ? '' : '/' . $wickets['home'] );
-				$away_wickets = ( '10' === (string) $wickets['away'] ? '' : '/' . $wickets['away'] );
+				$home_score = (int) $runs['home'] + (int) $extras['home'];
+				$away_score = (int) $runs['away'] + (int) $extras['away'];
 
 				$result = $outcome;
 				$side1  = ( $played ? $home_score . $home_wickets : '-' );
@@ -441,10 +444,8 @@ if ( ! function_exists( 'wpcm_get_match_result' ) ) {
 
 		} elseif ( 'cricket' === $sport ) {
 
-			$home_score   = (int) $runs['home'] + (int) $extras['home'];
-			$away_score   = (int) $runs['away'] + (int) $extras['away'];
-			$home_wickets = ( '10' === (string) $wickets['home'] ? '' : '/' . $wickets['home'] );
-			$away_wickets = ( '10' === (string) $wickets['away'] ? '' : '/' . $wickets['away'] );
+			$home_score = (int) $runs['home'] + (int) $extras['home'];
+			$away_score = (int) $runs['away'] + (int) $extras['away'];
 
 			$result = $outcome;
 			$side1  = ( $played ? $away_score . $away_wickets : '-' );

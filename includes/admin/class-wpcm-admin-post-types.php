@@ -566,12 +566,7 @@ if ( ! class_exists( 'WPCM_Admin_Post_Types' ) ) :
 					$referee    = get_post_meta( $post->ID, 'wpcm_referee', true );
 					$attendance = get_post_meta( $post->ID, 'wpcm_attendance', true );
 					$friendly   = get_post_meta( $post->ID, 'wpcm_friendly', true );
-					$goals      = array_merge( array(
-						'total' => array(
-							'home' => 0,
-							'away' => 0,
-						),
-					), (array) maybe_unserialize( get_post_meta( $post->ID, 'wpcm_goals', true ) ) );
+					$goals      = $this->get_quick_edit_score( $post->ID );
 					/* Custom inline data for wpclubmanager. */
 					echo '
 					<div class="hidden" id="wpclubmanager_inline_' . esc_attr( $post->ID ) . '">
@@ -581,8 +576,8 @@ if ( ! class_exists( 'WPCM_Admin_Post_Types' ) ) :
 						<div class="venue">' . esc_html( $venue_slug ) . '</div>
 						<div class="played">' . esc_html( $played ) . '</div>
 						<div class="score">' . esc_html( $score[0] ) . '</div>
-						<div class="home-goals">' . esc_html( $goals['total']['home'] ) . '</div>
-						<div class="away-goals">' . esc_html( $goals['total']['away'] ) . '</div>
+						<div class="home-goals">' . esc_html( $goals['home'] ) . '</div>
+						<div class="away-goals">' . esc_html( $goals['away'] ) . '</div>
 						<div class="referee">' . esc_html( $referee ) . '</div>
 						<div class="attendance">' . esc_html( $attendance ) . '</div>
 						<div class="friendly">' . esc_html( $friendly ) . '</div>
@@ -1178,6 +1173,29 @@ if ( ! class_exists( 'WPCM_Admin_Post_Types' ) ) :
 		}
 
 		/**
+		 * The score quick edit fills in for a match.
+		 *
+		 * @param int $post_id
+		 * @return array Home and away scores.
+		 */
+		private function get_quick_edit_score( $post_id ) {
+			$goals = (array) maybe_unserialize( get_post_meta( $post_id, 'wpcm_goals', true ) );
+			$score = wpcm_array_value( $goals, 'total', array() );
+			if ( 'cricket' === get_option( 'wpcm_sport' ) ) {
+				// Cricket results are worked out from the runs. Older imports only stored goals.
+				$runs = maybe_unserialize( get_post_meta( $post_id, '_wpcm_match_runs', true ) );
+				if ( is_array( $runs ) ) {
+					$score = $runs;
+				}
+			}
+
+			return array(
+				'home' => (string) wpcm_array_value( $score, 'home', 0 ),
+				'away' => (string) wpcm_array_value( $score, 'away', 0 ),
+			);
+		}
+
+		/**
 		 * Quick edit.
 		 *
 		 * @param int     $post_id
@@ -1237,13 +1255,28 @@ if ( ! class_exists( 'WPCM_Admin_Post_Types' ) ) :
 					$home     = isset( $goals['total']['home'] ) && is_scalar( $goals['total']['home'] ) ? wpcm_clean( $goals['total']['home'] ) : '';
 					$away     = isset( $goals['total']['away'] ) && is_scalar( $goals['total']['away'] ) ? wpcm_clean( $goals['total']['away'] ) : '';
 
-					$existing['total'] = array(
+					$score      = array(
 						'home' => $home,
 						'away' => $away,
 					);
-					update_post_meta( $post_id, 'wpcm_goals', maybe_serialize( $existing ) );
-					update_post_meta( $post_id, 'wpcm_home_goals', $home );
-					update_post_meta( $post_id, 'wpcm_away_goals', $away );
+					$is_cricket = 'cricket' === get_option( 'wpcm_sport' );
+
+					// An unchanged cricket score may be filled in from the runs or, for older imports, the goals.
+					// Saving it would overwrite one with the other.
+					if ( ! $is_cricket || $this->get_quick_edit_score( $post_id ) !== $score ) {
+						$existing['total'] = $score;
+						update_post_meta( $post_id, 'wpcm_goals', maybe_serialize( $existing ) );
+						update_post_meta( $post_id, 'wpcm_home_goals', $home );
+						update_post_meta( $post_id, 'wpcm_away_goals', $away );
+						if ( $is_cricket ) {
+							// Cricket results and league tables are worked out from the runs, which must be numbers.
+							$runs = array(
+								'home' => '' === $home ? '0' : $home,
+								'away' => '' === $away ? '0' : $away,
+							);
+							update_post_meta( $post_id, '_wpcm_match_runs', maybe_serialize( $runs ) );
+						}
+					}
 				}
 			}
 
