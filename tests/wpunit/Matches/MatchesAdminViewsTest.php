@@ -101,6 +101,16 @@ class MatchesAdminViewsTest extends MatchesTestCase {
 		$this->assertStringContainsString( 'name="wpcm_comp"', $html );
 	}
 
+	public function test_quick_edit_has_filled_score_fields_for_cricket_only() {
+		foreach ( array( 'cricket' => 1, 'soccer' => 0 ) as $sport => $count ) {
+			update_option( 'wpcm_sport', $sport );
+			$html = $this->render_view( 'html-quick-edit-match.php' );
+
+			$this->assertSame( $count, substr_count( $html, '<input type="hidden" name="wpcm_filled_goals[home]"' ), $sport );
+			$this->assertSame( $count, substr_count( $html, '<input type="hidden" name="wpcm_filled_goals[away]"' ), $sport );
+		}
+	}
+
 	public function test_quick_edit_escapes_term_names() {
 		$this->create_term( 'Cup <b>bold</b>', 'wpcm_comp' );
 

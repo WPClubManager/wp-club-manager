@@ -113,6 +113,76 @@ class PeopleClubFunctionsTest extends WPCMTestCase {
 		$this->assertSame( 1, $outcome['wins'] );
 	}
 
+	/**
+	 * A played cricket match, stored the way each save path stores it.
+	 *
+	 * @param int        $home_club Home club.
+	 * @param int        $away_club Away club.
+	 * @param array      $runs      Home and away runs.
+	 * @param array|null $extras    Home and away extras. The edit screen saves them, the importer doesn't.
+	 * @param array|null $goals     Home and away goals. The importer and quick edit save them, the edit screen doesn't.
+	 * @return WP_Post
+	 */
+	private function cricket_match( $home_club, $away_club, $runs, $extras = null, $goals = null ) {
+		$id = $this->match( $home_club, $away_club, '', '' );
+		delete_post_meta( $id, 'wpcm_home_goals' );
+		delete_post_meta( $id, 'wpcm_away_goals' );
+		$sides = array( 'home', 'away' );
+		if ( $runs ) {
+			update_post_meta( $id, '_wpcm_match_runs', maybe_serialize( array_combine( $sides, $runs ) ) );
+		}
+		if ( $extras ) {
+			update_post_meta( $id, '_wpcm_match_extras', maybe_serialize( array_combine( $sides, $extras ) ) );
+		}
+		if ( $goals ) {
+			update_post_meta( $id, 'wpcm_goals', maybe_serialize( array( 'total' => array_combine( $sides, $goals ) ) ) );
+			update_post_meta( $id, 'wpcm_home_goals', $goals[0] );
+			update_post_meta( $id, 'wpcm_away_goals', $goals[1] );
+		}
+		return get_post( $id );
+	}
+
+	public function test_head_to_head_count_uses_cricket_runs_and_extras() {
+		update_option( 'wpcm_sport', 'cricket' );
+		$h = $this->home;
+		$r = $this->rival;
+
+		$cases = array(
+			'edit screen, home win'            => array( 'wins', $this->cricket_match( $h, $r, array( '200', '150' ), array( '0', '0' ) ) ),
+			'edit screen, away win'            => array( 'wins', $this->cricket_match( $r, $h, array( '90', '100' ), array( '5', '5' ) ) ),
+			'edit screen, extras win it'       => array( 'wins', $this->cricket_match( $h, $r, array( '150', '160' ), array( '20', '0' ) ) ),
+			'edit screen, extras level it'     => array( 'draws', $this->cricket_match( $h, $r, array( '150', '160' ), array( '10', '' ) ) ),
+			'quick edited, extras win it'      => array( 'wins', $this->cricket_match( $h, $r, array( '150', '160' ), array( '20', '0' ), array( '150', '160' ) ) ),
+			'quick edited, extras lose it'     => array( 'losses', $this->cricket_match( $r, $h, array( '150', '160' ), array( '20', '0' ), array( '150', '160' ) ) ),
+			'imported, no extras'              => array( 'losses', $this->cricket_match( $h, $r, array( '99', '100' ), null, array( '99', '100' ) ) ),
+			'imported before runs were stored' => array( 'draws', $this->cricket_match( $h, $r, null, null, array( '200', '150' ) ) ),
+		);
+
+		foreach ( $cases as $name => $case ) {
+			list( $expected, $match ) = $case;
+
+			$outcome = wpcm_head_to_head_count( array( $match ) );
+			$this->assertSame( 1, $outcome['total'], $name );
+			$this->assertSame( 1, $outcome[ $expected ], $name );
+			$this->assertSame( 1, $outcome['wins'] + $outcome['draws'] + $outcome['losses'], $name );
+
+			$names = array(
+				'win'  => 'wins',
+				'draw' => 'draws',
+				'loss' => 'losses',
+			);
+			$this->assertSame( $expected, $names[ wpcm_get_match_outcome( $match->ID ) ], $name . ': agrees with the match outcome.' );
+		}
+	}
+
+	public function test_head_to_head_count_ignores_leftover_runs_for_other_sports() {
+		update_option( 'wpcm_sport', 'soccer' );
+
+		$outcome = wpcm_head_to_head_count( array( $this->cricket_match( $this->home, $this->rival, array( '1', '9' ), null, array( '2', '1' ) ) ) );
+
+		$this->assertSame( 1, $outcome['wins'] );
+	}
+
 	public function test_head_to_head_count_is_filterable() {
 		$filter = function ( $outcome ) {
 			$outcome['extra'] = true;

@@ -240,6 +240,72 @@ class HeadToHeadSortTest extends WPCMTestCase {
 		$this->assertEquals( $this->club_c, $clubs[2]->ID );
 	}
 
+	/**
+	 * Store a cricket score on a match.
+	 *
+	 * @param int        $match_id Match ID.
+	 * @param array      $runs     Home and away runs.
+	 * @param array      $extras   Home and away extras.
+	 * @param bool       $goals    Whether the runs are also stored as goals, as quick edit does. The edit screen doesn't.
+	 */
+	private function set_cricket_score( $match_id, $runs, $extras, $goals = false ) {
+		$sides = array( 'home', 'away' );
+		update_post_meta( $match_id, '_wpcm_match_runs', maybe_serialize( array_combine( $sides, $runs ) ) );
+		update_post_meta( $match_id, '_wpcm_match_extras', maybe_serialize( array_combine( $sides, $extras ) ) );
+		foreach ( $sides as $i => $side ) {
+			if ( $goals ) {
+				update_post_meta( $match_id, 'wpcm_' . $side . '_goals', $runs[ $i ] );
+			} else {
+				delete_post_meta( $match_id, 'wpcm_' . $side . '_goals' );
+			}
+		}
+	}
+
+	public function test_h2h_uses_cricket_runs_and_extras() {
+		update_option( 'wpcm_sport', 'cricket' );
+		$expected = array(
+			'a_points' => 3,
+			'b_points' => 0,
+			'a_gd'     => 10,
+			'b_gd'     => -10,
+			'a_goals'  => 170,
+			'b_goals'  => 160,
+		);
+
+		$match = $this->create_match( $this->club_a, $this->club_b, '', '' );
+		foreach ( array( 'edit screen' => false, 'quick edit' => true ) as $name => $goals ) {
+			// Club A only wins once the extras are added.
+			$this->set_cricket_score( $match, array( '150', '160' ), array( '20', '' ), $goals );
+
+			wpcm_h2h_cache_reset();
+			wpcm_set_h2h_context( $this->comp_id, $this->season_id );
+
+			$this->assertSame( $expected, wpcm_get_h2h_points( $this->club_a, $this->club_b ), $name );
+		}
+	}
+
+	public function test_h2h_tiebreaker_separates_cricket_clubs() {
+		update_option( 'wpcm_sport', 'cricket' );
+		// A and B both win one, lose one and draw one, so they are level on points. B beat A.
+		$this->set_cricket_score( $this->create_match( $this->club_b, $this->club_a, '', '' ), array( '200', '150' ), array( '0', '0' ) );
+		$this->set_cricket_score( $this->create_match( $this->club_a, $this->club_c, '', '' ), array( '200', '150' ), array( '0', '0' ) );
+		$this->set_cricket_score( $this->create_match( $this->club_c, $this->club_b, '', '' ), array( '200', '150' ), array( '0', '0' ) );
+		$this->set_cricket_score( $this->create_match( $this->club_a, $this->club_c, '', '' ), array( '100', '100' ), array( '0', '0' ) );
+		$this->set_cricket_score( $this->create_match( $this->club_b, $this->club_c, '', '' ), array( '100', '100' ), array( '0', '0' ) );
+
+		update_option( 'wpcm_standings_orderby', 'pts' );
+		update_option( 'wpcm_standings_priority_order', 'DESC' );
+		update_option( 'wpcm_standings_orderby_2', 'h2h' );
+		update_option( 'wpcm_standings_priority_order_2', 'DESC' );
+
+		wpcm_set_h2h_context( $this->comp_id, $this->season_id );
+		$clubs = array_slice( $this->build_clubs_for_sort(), 0, 2 );
+		$this->assertSame( $clubs[0]->wpcm_stats['pts'], $clubs[1]->wpcm_stats['pts'], 'Level on points.' );
+		usort( $clubs, 'wpcm_sort_table_clubs' );
+
+		$this->assertSame( array( $this->club_b, $this->club_a ), wp_list_pluck( $clubs, 'ID' ) );
+	}
+
 	public function test_h2h_excludes_friendly_matches() {
 		// Friendly: A beats B 5-0 (should be ignored).
 		$friendly = $this->create_match( $this->club_a, $this->club_b, 5, 0 );

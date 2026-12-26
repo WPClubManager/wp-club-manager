@@ -4,9 +4,10 @@
  */
 
 import { test, expect } from './helpers/fixtures';
-import { editPost, listScreen, row } from './helpers/admin';
+import { editPost, listScreen, publish, row } from './helpers/admin';
 import { addTerm, createClub, createMatch, createPlayer, createStaff } from './helpers/wpcm';
-import { isoDate, uid } from './helpers/env';
+import { AUTH_FILE, BASE_URL, isoDate, uid } from './helpers/env';
+import { setSettings, SettingValue } from './helpers/settings';
 import { Page } from '@playwright/test';
 
 async function openQuickEdit( page: Page, id: number ) {
@@ -231,5 +232,61 @@ test.describe( 'Admin: list tables', () => {
 		await Promise.all( [ page.waitForURL( /wpcm_position=/ ), page.click( '#post-query-submit' ) ] );
 		await expect( row( page, inPos ) ).toBeVisible();
 		await expect( row( page, outPos ) ).toHaveCount( 0 );
+	} );
+} );
+
+test.describe.serial( 'Admin: quick edit of cricket matches', () => {
+	let previous: Record<string, SettingValue> | undefined;
+
+	test.beforeAll( async ( { browser } ) => {
+		const context = await browser.newContext( { baseURL: BASE_URL, storageState: AUTH_FILE } );
+		previous = await setSettings( await context.newPage(), 'general', { wpcm_sport: 'cricket' } );
+		await context.close();
+	} );
+
+	test.afterAll( async ( { browser } ) => {
+		if ( previous ) {
+			const context = await browser.newContext( { baseURL: BASE_URL, storageState: AUTH_FILE } );
+			await setSettings( await context.newPage(), 'general', previous );
+			await context.close();
+		}
+	} );
+
+	test( 'quick edit on an out-of-date list keeps a score changed elsewhere', async ( { page, rest } ) => {
+		const u = uid();
+		const home = await createClub( page, rest, { title: `QE Batters ${ u }` } );
+		const away = await createClub( page, rest, { title: `QE Bowlers ${ u }` } );
+		const id = await createMatch( page, rest, { home, away, date: isoDate( -3 ), time: '15:00', played: true } );
+		const setRuns = async ( p: Page, runs: [ string, string ] ) => {
+			await editPost( p, id );
+			await p.fill( '#wpcm_match_runs_home', runs[ 0 ] );
+			await p.fill( '#wpcm_match_runs_away', runs[ 1 ] );
+			await publish( p );
+		};
+		await setRuns( page, [ '200', '150' ] );
+
+		await listScreen( page, 'wpcm_match' );
+		const other = await page.context().newPage();
+		await setRuns( other, [ '210', '150' ] );
+
+		// The list still has the old score. Only the attendance is changed.
+		let editor = await openQuickEdit( page, id );
+		await expect( editor.locator( 'input[name="wpcm_goals[total][home]"]' ) ).toHaveValue( '200' );
+		await editor.locator( 'input[name="wpcm_attendance"]' ).fill( '250' );
+		await saveQuickEdit( page, id );
+
+		await editPost( other, id );
+		await expect( other.locator( '#wpcm_attendance' ) ).toHaveValue( '250' );
+		await expect( other.locator( '#wpcm_match_runs_home' ) ).toHaveValue( '210' );
+
+		// The saved row has the new score, and a changed score is still saved.
+		editor = await openQuickEdit( page, id );
+		await expect( editor.locator( 'input[name="wpcm_goals[total][home]"]' ) ).toHaveValue( '210' );
+		await editor.locator( 'input[name="wpcm_goals[total][home]"]' ).fill( '205' );
+		await saveQuickEdit( page, id );
+
+		await editPost( other, id );
+		await expect( other.locator( '#wpcm_match_runs_home' ) ).toHaveValue( '205' );
+		await other.close();
 	} );
 } );
