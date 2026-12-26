@@ -1185,12 +1185,7 @@ if ( ! class_exists( 'WPCM_Admin_Post_Types' ) ) :
 				// Cricket results are worked out from the runs. Older imports only stored goals.
 				$runs = maybe_unserialize( get_post_meta( $post_id, '_wpcm_match_runs', true ) );
 				if ( is_array( $runs ) ) {
-					// Updating one of those on the edit screen stores 0-0 runs and extras, so it still uses the goals.
-					$has_runs  = array_filter( wpcm_get_cricket_score( $post_id ) );
-					$has_goals = (float) wpcm_array_value( $score, 'home', 0 ) || (float) wpcm_array_value( $score, 'away', 0 );
-					if ( $has_runs || ! $has_goals ) {
-						$score = $runs;
-					}
+					$score = $runs;
 				}
 			}
 

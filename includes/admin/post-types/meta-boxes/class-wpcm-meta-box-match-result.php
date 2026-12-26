@@ -46,10 +46,16 @@ class WPCM_Meta_Box_Match_Result {
 		$walkover  = get_post_meta( $post->ID, '_wpcm_walkover', true );
 
 		if ( 'cricket' === $sport ) {
+			$stored_runs = maybe_unserialize( get_post_meta( $post->ID, '_wpcm_match_runs', true ) );
+			if ( ! is_array( $stored_runs ) ) {
+				// Older imports only stored goals. Show those, or updating the match would save 0-0 runs.
+				$stored_goals = (array) maybe_unserialize( get_post_meta( $post->ID, 'wpcm_goals', true ) );
+				$stored_runs  = (array) wpcm_array_value( $stored_goals, 'total', array() );
+			}
 			$wpcm_match_runs      = array_merge( array(
 				'home' => '0',
 				'away' => '0'
-			), (array) maybe_unserialize( get_post_meta( $post->ID, '_wpcm_match_runs', true ) ) );
+			), $stored_runs );
 			$wpcm_match_extras    = array_merge( array(
 				'home' => '0',
 				'away' => '0'
