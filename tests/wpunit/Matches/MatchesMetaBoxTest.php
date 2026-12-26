@@ -563,6 +563,35 @@ class MatchesMetaBoxTest extends MatchesTestCase {
 		$this->assertSame( '2-10 - 1-12', wpcm_get_match_result( $this->match )[0] );
 	}
 
+	/**
+	 * Matches imported before runs were stored only have goals. The boxes must show them, or updating the
+	 * match would save 0-0 runs.
+	 */
+	public function test_result_output_cricket_fills_runs_from_goals_only_without_stored_runs() {
+		update_option( 'wpcm_sport', 'cricket' );
+		$goals = array(
+			'total' => array(
+				'home' => '250',
+				'away' => '200',
+			),
+		);
+		update_post_meta( $this->match, 'wpcm_goals', maybe_serialize( $goals ) );
+
+		$html = $this->render_box( 'WPCM_Meta_Box_Match_Result' );
+		$this->assertMatchesRegularExpression( '/id="wpcm_match_runs_home"\s+value="250"/', $html );
+		$this->assertMatchesRegularExpression( '/id="wpcm_match_runs_away"\s+value="200"/', $html );
+
+		$zero = array(
+			'home' => '0',
+			'away' => '0',
+		);
+		update_post_meta( $this->match, '_wpcm_match_runs', maybe_serialize( $zero ) );
+
+		$html = $this->render_box( 'WPCM_Meta_Box_Match_Result' );
+		$this->assertMatchesRegularExpression( '/id="wpcm_match_runs_home"\s+value="0"/', $html );
+		$this->assertMatchesRegularExpression( '/id="wpcm_match_runs_away"\s+value="0"/', $html );
+	}
+
 	public function test_result_save_cricket() {
 		update_option( 'wpcm_sport', 'cricket' );
 

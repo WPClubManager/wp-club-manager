@@ -331,7 +331,7 @@ class AdminPostTypesTest extends WPCMTestCase {
 					'_wpcm_match_extras' => $zero,
 					'wpcm_goals'         => array( 'total' => $score ),
 				),
-				$score,
+				$zero,
 			),
 			'import updated with blank runs'         => array(
 				array(
@@ -339,7 +339,7 @@ class AdminPostTypesTest extends WPCMTestCase {
 					'_wpcm_match_extras' => $blank,
 					'wpcm_goals'         => array( 'total' => $score ),
 				),
-				$score,
+				$blank,
 			),
 			'no runs, but extras entered'            => array(
 				array(
@@ -352,7 +352,7 @@ class AdminPostTypesTest extends WPCMTestCase {
 			'a real nil score'                       => array(
 				array(
 					'_wpcm_match_runs' => $zero,
-					'wpcm_goals'       => array( 'total' => $zero ),
+					'wpcm_goals'       => array( 'total' => $score ),
 				),
 				$zero,
 			),
@@ -550,7 +550,7 @@ class AdminPostTypesTest extends WPCMTestCase {
 	}
 
 	/**
-	 * Updating an older import on the edit screen stores 0-0 runs and extras next to its goals.
+	 * Updating an older import on the edit screen stores its goals as runs, with 0-0 extras.
 	 */
 	public function test_quick_edit_cricket_one_side_of_an_import_updated_on_the_edit_screen_keeps_the_other() {
 		update_option( 'wpcm_sport', 'cricket' );
@@ -568,7 +568,7 @@ class AdminPostTypesTest extends WPCMTestCase {
 			'away' => '200',
 		);
 		$match  = $this->match_with_scores( array(
-			'_wpcm_match_runs'   => $zero,
+			'_wpcm_match_runs'   => $filled,
 			'_wpcm_match_extras' => $zero,
 			'wpcm_goals'         => array( 'total' => $filled ),
 			'wpcm_home_goals'    => '250',
@@ -587,6 +587,51 @@ class AdminPostTypesTest extends WPCMTestCase {
 		$this->assertSame( $score, maybe_unserialize( get_post_meta( $match, 'wpcm_goals', true ) )['total'] );
 		$this->assertSame( '255', get_post_meta( $match, 'wpcm_home_goals', true ) );
 		$this->assertSame( '200', get_post_meta( $match, 'wpcm_away_goals', true ) );
+	}
+
+	/**
+	 * Matches with 0-0 runs next to the goals of an earlier score: corrected to 0-0 on the edit screen, or
+	 * an older import that was updated there.
+	 *
+	 * @return array[] The stored goals, and the submitted score.
+	 */
+	public function cricket_nil_runs_quick_edits() {
+		return array(
+			'one side changed after a correction to 0-0' => array( array( '200', '150' ), array( '5', '0' ) ),
+			'older import given its real score'          => array( array( '250', '200' ), array( '250', '200' ) ),
+		);
+	}
+
+	/**
+	 * @dataProvider cricket_nil_runs_quick_edits
+	 */
+	public function test_quick_edit_cricket_nil_runs_are_shown_and_can_be_changed( $goals, $submitted ) {
+		update_option( 'wpcm_sport', 'cricket' );
+		$this->login_as( 'administrator' );
+		$sides = array( 'home', 'away' );
+		$zero  = array_combine( $sides, array( '0', '0' ) );
+		$score = array_combine( $sides, $submitted );
+		$match = $this->match_with_scores( array(
+			'_wpcm_match_runs'   => $zero,
+			'_wpcm_match_extras' => $zero,
+			'wpcm_goals'         => array( 'total' => array_combine( $sides, $goals ) ),
+			'wpcm_home_goals'    => $goals[0],
+			'wpcm_away_goals'    => $goals[1],
+		) );
+
+		$filled = $this->quick_edit_score( $match );
+		$this->assertSame( $zero, $filled );
+
+		$this->quick_edit(
+			$match,
+			array(
+				'wpcm_goals'        => array( 'total' => $score ),
+				'wpcm_filled_goals' => array_merge( $filled, array( 'filled' => '1' ) ),
+			)
+		);
+
+		$this->assertSame( $score, maybe_unserialize( get_post_meta( $match, '_wpcm_match_runs', true ) ) );
+		$this->assertSame( $score, maybe_unserialize( get_post_meta( $match, 'wpcm_goals', true ) )['total'] );
 	}
 
 	public function test_quick_edit_other_sports_use_goals_and_store_no_runs() {
