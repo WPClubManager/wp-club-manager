@@ -471,7 +471,7 @@ if ( ! function_exists( 'wpcm_get_match_result' ) ) {
 				$home_score = (int) $runs['home'] + (int) $extras['home'];
 				$away_score = (int) $runs['away'] + (int) $extras['away'];
 
-				$result = $outcome;
+				$result = ( $played ? $outcome : '' );
 				$side1  = ( $played ? $home_score . $home_wickets : '-' );
 				$side2  = ( $played ? $away_score . $away_wickets : '-' );
 
@@ -493,7 +493,7 @@ if ( ! function_exists( 'wpcm_get_match_result' ) ) {
 			$home_score = (int) $runs['home'] + (int) $extras['home'];
 			$away_score = (int) $runs['away'] + (int) $extras['away'];
 
-			$result = $outcome;
+			$result = ( $played ? $outcome : '' );
 			$side1  = ( $played ? $away_score . $away_wickets : '-' );
 			$side2  = ( $played ? $home_score . $home_wickets : '-' );
 
