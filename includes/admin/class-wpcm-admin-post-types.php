@@ -572,6 +572,16 @@ if ( ! class_exists( 'WPCM_Admin_Post_Types' ) ) :
 							'away' => 0,
 						),
 					), (array) maybe_unserialize( get_post_meta( $post->ID, 'wpcm_goals', true ) ) );
+					if ( 'cricket' === get_option( 'wpcm_sport' ) ) {
+						// Cricket results are worked out from the runs. Older imports only stored goals.
+						$runs = maybe_unserialize( get_post_meta( $post->ID, '_wpcm_match_runs', true ) );
+						if ( is_array( $runs ) ) {
+							$goals['total'] = array(
+								'home' => wpcm_array_value( $runs, 'home', 0 ),
+								'away' => wpcm_array_value( $runs, 'away', 0 ),
+							);
+						}
+					}
 					/* Custom inline data for wpclubmanager. */
 					echo '
 					<div class="hidden" id="wpclubmanager_inline_' . esc_attr( $post->ID ) . '">
@@ -1244,6 +1254,10 @@ if ( ! class_exists( 'WPCM_Admin_Post_Types' ) ) :
 					update_post_meta( $post_id, 'wpcm_goals', maybe_serialize( $existing ) );
 					update_post_meta( $post_id, 'wpcm_home_goals', $home );
 					update_post_meta( $post_id, 'wpcm_away_goals', $away );
+					if ( 'cricket' === get_option( 'wpcm_sport' ) ) {
+						// Cricket results and league tables are worked out from the runs.
+						update_post_meta( $post_id, '_wpcm_match_runs', maybe_serialize( $existing['total'] ) );
+					}
 				}
 			}
 
