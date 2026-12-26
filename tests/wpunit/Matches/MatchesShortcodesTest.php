@@ -421,6 +421,22 @@ class MatchesShortcodesTest extends MatchesTestCase {
 		$this->assertStringContainsString( 'Away Rovers', $html );
 	}
 
+	public function test_cricket_outcome_is_not_listed_for_an_unplayed_match() {
+		update_option( 'wpcm_sport', 'cricket' );
+		$match = $this->create_match( $this->home, $this->away, array(
+			'meta' => array(
+				'wpcm_played'           => '',
+				'_wpcm_cricket_outcome' => array( 'won_by', '50', 'runs' ),
+			),
+		) );
+
+		foreach ( array( '[wpcm_matches]', '[match_opponents]' ) as $shortcode ) {
+			$html = do_shortcode( $shortcode );
+			$this->assertStringContainsString( $this->link( $match ), $html, $shortcode );
+			$this->assertStringNotContainsString( 'Won by', $html, $shortcode );
+		}
+	}
+
 	public function test_legacy_matches_empty_state() {
 		$this->assertStringContainsString( 'No matches yet.', $this->sc( 'WPCM_Shortcode_Matches' ) );
 	}
