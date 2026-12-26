@@ -136,8 +136,8 @@ class WPCM_Admin_Dashboard {
 
 					if ( $matches ) {
 						$statistics     = wpcm_head_to_head_count( $matches );
-						$win_percent    = $statistics['wins'] / $statistics['total'] * 100;
-						$win_percent    = round( $win_percent, 1 ) . '%';
+						// Postponed matches and walkovers aren't counted, so the total can be 0.
+						$win_percent    = $statistics['total'] ? round( $statistics['wins'] / $statistics['total'] * 100, 1 ) . '%' : '';
 						$goals_scored   = 0;
 						$goals_conceded = 0;
 						$sep            = get_option( 'wpcm_match_goals_delimiter' );

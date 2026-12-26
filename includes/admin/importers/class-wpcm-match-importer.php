@@ -208,6 +208,10 @@ if ( class_exists( 'WP_Importer' ) ) {
 						update_post_meta( $id, 'wpcm_home_goals', $home_goals );
 						update_post_meta( $id, 'wpcm_away_goals', $away_goals );
 						update_post_meta( $id, 'wpcm_goals', maybe_serialize( $goals ) );
+						if ( 'cricket' === get_option( 'wpcm_sport' ) ) :
+							// Cricket results and league tables are worked out from the runs.
+							update_post_meta( $id, '_wpcm_match_runs', maybe_serialize( $goals['total'] ) );
+						endif;
 						update_post_meta( $id, 'wpcm_played', 1 );
 					endif;
 
