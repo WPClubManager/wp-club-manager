@@ -396,8 +396,14 @@ if ( ! function_exists( 'wpcm_get_h2h_points' ) ) {
 				continue;
 			}
 
-			$home_goals = (int) get_post_meta( $match_id, 'wpcm_home_goals', true );
-			$away_goals = (int) get_post_meta( $match_id, 'wpcm_away_goals', true );
+			if ( 'cricket' === $sport ) {
+				$score      = wpcm_get_cricket_score( $match_id );
+				$home_goals = (int) $score['home'];
+				$away_goals = (int) $score['away'];
+			} else {
+				$home_goals = (int) get_post_meta( $match_id, 'wpcm_home_goals', true );
+				$away_goals = (int) get_post_meta( $match_id, 'wpcm_away_goals', true );
+			}
 
 			if ( $a_is_home ) {
 				$a_goals = $home_goals;

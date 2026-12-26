@@ -210,6 +210,26 @@ function wpcm_match_players_item_order() {
 add_action( 'wp_ajax_item_sort', 'wpcm_match_players_item_order' );
 
 /**
+ * Get a cricket match's score: each side's runs plus extras.
+ *
+ * The goals keys can't be used for cricket. The edit screen doesn't save them, and the importer
+ * and quick edit save them without extras.
+ *
+ * @param int $post Match ID.
+ * @return float[] Home and away totals. A missing or blank value counts as 0.
+ */
+function wpcm_get_cricket_score( $post ) {
+
+	$runs   = (array) maybe_unserialize( get_post_meta( $post, '_wpcm_match_runs', true ) );
+	$extras = (array) maybe_unserialize( get_post_meta( $post, '_wpcm_match_extras', true ) );
+
+	return array(
+		'home' => (float) wpcm_array_value( $runs, 'home', 0 ) + (float) wpcm_array_value( $extras, 'home', 0 ),
+		'away' => (float) wpcm_array_value( $runs, 'away', 0 ) + (float) wpcm_array_value( $extras, 'away', 0 ),
+	);
+}
+
+/**
  * Get match outcome - win, loss or draw.
  *
  * @access public
@@ -256,10 +276,9 @@ function wpcm_get_match_outcome( $post ) {
 			}
 		}
 	} else {
-		$runs       = (array) maybe_unserialize( get_post_meta( $post, '_wpcm_match_runs', true ) );
-		$extras     = (array) maybe_unserialize( get_post_meta( $post, '_wpcm_match_extras', true ) );
-		$home_goals = (float) wpcm_array_value( $runs, 'home', 0 ) + (float) wpcm_array_value( $extras, 'home', 0 );
-		$away_goals = (float) wpcm_array_value( $runs, 'away', 0 ) + (float) wpcm_array_value( $extras, 'away', 0 );
+		$score      = wpcm_get_cricket_score( $post );
+		$home_goals = $score['home'];
+		$away_goals = $score['away'];
 	}
 	$outcome = 'postponed';
 	if ( $postponed ) {
