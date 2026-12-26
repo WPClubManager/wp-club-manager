@@ -607,6 +607,9 @@ class WPCM_Meta_Box_Match_Result {
 				$outcome_2         = sanitize_text_field( $cricket_outcome_2 );
 				$cricket_outcome   = array( $outcome_0, $outcome_1, $outcome_2 );
 				update_post_meta( $post_id, '_wpcm_cricket_outcome', $cricket_outcome );
+			} elseif ( '' === $cricket_outcome ) {
+				// The blank option was chosen. Null means the field wasn't submitted, which must keep the outcome.
+				delete_post_meta( $post_id, '_wpcm_cricket_outcome' );
 			}
 		} else {
 			$goals = self::sanitize_scores( wpcm_match_post_input( 'wpcm_goals', FILTER_DEFAULT, FILTER_REQUIRE_ARRAY ) );
