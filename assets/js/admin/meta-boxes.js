@@ -9,7 +9,9 @@ jQuery( function($){
 	jQuery("select.chosen_select_outcome").chosen({
 		disable_search_threshold: 10,
 		width: 'auto',
-		placeholder_text_single: ' '
+		placeholder_text_single: ' ',
+		// Chosen leaves blank options out of the list, so this is the only way to clear the outcome.
+		allow_single_deselect: true
 	});
 
 	jQuery("select.chosen_select_dob").chosen({
