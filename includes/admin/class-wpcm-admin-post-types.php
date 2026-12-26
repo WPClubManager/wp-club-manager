@@ -1269,20 +1269,32 @@ if ( ! class_exists( 'WPCM_Admin_Post_Types' ) ) :
 				if ( $goals && isset( $goals['total'] ) && is_array( $goals['total'] ) ) {
 					$existing   = (array) maybe_unserialize( get_post_meta( $post_id, 'wpcm_goals', true ) );
 					$score      = $this->clean_quick_edit_score( $goals['total'] );
-					$home       = $score['home'];
-					$away       = $score['away'];
 					$is_cricket = 'cricket' === get_option( 'wpcm_sport' );
 
 					// Compare with the score the form was filled with: the stored one may have changed since the list loaded.
-					// Without it (blank or not sent), compare with the stored score.
-					$filled = $this->clean_quick_edit_score( WPCM_Admin_Settings::get_request_var( 'wpcm_filled_goals', true ) );
-					if ( '' === $filled['home'] . $filled['away'] ) {
-						$filled = $this->get_quick_edit_score( $post_id );
+					// Without it, compare with the stored score. Blank only counts as filled if the script says it filled it.
+					$stored    = $this->get_quick_edit_score( $post_id );
+					$request   = WPCM_Admin_Settings::get_request_var( 'wpcm_filled_goals', true );
+					$filled    = $this->clean_quick_edit_score( $request );
+					$is_filled = is_array( $request ) && ! empty( $request['filled'] );
+					if ( ! $is_filled && '' === $filled['home'] . $filled['away'] ) {
+						$filled = $stored;
 					}
 
 					// An unchanged cricket score may be filled in from the runs or, for older imports, the goals.
 					// Saving it would overwrite one with the other.
 					if ( ! $is_cricket || $filled !== $score ) {
+						if ( $is_cricket ) {
+							// Keep the stored score of a side that wasn't changed.
+							foreach ( $score as $side => $value ) {
+								if ( $filled[ $side ] === $value ) {
+									$score[ $side ] = $stored[ $side ];
+								}
+							}
+						}
+						$home = $score['home'];
+						$away = $score['away'];
+
 						$existing['total'] = $score;
 						update_post_meta( $post_id, 'wpcm_goals', maybe_serialize( $existing ) );
 						update_post_meta( $post_id, 'wpcm_home_goals', $home );
