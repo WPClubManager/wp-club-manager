@@ -424,6 +424,75 @@ class AdminPostTypesTest extends WPCMTestCase {
 		$this->assertSame( $runs, maybe_unserialize( get_post_meta( $match, '_wpcm_match_runs', true ) ) );
 	}
 
+	/**
+	 * Quick edits submitted from a match list that still shows 200-150, after the runs were changed to 210-150.
+	 *
+	 * @return array[]
+	 */
+	public function stale_cricket_quick_edits() {
+		$old    = array(
+			'home' => '200',
+			'away' => '150',
+		);
+		$stored = array(
+			'home' => '210',
+			'away' => '150',
+		);
+		$new    = array(
+			'home' => '205',
+			'away' => '150',
+		);
+		$blank  = array(
+			'home' => '',
+			'away' => '',
+		);
+
+		return array(
+			'score left alone'                       => array( $old, $old, $stored ),
+			'score changed'                          => array( $new, $old, $new ),
+			'score cleared'                          => array(
+				$blank,
+				$old,
+				array(
+					'home' => '0',
+					'away' => '0',
+				),
+			),
+			'no filled score: compared with stored'  => array( $new, null, $new ),
+			'no filled score, stored score sent'     => array( $stored, null, $stored ),
+			'filled score left empty by old script'  => array( $new, $blank, $new ),
+			'empty filled score, stored score sent'  => array( $stored, $blank, $stored ),
+			'filled score is not a score'            => array( $new, 'junk', $new ),
+		);
+	}
+
+	/**
+	 * @dataProvider stale_cricket_quick_edits
+	 */
+	public function test_quick_edit_cricket_from_a_stale_list( $submitted, $filled, $expected ) {
+		update_option( 'wpcm_sport', 'cricket' );
+		$this->login_as( 'administrator' );
+		$match = $this->match_with_scores( array(
+			'_wpcm_match_runs' => array(
+				'home' => '210',
+				'away' => '150',
+			),
+		) );
+		$data  = array(
+			'wpcm_attendance' => '99',
+			'wpcm_goals'      => array( 'total' => $submitted ),
+		);
+		if ( null !== $filled ) {
+			$data['wpcm_filled_goals'] = $filled;
+		}
+
+		$this->quick_edit( $match, $data );
+
+		$this->assertSame( '99', get_post_meta( $match, 'wpcm_attendance', true ) );
+		$this->assertSame( $expected, maybe_unserialize( get_post_meta( $match, '_wpcm_match_runs', true ) ) );
+		$this->assertSame( $submitted !== $filled && '210' !== $submitted['home'], metadata_exists( 'post', $match, 'wpcm_goals' ), 'Goals are only written with a new score.' );
+	}
+
 	public function test_quick_edit_other_sports_use_goals_and_store_no_runs() {
 		update_option( 'wpcm_sport', 'soccer' );
 		$this->login_as( 'administrator' );

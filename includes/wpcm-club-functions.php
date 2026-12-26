@@ -84,9 +84,15 @@ function wpcm_head_to_head_count( $matches ) {
 		if ( get_post_meta( $match->ID, '_wpcm_postponed', true ) !== '1' && get_post_meta( $match->ID, '_wpcm_walkover', true ) === '' ) {
 
 			++$count;
-			$home_club  = get_post_meta( $match->ID, 'wpcm_home_club', true );
-			$home_goals = get_post_meta( $match->ID, 'wpcm_home_goals', true );
-			$away_goals = get_post_meta( $match->ID, 'wpcm_away_goals', true );
+			$home_club = get_post_meta( $match->ID, 'wpcm_home_club', true );
+			if ( 'cricket' === get_option( 'wpcm_sport' ) ) {
+				$score      = wpcm_get_cricket_score( $match->ID );
+				$home_goals = $score['home'];
+				$away_goals = $score['away'];
+			} else {
+				$home_goals = get_post_meta( $match->ID, 'wpcm_home_goals', true );
+				$away_goals = get_post_meta( $match->ID, 'wpcm_away_goals', true );
+			}
 
 			if ( $home_goals === $away_goals ) {
 				++$draws;
