@@ -109,6 +109,18 @@ class MatchesAdminViewsTest extends MatchesTestCase {
 		$this->assertStringNotContainsString( '<b>bold</b>', $html );
 	}
 
+	public function test_quick_edit_score_label_says_cricket_runs_exclude_extras() {
+		update_option( 'wpcm_sport', 'cricket' );
+		$html = $this->render_view( 'html-quick-edit-match.php' );
+		$this->assertStringContainsString( '<th>Runs (excluding extras)</th>', $html );
+		$this->assertStringNotContainsString( '<th>Score</th>', $html );
+
+		update_option( 'wpcm_sport', 'soccer' );
+		$html = $this->render_view( 'html-quick-edit-match.php' );
+		$this->assertStringContainsString( '<th>Score</th>', $html );
+		$this->assertStringNotContainsString( 'excluding extras', $html );
+	}
+
 	public function test_bulk_edit_view_renders() {
 		$this->create_term( 'First Team', 'wpcm_team' );
 
