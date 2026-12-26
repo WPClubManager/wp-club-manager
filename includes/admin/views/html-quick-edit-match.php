@@ -148,6 +148,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 				<input type="hidden" name="wpcm_filled_goals[away]" value="" />
 				<?php // Set by the script, to tell a blank score from fields it didn't fill. ?>
 				<input type="hidden" name="wpcm_filled_goals[filled]" value="" />
+				<p class="description"><?php esc_html_e( 'Changing the runs clears the match outcome text.', 'wp-club-manager' ); ?></p>
 			<?php endif; ?>
 
 		</div>

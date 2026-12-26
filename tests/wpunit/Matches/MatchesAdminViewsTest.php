@@ -112,6 +112,15 @@ class MatchesAdminViewsTest extends MatchesTestCase {
 		}
 	}
 
+	public function test_quick_edit_says_changing_cricket_runs_clears_the_outcome() {
+		foreach ( array( 'cricket' => 1, 'soccer' => 0 ) as $sport => $count ) {
+			update_option( 'wpcm_sport', $sport );
+			$html = $this->render_view( 'html-quick-edit-match.php' );
+
+			$this->assertSame( $count, substr_count( $html, 'Changing the runs clears the match outcome text.' ), $sport );
+		}
+	}
+
 	public function test_quick_edit_escapes_term_names() {
 		$this->create_term( 'Cup <b>bold</b>', 'wpcm_comp' );
 

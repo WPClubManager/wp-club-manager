@@ -1306,6 +1306,12 @@ if ( ! class_exists( 'WPCM_Admin_Post_Types' ) ) :
 								'away' => '' === $away ? '0' : $away,
 							);
 							update_post_meta( $post_id, '_wpcm_match_runs', maybe_serialize( $runs ) );
+
+							// The outcome text, such as "Won by 50 runs", was typed for the old runs. It can't be worked out
+							// again, because the runs don't say how many wickets or innings a match was won by.
+							if ( array_map( 'floatval', $runs ) !== array_map( 'floatval', $stored ) ) {
+								delete_post_meta( $post_id, '_wpcm_cricket_outcome' );
+							}
 						}
 					}
 				}

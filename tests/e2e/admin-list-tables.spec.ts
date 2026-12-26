@@ -4,7 +4,7 @@
  */
 
 import { test, expect } from './helpers/fixtures';
-import { editPost, listScreen, publish, row } from './helpers/admin';
+import { choose, editPost, listScreen, publish, row } from './helpers/admin';
 import { addTerm, createClub, createMatch, createPlayer, createStaff } from './helpers/wpcm';
 import { AUTH_FILE, BASE_URL, isoDate, uid } from './helpers/env';
 import { setSettings, SettingValue } from './helpers/settings';
@@ -265,6 +265,36 @@ test.describe.serial( 'Admin: quick edit of cricket matches', () => {
 		await page.fill( '#wpcm_match_runs_away', runs[ 1 ] );
 		await publish( page );
 	};
+
+	test( 'the outcome text is cleared by a quick edit of the runs, or on the edit screen', async ( { page, rest } ) => {
+		const id = await createCricketMatch( page, rest );
+		const setOutcome = async () => {
+			await editPost( page, id );
+			await choose( page, '#cricket_outcome_0', 'won_by' );
+			await page.fill( 'input[name="cricket_outcome_1"]', '50' );
+			await choose( page, '#cricket_outcome_2', 'runs' );
+			await publish( page );
+		};
+		await setRuns( page, id, [ '200', '150' ] );
+		await setOutcome();
+
+		await listScreen( page, 'wpcm_match' );
+		const score = row( page, id ).locator( 'td.column-score' );
+		await expect( score ).toHaveText( 'Won by 50 runs' );
+		const editor = await openQuickEdit( page, id );
+		await editor.locator( 'input[name="wpcm_goals[total][home]"]' ).fill( '140' );
+		await saveQuickEdit( page, id );
+		await expect( score ).toHaveText( '' );
+
+		await setOutcome();
+		await editPost( page, id );
+		await expect( page.locator( '#cricket_outcome_0' ) ).toHaveValue( 'won_by' );
+		// Chosen doesn't list the blank option, so click its clear button as a user would.
+		await page.locator( '#cricket_outcome_0_chosen .search-choice-close' ).click();
+		await publish( page );
+		await editPost( page, id );
+		await expect( page.locator( '#cricket_outcome_0' ) ).toHaveValue( '' );
+	} );
 
 	test( 'quick edit on an out-of-date list keeps a score changed elsewhere', async ( { page, rest } ) => {
 		const id = await createCricketMatch( page, rest );

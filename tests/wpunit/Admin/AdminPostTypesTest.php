@@ -634,6 +634,97 @@ class AdminPostTypesTest extends WPCMTestCase {
 		$this->assertSame( $score, maybe_unserialize( get_post_meta( $match, 'wpcm_goals', true ) )['total'] );
 	}
 
+	/**
+	 * Quick edits of a match whose outcome was typed on the edit screen.
+	 *
+	 * Each case: the stored scores, the submitted score, the score the form was filled with (null if not
+	 * sent), and whether the outcome is kept.
+	 *
+	 * @return array[]
+	 */
+	public function cricket_outcome_quick_edits() {
+		$score = function ( $home, $away ) {
+			return array(
+				'home' => $home,
+				'away' => $away,
+			);
+		};
+		$runs  = array( '_wpcm_match_runs' => $score( '200', '150' ) );
+		$goals = array(
+			'wpcm_goals'      => array( 'total' => $score( '200', '150' ) ),
+			'wpcm_home_goals' => '200',
+			'wpcm_away_goals' => '150',
+		);
+		$blank = array( '_wpcm_match_runs' => $score( '', '150' ) );
+
+		return array(
+			'edit screen: winner reversed'       => array( $runs, $score( '150', '200' ), $score( '200', '150' ), false ),
+			'edit screen: one side changed'      => array( $runs, $score( '201', '150' ), $score( '200', '150' ), false ),
+			'edit screen: score unchanged'       => array( $runs, $score( '200', '150' ), $score( '200', '150' ), true ),
+			'importer: changed'                  => array( $runs + $goals, $score( '150', '200' ), $score( '200', '150' ), false ),
+			'importer: unchanged'                => array( $runs + $goals, $score( '200', '150' ), $score( '200', '150' ), true ),
+			'older import, no runs: changed'     => array( $goals, $score( '150', '200' ), $score( '200', '150' ), false ),
+			'older import, no runs: unchanged'   => array( $goals, $score( '200', '150' ), $score( '200', '150' ), true ),
+			'no filled score: changed'           => array( $runs, $score( '150', '200' ), null, false ),
+			'no filled score: unchanged'         => array( $runs, $score( '200', '150' ), null, true ),
+			'stale list: score left alone'       => array( $runs, $score( '190', '150' ), $score( '190', '150' ), true ),
+			'stale list: set to the stored runs' => array( $runs, $score( '200', '150' ), $score( '190', '150' ), true ),
+			'blank side given 0'                 => array( $blank, $score( '0', '150' ), $score( '', '150' ), true ),
+			'same runs, typed differently'       => array( $runs, $score( '0200', '150' ), $score( '200', '150' ), true ),
+		);
+	}
+
+	/**
+	 * The outcome text can't be worked out again, so it is cleared when the runs change.
+	 *
+	 * @dataProvider cricket_outcome_quick_edits
+	 */
+	public function test_quick_edit_cricket_clears_the_outcome_only_when_the_runs_change( $stored, $submitted, $filled, $kept ) {
+		update_option( 'wpcm_sport', 'cricket' );
+		$this->login_as( 'administrator' );
+		$match   = $this->match_with_scores( $stored );
+		$outcome = array( 'won_by', '50', 'runs' );
+		update_post_meta( $match, '_wpcm_cricket_outcome', $outcome );
+		$this->assertSame( 'Won by 50 runs', wpcm_get_match_result( $match )[0] );
+
+		$data = array(
+			'wpcm_played' => '1',
+			'wpcm_goals'  => array( 'total' => $submitted ),
+		);
+		if ( null !== $filled ) {
+			$data['wpcm_filled_goals'] = array_merge( $filled, array( 'filled' => '1' ) );
+		}
+		$this->quick_edit( $match, $data );
+
+		$this->assertSame( $kept ? $outcome : '', get_post_meta( $match, '_wpcm_cricket_outcome', true ) );
+		$this->assertSame( $kept ? 'Won by 50 runs' : '', wpcm_get_match_result( $match )[0] );
+	}
+
+	public function test_quick_edit_without_a_cricket_score_keeps_the_outcome() {
+		$this->login_as( 'administrator' );
+		$outcome = array( 'won_by', '50', 'runs' );
+		$score   = array(
+			'home' => '3',
+			'away' => '1',
+		);
+		$edits   = array(
+			'cricket' => array( 'wpcm_attendance' => '99' ),
+			'soccer'  => array( 'wpcm_goals' => array( 'total' => $score ) ),
+		);
+
+		foreach ( $edits as $sport => $data ) {
+			// Creating a match while $_POST holds a quick edit would save that to it.
+			$this->set_post( array() );
+			update_option( 'wpcm_sport', $sport );
+			$match = $this->match_with_scores( array() );
+			update_post_meta( $match, '_wpcm_cricket_outcome', $outcome );
+
+			$this->quick_edit( $match, $data );
+
+			$this->assertSame( $outcome, get_post_meta( $match, '_wpcm_cricket_outcome', true ), $sport );
+		}
+	}
+
 	public function test_quick_edit_other_sports_use_goals_and_store_no_runs() {
 		update_option( 'wpcm_sport', 'soccer' );
 		$this->login_as( 'administrator' );
