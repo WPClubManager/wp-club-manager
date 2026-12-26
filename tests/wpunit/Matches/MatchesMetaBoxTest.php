@@ -625,6 +625,32 @@ class MatchesMetaBoxTest extends MatchesTestCase {
 		$this->assertSame( 'win', wpcm_get_match_outcome( $this->match ) );
 	}
 
+	public function test_result_save_cricket_blank_outcome_clears_it() {
+		update_option( 'wpcm_sport', 'cricket' );
+		update_post_meta( $this->match, '_wpcm_cricket_outcome', array( 'won_by', '52', 'runs' ) );
+
+		// Only the first choice is blanked: the other two fields still hold the old values.
+		$this->save_box( 'WPCM_Meta_Box_Match_Result', array(
+			'wpcm_played'       => '1',
+			'cricket_outcome_0' => '',
+			'cricket_outcome_1' => '52',
+			'cricket_outcome_2' => 'runs',
+		) );
+
+		$this->assertFalse( metadata_exists( 'post', $this->match, '_wpcm_cricket_outcome' ) );
+		$this->assertSame( '', wpcm_get_match_result( $this->match )[0] );
+	}
+
+	public function test_result_save_cricket_without_outcome_fields_keeps_it() {
+		update_option( 'wpcm_sport', 'cricket' );
+		$outcome = array( 'won_by', '52', 'runs' );
+		update_post_meta( $this->match, '_wpcm_cricket_outcome', $outcome );
+
+		$this->save_box( 'WPCM_Meta_Box_Match_Result', array( 'wpcm_played' => '1' ) );
+
+		$this->assertSame( $outcome, get_post_meta( $this->match, '_wpcm_cricket_outcome', true ) );
+	}
+
 	public function test_result_save_hockey_shootout_flag() {
 		update_option( 'wpcm_sport', 'hockey' );
 
