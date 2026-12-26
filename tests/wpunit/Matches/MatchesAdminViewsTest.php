@@ -108,6 +108,7 @@ class MatchesAdminViewsTest extends MatchesTestCase {
 
 			$this->assertSame( $count, substr_count( $html, '<input type="hidden" name="wpcm_filled_goals[home]"' ), $sport );
 			$this->assertSame( $count, substr_count( $html, '<input type="hidden" name="wpcm_filled_goals[away]"' ), $sport );
+			$this->assertSame( $count, substr_count( $html, '<input type="hidden" name="wpcm_filled_goals[filled]" value=""' ), $sport . ': only the script may set the flag.' );
 		}
 	}
 
