@@ -244,19 +244,32 @@ if ( ! class_exists( 'WPCM_Install' ) ) :
 				// Every status, including trash, so a match restored or published later isn't missed.
 				$match_ids = $wpdb->get_col( $wpdb->prepare( "SELECT ID FROM {$wpdb->posts} WHERE post_type = 'wpcm_match' AND ID > %d ORDER BY ID ASC LIMIT %d", (int) get_option( 'wpcm_cricket_runs_last_id', 0 ), $batch_size ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 
-				// A failed query also returns no matches. Try again on the next request.
+				$match_ids = array_map( 'intval', $match_ids );
+				update_meta_cache( 'post', $match_ids );
+
+				// If either query failed, try again on the next request. A failed meta query caches the
+				// matches as having no meta, so clear that in case the object cache is persistent.
 				if ( '' !== $wpdb->last_error ) {
+					foreach ( $match_ids as $match_id ) {
+						wp_cache_delete( $match_id, 'post_meta' );
+					}
 					return;
 				}
 
-				$match_ids = array_map( 'intval', $match_ids );
-				update_meta_cache( 'post', $match_ids );
+				$write_failed = false;
 				foreach ( $match_ids as $match_id ) {
-					$this->update_match_cricket_runs( $match_id );
+					if ( ! $this->update_match_cricket_runs( $match_id ) ) {
+						$write_failed = true;
+					}
 				}
 
 				// Even if nothing changed, as an interrupted batch may have changed matches without getting here.
 				WPCM_Cache_Helper::bump_cache_version();
+
+				// Check the same batch again on the next request.
+				if ( $write_failed ) {
+					return;
+				}
 
 				if ( count( $match_ids ) >= $batch_size ) {
 					update_option( 'wpcm_cricket_runs_last_id', end( $match_ids ), false );
@@ -272,11 +285,13 @@ if ( ! class_exists( 'WPCM_Install' ) ) :
 		 * Work out a cricket match's runs from its goals, if it was played and has no runs.
 		 *
 		 * @param int $match_id Match ID.
-		 * @return void
+		 * @return bool False if the runs could not be saved.
 		 */
 		private function update_match_cricket_runs( $match_id ) {
+			global $wpdb;
+
 			if ( ! get_post_meta( $match_id, 'wpcm_played', true ) ) {
-				return;
+				return true;
 			}
 
 			$stored_runs = maybe_unserialize( get_post_meta( $match_id, '_wpcm_match_runs', true ) );
@@ -292,23 +307,26 @@ if ( ! class_exists( 'WPCM_Install' ) ) :
 				// Only blank or 0 runs are replaced. Text, such as "200/5", was entered by someone.
 				$no_runs = '' === $old || ( is_numeric( $old ) && ! (float) $old );
 				if ( ! $no_runs || ! is_numeric( $goals ) ) {
-					return;
+					return true;
 				}
 
 				// The goals were entered as the final score, and every total adds the extras to the runs.
 				$side_runs = (float) $goals - (float) wpcm_array_value( $extras, $side, 0 );
 				if ( $side_runs < 0 ) {
-					return;
+					return true;
 				}
 
 				$has_goals     = $has_goals || (float) $goals;
 				$runs[ $side ] = (string) $side_runs;
 			}
 
-			if ( $has_goals ) {
-				// Serialized twice, like every other place that saves the runs.
-				update_post_meta( $match_id, '_wpcm_match_runs', maybe_serialize( $runs ) );
+			if ( ! $has_goals ) {
+				return true;
 			}
+
+			// Serialized twice, like every other place that saves the runs. It also returns false when
+			// the runs are already the same, so check for a database error too.
+			return false !== update_post_meta( $match_id, '_wpcm_match_runs', maybe_serialize( $runs ) ) || '' === $wpdb->last_error;
 		}
 
 		/**
