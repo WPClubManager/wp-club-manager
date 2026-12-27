@@ -369,7 +369,7 @@ class WPCM_Admin_Dashboard {
 					}
 
 					// Output
-					include_once 'views/html-admin-page-dashboard.php';
+					include 'views/html-admin-page-dashboard.php';
 
 				} else {
 					// Setup
