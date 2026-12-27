@@ -39,6 +39,10 @@ if ( ! class_exists( 'WPCM_Settings_Tools' ) ) :
 			// Records that this site's Staff role was cleaned up. Imported elsewhere, it would
 			// make that site skip its own cleanup.
 			'wpcm_staff_caps_narrowed',
+			// Progress of this site's one-off cricket runs update. Imported elsewhere, they would make
+			// that site skip some or all of its own matches.
+			'wpcm_cricket_runs_updated',
+			'wpcm_cricket_runs_last_id',
 		);
 
 		/**

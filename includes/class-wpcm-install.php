@@ -28,6 +28,9 @@ if ( ! class_exists( 'WPCM_Install' ) ) :
 
 			add_action( 'admin_init', array( $this, 'install_actions' ) );
 			add_action( 'admin_init', array( $this, 'check_version' ), 5 );
+			// After check_version(), which marks it done on a new install. No arguments, as do_action()
+			// would pass an empty string as the batch size.
+			add_action( 'admin_init', array( $this, 'update_cricket_runs' ), 6, 0 );
 			add_action( 'in_plugin_update_message-wp-club-manager/wpclubmanager.php', array( $this, 'in_plugin_update_message' ) );
 		}
 
@@ -122,6 +125,11 @@ if ( ! class_exists( 'WPCM_Install' ) ) :
 			// cleanup must never run on them later.
 			add_option( 'wpcm_staff_caps_narrowed', 'yes' );
 
+			// New installs have no matches from before cricket runs were stored.
+			if ( ! $current_version ) {
+				add_option( 'wpcm_cricket_runs_updated', 'yes' );
+			}
+
 			// Update version
 			update_option( 'wpclubmanager_version', WPCM()->version );
 
@@ -208,6 +216,99 @@ if ( ! class_exists( 'WPCM_Install' ) ) :
 			}
 
 			update_option( 'wpcm_staff_caps_narrowed', 'yes' );
+		}
+
+		/**
+		 * One-off update, once per site: give older cricket matches their runs.
+		 *
+		 * Up to 2.4.2, the match importer and quick edit stored a cricket score only as goals, and the
+		 * edit screen then saved 0-0 runs beside it. Results and league tables use the runs, so those
+		 * matches counted as 0-0 draws.
+		 *
+		 * Checks one batch of matches per admin request, until every match has been checked. It isn't
+		 * part of updates(), which only gets one request to finish in.
+		 *
+		 * @param int $batch_size Number of matches to check.
+		 * @return void
+		 */
+		public function update_cricket_runs( $batch_size = 200 ) {
+			global $wpdb;
+
+			if ( get_option( 'wpcm_cricket_runs_updated' ) ) {
+				return;
+			}
+
+			// Other sports are done straight away. If the site switches to cricket later, its old goals
+			// must not become runs.
+			if ( 'cricket' === get_option( 'wpcm_sport' ) ) {
+				// Every status, including trash, so a match restored or published later isn't missed.
+				$match_ids = $wpdb->get_col( $wpdb->prepare( "SELECT ID FROM {$wpdb->posts} WHERE post_type = 'wpcm_match' AND ID > %d ORDER BY ID ASC LIMIT %d", (int) get_option( 'wpcm_cricket_runs_last_id', 0 ), $batch_size ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+
+				// A failed query also returns no matches. Try again on the next request.
+				if ( '' !== $wpdb->last_error ) {
+					return;
+				}
+
+				$match_ids = array_map( 'intval', $match_ids );
+				update_meta_cache( 'post', $match_ids );
+				foreach ( $match_ids as $match_id ) {
+					$this->update_match_cricket_runs( $match_id );
+				}
+
+				// Even if nothing changed, as an interrupted batch may have changed matches without getting here.
+				WPCM_Cache_Helper::bump_cache_version();
+
+				if ( count( $match_ids ) >= $batch_size ) {
+					update_option( 'wpcm_cricket_runs_last_id', end( $match_ids ), false );
+					return;
+				}
+			}
+
+			update_option( 'wpcm_cricket_runs_updated', 'yes' );
+			delete_option( 'wpcm_cricket_runs_last_id' );
+		}
+
+		/**
+		 * Work out a cricket match's runs from its goals, if it was played and has no runs.
+		 *
+		 * @param int $match_id Match ID.
+		 * @return void
+		 */
+		private function update_match_cricket_runs( $match_id ) {
+			if ( ! get_post_meta( $match_id, 'wpcm_played', true ) ) {
+				return;
+			}
+
+			$stored_runs = maybe_unserialize( get_post_meta( $match_id, '_wpcm_match_runs', true ) );
+			$stored_runs = is_array( $stored_runs ) ? $stored_runs : array();
+			$extras      = maybe_unserialize( get_post_meta( $match_id, '_wpcm_match_extras', true ) );
+			$extras      = is_array( $extras ) ? $extras : array();
+			$has_goals   = false;
+			$runs        = array();
+
+			foreach ( array( 'home', 'away' ) as $side ) {
+				$goals = get_post_meta( $match_id, 'wpcm_' . $side . '_goals', true );
+				$old   = wpcm_array_value( $stored_runs, $side, '' );
+				// Only blank or 0 runs are replaced. Text, such as "200/5", was entered by someone.
+				$no_runs = '' === $old || ( is_numeric( $old ) && ! (float) $old );
+				if ( ! $no_runs || ! is_numeric( $goals ) ) {
+					return;
+				}
+
+				// The goals were entered as the final score, and every total adds the extras to the runs.
+				$side_runs = (float) $goals - (float) wpcm_array_value( $extras, $side, 0 );
+				if ( $side_runs < 0 ) {
+					return;
+				}
+
+				$has_goals     = $has_goals || (float) $goals;
+				$runs[ $side ] = (string) $side_runs;
+			}
+
+			if ( $has_goals ) {
+				// Serialized twice, like every other place that saves the runs.
+				update_post_meta( $match_id, '_wpcm_match_runs', maybe_serialize( $runs ) );
+			}
 		}
 
 		/**
