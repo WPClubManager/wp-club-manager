@@ -107,7 +107,7 @@ class SettingsExportImportTest extends WPCMTestCase {
 
 	/** Imported elsewhere, they would make that site skip some or all of its cricket matches. */
 	public function test_cricket_runs_update_options_are_not_exported_or_imported() {
-		foreach ( array( 'wpcm_cricket_runs_updated', 'wpcm_cricket_runs_last_id' ) as $option ) {
+		foreach ( array( 'wpcm_cricket_runs_updated', 'wpcm_cricket_runs_last_id', 'wpcm_cricket_runs_tables' ) as $option ) {
 			$this->set_option( $option, '5' );
 			$this->assertArrayNotHasKey( $option, WPCM_Settings_Tools::get_export_data() );
 

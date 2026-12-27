@@ -14,6 +14,7 @@ class CricketRunsUpdateTest extends WPCMTestCase {
 
 	const DONE    = 'wpcm_cricket_runs_updated';
 	const LAST_ID = 'wpcm_cricket_runs_last_id';
+	const TABLES  = 'wpcm_cricket_runs_tables';
 
 	/** @var int */
 	private $home;
@@ -31,6 +32,7 @@ class CricketRunsUpdateTest extends WPCMTestCase {
 		update_option( 'wpcm_match_goals_delimiter', '-' );
 		delete_option( self::DONE );
 		delete_option( self::LAST_ID );
+		delete_option( self::TABLES );
 
 		$this->home = self::factory()->post->create( array( 'post_type' => 'wpcm_club' ) );
 		$this->away = self::factory()->post->create( array( 'post_type' => 'wpcm_club' ) );
@@ -247,6 +249,192 @@ class CricketRunsUpdateTest extends WPCMTestCase {
 		$id = $this->imported_match( '200', '4' );
 		$this->save_on_edit_screen( $id, array( '0', '0' ), array( '10', '5' ) );
 		$this->assert_unchanged( $id );
+	}
+
+	// ---------------------------------------------------------------------
+	// League tables that were corrected by hand
+	// ---------------------------------------------------------------------
+
+	private function make_term( $taxonomy, $parent = 0 ) {
+		$term = wp_insert_term( $taxonomy . wp_generate_password( 6, false ), $taxonomy, array( 'parent' => $parent ) );
+
+		return (int) $term['term_id'];
+	}
+
+	private function set_terms( $id, $comp, $season ) {
+		wp_set_object_terms( $id, $comp, 'wpcm_comp' );
+		wp_set_object_terms( $id, $season, 'wpcm_season' );
+	}
+
+	/** A league table stored the way its edit screen does it, with the differences from the automatic totals. */
+	private function make_table( $comp, $season, $manual, $title = 'Table' ) {
+		$id = self::factory()->post->create(
+			array(
+				'post_type'  => 'wpcm_table',
+				'post_title' => $title,
+			)
+		);
+		$this->set_terms( $id, $comp, $season );
+		update_post_meta( $id, '_wpcm_table_clubs', maybe_serialize( array( $this->home, $this->away ) ) );
+		update_post_meta( $id, '_wpcm_table_stats', maybe_serialize( $manual ) );
+
+		return $id;
+	}
+
+	/** The differences stored when 1 win, 0 draws, 3 points and 200 runs are typed over a 0-0 draw. */
+	private function correction( $club ) {
+		$none = array_fill_keys( array( 'p', 'w', 'd', 'l', 'f', 'a', 'pts' ), 0 );
+
+		return array(
+			$this->home => $none,
+			$this->away => $none,
+			$club       => array_merge( $none, array( 'w' => 1, 'd' => -1, 'f' => 200, 'pts' => 2 ) ),
+		);
+	}
+
+	public function test_corrected_tables_of_a_changed_match_are_listed_and_kept_as_they_are() {
+		$comp   = $this->make_term( 'wpcm_comp' );
+		$season = $this->make_term( 'wpcm_season' );
+		$this->set_terms( $this->imported_match(), $comp, $season );
+		$home   = $this->make_table( $comp, $season, $this->correction( $this->home ) );
+		$away   = $this->make_table( $comp, $season, $this->correction( $this->away ) );
+		$before = get_post_meta( $home );
+
+		$this->installer()->update_cricket_runs();
+
+		$this->assertSame( array( $home, $away ), get_option( self::TABLES ) );
+		$this->assertSame( $before, get_post_meta( $home ) );
+	}
+
+	public function test_tables_the_changed_match_does_not_affect_are_not_listed() {
+		$comp   = $this->make_term( 'wpcm_comp' );
+		$season = $this->make_term( 'wpcm_season' );
+		$this->set_terms( $this->imported_match(), $comp, $season );
+		$other_club = self::factory()->post->create( array( 'post_type' => 'wpcm_club' ) );
+
+		$this->make_table( $comp, $season, array() );
+		$this->make_table( $comp, $season, array_fill_keys( array( $this->home, $this->away ), array( 'w' => 0, 'pts' => 0 ) ) );
+		$this->make_table( $comp, $season, $this->correction( $other_club ) );
+		$this->make_table( $this->make_term( 'wpcm_comp' ), $season, $this->correction( $this->home ) );
+		$this->make_table( $comp, $this->make_term( 'wpcm_season' ), $this->correction( $this->home ) );
+
+		$this->installer()->update_cricket_runs();
+
+		$this->assertSame( 'yes', get_option( self::DONE ) );
+		$this->assertFalse( get_option( self::TABLES ) );
+	}
+
+	public function test_tables_are_not_listed_for_matches_that_do_not_change_them() {
+		$comp   = $this->make_term( 'wpcm_comp' );
+		$season = $this->make_term( 'wpcm_season' );
+		$this->make_table( $comp, $season, $this->correction( $this->home ) );
+
+		$real_runs = $this->imported_match();
+		$this->save_on_edit_screen( $real_runs, array( '210', '150' ) );
+		$only_extras = $this->imported_match( '10', '5' );
+		$this->save_on_edit_screen( $only_extras, array( '0', '0' ), array( '10', '5' ) );
+		$friendly = $this->imported_match();
+		update_post_meta( $friendly, 'wpcm_friendly', 'yes' );
+		foreach ( array( $real_runs, $only_extras, $friendly ) as $id ) {
+			$this->set_terms( $id, $comp, $season );
+		}
+
+		$this->installer()->update_cricket_runs();
+
+		$this->assert_runs( '200', '150', $friendly );
+		$this->assertFalse( get_option( self::TABLES ) );
+	}
+
+	/** A league table counts the matches of its competition's children too. */
+	public function test_corrected_table_of_a_parent_competition_is_listed() {
+		$parent = $this->make_term( 'wpcm_comp' );
+		$season = $this->make_term( 'wpcm_season' );
+		$this->set_terms( $this->imported_match(), $this->make_term( 'wpcm_comp', $parent ), $season );
+		$table = $this->make_table( $parent, $season, $this->correction( $this->home ) );
+
+		$this->installer()->update_cricket_runs();
+
+		$this->assertSame( array( $table ), get_option( self::TABLES ) );
+	}
+
+	public function test_listed_tables_are_kept_across_batches() {
+		$season = $this->make_term( 'wpcm_season' );
+		$tables = array();
+		for ( $i = 0; $i < 2; $i++ ) {
+			$comp = $this->make_term( 'wpcm_comp' );
+			$this->set_terms( $this->imported_match(), $comp, $season );
+			$tables[] = $this->make_table( $comp, $season, $this->correction( $this->home ) );
+		}
+
+		$this->installer()->update_cricket_runs( 1 );
+		$this->assertSame( array( $tables[0] ), get_option( self::TABLES ) );
+
+		$this->installer()->update_cricket_runs( 1 );
+		$this->installer()->update_cricket_runs( 1 );
+		$this->assertSame( 'yes', get_option( self::DONE ) );
+		$this->assertSame( $tables, get_option( self::TABLES ) );
+	}
+
+	/** Once the runs are saved the match is never looked at again, so its tables must be known first. */
+	public function test_failed_table_query_is_tried_again() {
+		$comp   = $this->make_term( 'wpcm_comp' );
+		$season = $this->make_term( 'wpcm_season' );
+		$id     = $this->imported_match();
+		$this->set_terms( $id, $comp, $season );
+		$table = $this->make_table( $comp, $season, $this->correction( $this->home ) );
+
+		$this->update_with_broken_query( "'_wpcm_table_stats'", 1 );
+		$this->assertFalse( get_option( self::DONE ) );
+		$this->assertSame( '', get_post_meta( $id, '_wpcm_match_runs', true ) );
+
+		$this->installer()->update_cricket_runs();
+		$this->assertSame( array( $table ), get_option( self::TABLES ) );
+	}
+
+	/** Everything the notices class prints on an admin page for the current user. */
+	private function render_notices() {
+		require_once WPCM()->plugin_path() . '/includes/admin/class-wpcm-admin-notices.php';
+		require_once ABSPATH . 'wp-admin/includes/template.php';
+		$this->remove_instance_hooks( 'WPCM_Admin_Notices' );
+		update_option( 'wpclubmanager_admin_notices', array() );
+		set_current_screen( 'dashboard' );
+		remove_all_actions( 'admin_notices' );
+		( new WPCM_Admin_Notices() )->add_notices();
+
+		ob_start();
+		do_action( 'admin_notices' );
+		return ob_get_clean();
+	}
+
+	public function test_notice_links_to_the_listed_tables_until_it_is_hidden() {
+		$comp   = $this->make_term( 'wpcm_comp' );
+		$season = $this->make_term( 'wpcm_season' );
+		$table  = $this->make_table( $comp, $season, $this->correction( $this->home ), 'Premier <Division>' );
+		$gone   = $this->make_table( $comp, $season, $this->correction( $this->home ), 'Old Table' );
+		wp_trash_post( $gone );
+		$this->login_as( 'administrator' );
+		$this->assertSame( '', $this->render_notices() );
+
+		update_option( self::TABLES, array( $table, $gone ) );
+		$html = $this->render_notices();
+		$this->assertStringContainsString( 'post.php?post=' . $table . '&#038;action=edit', $html );
+		$this->assertStringNotContainsString( '<Division>', $html );
+		$this->assertStringNotContainsString( 'Old Table', $html );
+		$this->assertStringContainsString( 'wpcm-hide-notice=cricket_tables', $html );
+
+		$this->login_as( 'subscriber' );
+		$this->assertSame( '', $this->render_notices(), 'Only users who can edit the tables see it.' );
+
+		$this->login_as( 'administrator' );
+		$this->set_get(
+			array(
+				'wpcm-hide-notice'   => 'cricket_tables',
+				'_wpcm_notice_nonce' => wp_create_nonce( 'wpclubmanager_hide_notices_nonce' ),
+			)
+		);
+		( new WPCM_Admin_Notices() )->hide_notices();
+		$this->assertFalse( get_option( self::TABLES ) );
+		$this->assertSame( '', $this->render_notices() );
 	}
 
 	// ---------------------------------------------------------------------
