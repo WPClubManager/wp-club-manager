@@ -327,6 +327,37 @@ test.describe( 'Admin: matches', () => {
 		expect( await cell( page, id, 'score' ) ).toBe( 'P - P' );
 	} );
 
+	test( 'unticking Postponed shows the score fields only when Result is ticked', async ( { page, rest } ) => {
+		const s = await matchSetup( page, rest );
+		const id = await createMatch( page, rest, {
+			home: s.home,
+			away: s.away,
+			date: isoDate( -5 ),
+			comp: s.comp,
+			season: s.season,
+			played: true,
+			postponed: true,
+		} );
+		await editPost( page, id );
+		const played = page.locator( '#wpcm_played' );
+		const postponed = page.locator( '#_wpcm_postponed' );
+		const scores = page.locator( '#results-table' );
+		await expect( played ).toBeChecked();
+		await expect( postponed ).toBeChecked();
+		await expect( scores ).toBeHidden();
+
+		await postponed.uncheck();
+		await expect( scores ).toBeVisible();
+
+		// Without a result there is no score to enter.
+		await postponed.check();
+		await played.uncheck();
+		await expect( scores ).toBeHidden();
+		await postponed.uncheck();
+		await expect( page.locator( '.wpcm-postponed-result' ) ).toBeHidden();
+		await expect( scores ).toBeHidden();
+	} );
+
 	test( 'unticking every player clears the lineup', async ( { page, rest } ) => {
 		const s = await matchSetup( page, rest );
 		const roster = await createRoster( page, rest, { title: `Clear Roster ${ s.u }`, season: s.season, team: s.team } );

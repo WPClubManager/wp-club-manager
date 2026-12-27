@@ -533,7 +533,7 @@ class AdminScreensTest extends WPCMTestCase {
 	/**
 	 * Run the dashboard and return the matches it queried for its two match cards.
 	 *
-	 * WPCM_Admin_Dashboard::output() loads its views with include_once, so each can only render
+	 * WPCM_Admin_Dashboard::output() loads the league view with include_once, so it can only render
 	 * once per test run. Its queries run every time, so read the matches from those.
 	 *
 	 * @return array Posts for 'publish' (Latest Results) and 'future' (Next Fixtures).
@@ -727,6 +727,147 @@ class AdminScreensTest extends WPCMTestCase {
 		$matches = $this->dashboard_matches();
 
 		$this->assertSame( array( $match ), wp_list_pluck( $matches['publish'], 'ID' ) );
+	}
+
+	/**
+	 * Set up a club mode dashboard with a season and two clubs.
+	 *
+	 * @param string $sport Sport.
+	 * @return int[] Default club, opponent and season IDs.
+	 */
+	private function use_club_dashboard( $sport = 'soccer' ) {
+		$this->login_as( 'administrator' );
+		update_option( 'wpcm_mode', 'club' );
+		update_option( 'wpcm_sport', $sport );
+		update_option( 'wpcm_match_goals_delimiter', '-' );
+		$ours = $this->make_dashboard_club( 'Mill Lane' );
+		update_option( 'wpcm_default_club', (string) $ours );
+
+		return array( $ours, $this->make_dashboard_club( 'Harbour Town' ), $this->make_dashboard_season() );
+	}
+
+	/**
+	 * Create a played match with a score, stored the way the save paths store it.
+	 *
+	 * @param int[]      $clubs  Home and away club IDs.
+	 * @param int        $season Season term ID.
+	 * @param array|null $goals  Home and away goals. For cricket, only the importer and quick edit save them.
+	 * @param array|null $runs   Home and away cricket runs. Older imports don't have them.
+	 * @param array|null $extras Home and away cricket extras. Only the edit screen saves them.
+	 * @return int
+	 */
+	private function make_dashboard_result( $clubs, $season, $goals, $runs = null, $extras = null ) {
+		$sides = array( 'home', 'away' );
+		$id    = $this->make_dashboard_match( $clubs[0], $clubs[1], 'Result', '2020-01-04 15:00:00', true, $season );
+		if ( $goals ) {
+			update_post_meta( $id, 'wpcm_goals', maybe_serialize( array( 'total' => array_combine( $sides, $goals ) ) ) );
+			update_post_meta( $id, 'wpcm_home_goals', $goals[0] );
+			update_post_meta( $id, 'wpcm_away_goals', $goals[1] );
+		}
+		if ( $runs ) {
+			update_post_meta( $id, '_wpcm_match_runs', maybe_serialize( array_combine( $sides, $runs ) ) );
+		}
+		if ( $extras ) {
+			update_post_meta( $id, '_wpcm_match_extras', maybe_serialize( array_combine( $sides, $extras ) ) );
+		}
+
+		return $id;
+	}
+
+	/**
+	 * Render the club dashboard and return its Performance Stats.
+	 *
+	 * @return string[] Win Percentage, Biggest Win, scored and conceded.
+	 */
+	private function dashboard_stats() {
+		require_once WPCM()->plugin_path() . '/includes/admin/class-wpcm-admin-dashboard.php';
+
+		ob_start();
+		try {
+			WPCM_Admin_Dashboard::output();
+		} finally {
+			$html = ob_get_clean();
+		}
+
+		preg_match_all( '/<div class="value">([^<]*)<\/div>/', $html, $values );
+		$this->assertCount( 4, $values[1], 'The dashboard shows four stats.' );
+
+		return array_map(
+			function ( $value ) {
+				return trim( preg_replace( '/\s+/', ' ', $value ) );
+			},
+			$values[1]
+		);
+	}
+
+	public function test_dashboard_stats_leave_out_postponed_matches() {
+		list( $ours, $other, $season ) = $this->use_club_dashboard();
+		// Played 5-0, then Postponed was ticked with Result left ticked. The hidden score is still saved.
+		$postponed = $this->make_dashboard_result( array( $ours, $other ), $season, array( '5', '0' ) );
+		update_post_meta( $postponed, '_wpcm_postponed', '1' );
+		update_post_meta( $postponed, '_wpcm_walkover', '' );
+		// The edit screen stores an empty string when Postponed is unticked. Imported matches don't have the key.
+		$played = $this->make_dashboard_result( array( $other, $ours ), $season, array( '1', '2' ) );
+		update_post_meta( $played, '_wpcm_postponed', '' );
+		$this->make_dashboard_result( array( $ours, $other ), $season, array( '0', '1' ) );
+
+		$this->assertSame( array( '50%', '1 - 2', '2', '2' ), $this->dashboard_stats() );
+	}
+
+	public function test_dashboard_stats_when_every_played_match_was_postponed() {
+		list( $ours, $other, $season ) = $this->use_club_dashboard();
+		$postponed = $this->make_dashboard_result( array( $ours, $other ), $season, array( '5', '0' ) );
+		update_post_meta( $postponed, '_wpcm_postponed', '1' );
+		update_post_meta( $postponed, '_wpcm_walkover', 'home_win' );
+
+		$this->assertSame( array( '', '', '0', '0' ), $this->dashboard_stats() );
+	}
+
+	/**
+	 * @dataProvider dashboard_results_without_a_win
+	 *
+	 * @param array|null $goals   Home and away goals.
+	 * @param string[]   $expected Dashboard stats.
+	 */
+	public function test_dashboard_has_no_biggest_win_without_a_win( $goals, $expected ) {
+		list( $ours, $other, $season ) = $this->use_club_dashboard();
+		$this->make_dashboard_result( array( $ours, $other ), $season, $goals );
+
+		$this->assertSame( $expected, $this->dashboard_stats() );
+	}
+
+	public function dashboard_results_without_a_win() {
+		return array(
+			'defeat'          => array( array( '0', '3' ), array( '0%', '', '0', '3' ) ),
+			'draw'            => array( array( '2', '2' ), array( '0%', '', '2', '2' ) ),
+			'no score stored' => array( null, array( '0%', '', '0', '0' ) ),
+		);
+	}
+
+	/**
+	 * @dataProvider dashboard_cricket_scores
+	 *
+	 * @param array|null $goals    Home and away goals.
+	 * @param array|null $runs     Home and away runs.
+	 * @param array|null $extras   Home and away extras.
+	 * @param string[]   $expected Dashboard stats.
+	 */
+	public function test_dashboard_stats_use_cricket_runs_and_extras( $goals, $runs, $extras, $expected ) {
+		list( $ours, $other, $season ) = $this->use_club_dashboard( 'cricket' );
+		$this->make_dashboard_result( array( $ours, $other ), $season, $goals, $runs, $extras );
+
+		$this->assertSame( $expected, $this->dashboard_stats() );
+	}
+
+	public function dashboard_cricket_scores() {
+		return array(
+			'edit screen'                      => array( null, array( '200', '150' ), array( '0', '0' ), array( '100%', '200 - 150', '200', '150' ) ),
+			'edit screen, with extras'         => array( null, array( '150', '155' ), array( '20', '' ), array( '100%', '170 - 155', '170', '155' ) ),
+			'quick edit, then the edit screen' => array( array( '90', '100' ), array( '200', '150' ), array( '0', '0' ), array( '100%', '200 - 150', '200', '150' ) ),
+			'import'                           => array( array( '200', '150' ), array( '200', '150' ), null, array( '100%', '200 - 150', '200', '150' ) ),
+			'older import, goals only'         => array( array( '200', '150' ), null, null, array( '100%', '200 - 150', '200', '150' ) ),
+			'older import, updated as 0-0'     => array( array( '200', '150' ), array( '0', '0' ), array( '0', '0' ), array( '100%', '200 - 150', '200', '150' ) ),
+		);
 	}
 
 	public function dashboard_modes() {
