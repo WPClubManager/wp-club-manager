@@ -341,6 +341,64 @@ class CricketRunsUpdateTest extends WPCMTestCase {
 		$this->assertFalse( get_option( self::DONE ) );
 	}
 
+	/** Run one full batch of the update with every query containing $text failing. */
+	private function update_with_broken_query( $text, $batch_size ) {
+		global $wpdb;
+		$broken = 0;
+		$break  = function ( $query ) use ( $text, &$broken ) {
+			if ( false === strpos( $query, $text ) ) {
+				return $query;
+			}
+			++$broken;
+			return 'SELECT broken FROM';
+		};
+		add_filter( 'query', $break );
+		$suppress = $wpdb->suppress_errors( true );
+		$this->installer()->update_cricket_runs( $batch_size );
+		$wpdb->suppress_errors( $suppress );
+		remove_filter( 'query', $break );
+
+		$this->assertGreaterThan( 0, $broken );
+	}
+
+	public function test_failed_meta_read_is_tried_again() {
+		$id = $this->imported_match();
+		wp_cache_delete( $id, 'post_meta' );
+
+		$this->update_with_broken_query( 'SELECT post_id, meta_key, meta_value', 1 );
+		$this->assertFalse( get_option( self::DONE ) );
+		$this->assertFalse( get_option( self::LAST_ID ) );
+
+		// The cache isn't cleared here, as a persistent one would still hold what the failed read left.
+		$this->installer()->update_cricket_runs();
+		$this->assert_runs( '200', '150', $id );
+		$this->assertSame( 'yes', get_option( self::DONE ) );
+	}
+
+	public function test_failed_write_is_tried_again() {
+		$added   = $this->imported_match();
+		$updated = $this->imported_match();
+		$this->save_on_edit_screen( $updated );
+		$version = WPCM_Cache_Helper::get_cache_version();
+
+		$this->update_with_broken_query( "'_wpcm_match_runs'", 2 );
+		$this->assertFalse( get_option( self::DONE ) );
+		$this->assertFalse( get_option( self::LAST_ID ) );
+		$this->assertGreaterThan( $version, WPCM_Cache_Helper::get_cache_version() );
+
+		$this->installer()->update_cricket_runs();
+		$this->assert_runs( '200', '150', $added );
+		$this->assert_runs( '200', '150', $updated );
+		$this->assertSame( 'yes', get_option( self::DONE ) );
+	}
+
+	/** update_post_meta() also returns false when the value is the same, which isn't a failed write. */
+	public function test_score_made_up_of_extras_does_not_stop_the_update() {
+		$id = $this->imported_match( '10', '5' );
+		$this->save_on_edit_screen( $id, array( '0', '0' ), array( '10', '5' ) );
+		$this->assert_unchanged( $id );
+	}
+
 	public function test_each_batch_clears_cached_output() {
 		$this->imported_match();
 		$this->imported_match();
