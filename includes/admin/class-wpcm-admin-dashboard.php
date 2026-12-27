@@ -20,12 +20,18 @@ class WPCM_Admin_Dashboard {
 	/**
 	 * Home and away goal totals for a match, 0 when no score is stored.
 	 *
+	 * Cricket totals are runs plus extras, because the edit screen doesn't save goals for cricket.
+	 *
 	 * @param int $match_id Match ID.
 	 * @return array{home:int,away:int}
 	 */
 	public static function match_goal_totals( $match_id ) {
-		$goals = maybe_unserialize( get_post_meta( $match_id, 'wpcm_goals', true ) );
-		$total = is_array( $goals ) && isset( $goals['total'] ) && is_array( $goals['total'] ) ? $goals['total'] : array();
+		if ( 'cricket' === get_option( 'wpcm_sport' ) ) {
+			$total = wpcm_get_head_to_head_score( $match_id );
+		} else {
+			$goals = maybe_unserialize( get_post_meta( $match_id, 'wpcm_goals', true ) );
+			$total = is_array( $goals ) && isset( $goals['total'] ) && is_array( $goals['total'] ) ? $goals['total'] : array();
+		}
 
 		return array(
 			'home' => isset( $total['home'] ) ? (int) $total['home'] : 0,
@@ -140,8 +146,14 @@ class WPCM_Admin_Dashboard {
 						$win_percent    = $statistics['total'] ? round( $statistics['wins'] / $statistics['total'] * 100, 1 ) . '%' : '';
 						$goals_scored   = 0;
 						$goals_conceded = 0;
+						$biggest_score  = '';
+						$goal_diff      = array();
 						$sep            = get_option( 'wpcm_match_goals_delimiter' );
 						foreach ( $matches as $match ) {
+							// Win Percentage leaves these out too. A match postponed after it was played keeps its score.
+							if ( '1' === get_post_meta( $match->ID, '_wpcm_postponed', true ) ) {
+								continue;
+							}
 							$home_club  = get_post_meta( $match->ID, 'wpcm_home_club', true );
 							// A played match without a stored score used to fatal here on PHP 8.
 							$totals     = self::match_goal_totals( $match->ID );
@@ -159,10 +171,12 @@ class WPCM_Admin_Dashboard {
 							$goal_diff[ $match->ID ]['f']  = $goals_for;
 						}
 						usort( $goal_diff, 'sort_biggest_score' );
-						$goal_diff      = array_reverse( $goal_diff );
-						$biggest_win_id = $goal_diff[0]['id'];
-						$totals         = self::match_goal_totals( $biggest_win_id );
-						$biggest_score  = $totals['home'] . ' ' . $sep . '  ' . $totals['away'];
+						$goal_diff = array_reverse( $goal_diff );
+						// The top match is only a win if the club scored more. There may be no matches left, or no wins.
+						if ( $goal_diff && $goal_diff[0]['gd'] > 0 ) {
+							$totals        = self::match_goal_totals( $goal_diff[0]['id'] );
+							$biggest_score = $totals['home'] . ' ' . $sep . '  ' . $totals['away'];
+						}
 					} else {
 						$win_percent    = '';
 						$biggest_score  = '';

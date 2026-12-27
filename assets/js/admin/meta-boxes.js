@@ -110,7 +110,9 @@ jQuery( function($){
 			jQuery('#wpclubmanager-match-result #results-table').hide('fast');
 		} else {
 			jQuery('.wpcm-postponed-result').hide('fast');
-			//jQuery('#wpclubmanager-match-result #results-table').show('fast');
+			if (jQuery('#wpclubmanager-match-result #wpcm_played').prop('checked')) {
+				jQuery('#wpclubmanager-match-result #results-table').show('fast');
+			}
 		}
 	});
 	jQuery('#wpclubmanager-match-result #_wpcm_postponed').trigger('change');
