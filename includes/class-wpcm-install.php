@@ -256,9 +256,15 @@ if ( ! class_exists( 'WPCM_Install' ) ) :
 					return;
 				}
 
+				// Read before any match is changed, as a changed match isn't looked at again.
+				$table_stats = $this->get_manual_table_stats();
+				if ( null === $table_stats ) {
+					return;
+				}
+
 				$write_failed = false;
 				foreach ( $match_ids as $match_id ) {
-					if ( ! $this->update_match_cricket_runs( $match_id ) ) {
+					if ( ! $this->update_match_cricket_runs( $match_id, $table_stats ) ) {
 						$write_failed = true;
 					}
 				}
@@ -282,12 +288,35 @@ if ( ! class_exists( 'WPCM_Install' ) ) :
 		}
 
 		/**
+		 * Get the totals typed in by hand for every league table.
+		 *
+		 * @return array|null Manual stats keyed by table ID, or null if the query failed.
+		 */
+		private function get_manual_table_stats() {
+			global $wpdb;
+
+			$tables = $wpdb->get_results( "SELECT p.ID, m.meta_value FROM {$wpdb->posts} p INNER JOIN {$wpdb->postmeta} m ON m.post_id = p.ID WHERE p.post_type = 'wpcm_table' AND p.post_status NOT IN ( 'trash', 'auto-draft' ) AND m.meta_key = '_wpcm_table_stats' ORDER BY p.ID ASC" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+			if ( '' !== $wpdb->last_error ) {
+				return null;
+			}
+
+			$table_stats = array();
+			foreach ( $tables as $table ) {
+				// Serialized twice by the edit screen.
+				$table_stats[ (int) $table->ID ] = maybe_unserialize( maybe_unserialize( $table->meta_value ) );
+			}
+
+			return $table_stats;
+		}
+
+		/**
 		 * Work out a cricket match's runs from its goals, if it was played and has no runs.
 		 *
-		 * @param int $match_id Match ID.
+		 * @param int   $match_id    Match ID.
+		 * @param array $table_stats Manual stats of every league table, keyed by table ID.
 		 * @return bool False if the runs could not be saved.
 		 */
-		private function update_match_cricket_runs( $match_id ) {
+		private function update_match_cricket_runs( $match_id, $table_stats ) {
 			global $wpdb;
 
 			if ( ! get_post_meta( $match_id, 'wpcm_played', true ) ) {
@@ -324,9 +353,74 @@ if ( ! class_exists( 'WPCM_Install' ) ) :
 				return true;
 			}
 
+			// Saved before the runs, so an interrupted batch can't lose them. If the runs are all 0, the
+			// score was made up of extras and no total changes.
+			if ( array_filter( $runs ) && ! $this->list_corrected_tables( $match_id, $table_stats ) ) {
+				return false;
+			}
+
 			// Serialized twice, like every other place that saves the runs. It also returns false when
 			// the runs are already the same, so check for a database error too.
 			return false !== update_post_meta( $match_id, '_wpcm_match_runs', maybe_serialize( $runs ) ) || '' === $wpdb->last_error;
+		}
+
+		/**
+		 * List the league tables that count a match and have totals typed in by hand for either club.
+		 *
+		 * Those totals are stored as differences from the automatic ones, so a table that was corrected
+		 * for the match's missing runs is wrong once it has them. A difference can also be unrelated,
+		 * such as a points deduction, so an admin notice asks for the tables to be checked instead.
+		 *
+		 * @param int   $match_id    Match ID.
+		 * @param array $table_stats Manual stats of every league table, keyed by table ID.
+		 * @return bool False if the list could not be saved.
+		 */
+		private function list_corrected_tables( $match_id, $table_stats ) {
+			// League tables don't use the score of these.
+			if ( wpcm_is_friendly( $match_id ) || get_post_meta( $match_id, '_wpcm_postponed', true ) ) {
+				return true;
+			}
+
+			$listed = (array) get_option( 'wpcm_cricket_runs_tables', array() );
+			$tables = $listed;
+			foreach ( $table_stats as $table_id => $stats ) {
+				$corrected = false;
+				foreach ( array( 'wpcm_home_club', 'wpcm_away_club' ) as $key ) {
+					$club_stats = is_array( $stats ) ? wpcm_array_value( $stats, (int) get_post_meta( $match_id, $key, true ) ) : null;
+					$corrected  = $corrected || ( is_array( $club_stats ) && array_filter( $club_stats ) );
+				}
+
+				if ( $corrected && ! in_array( $table_id, $tables, true ) && $this->table_counts_match( $table_id, $match_id ) ) {
+					$tables[] = $table_id;
+				}
+			}
+
+			return $tables === $listed || update_option( 'wpcm_cricket_runs_tables', $tables );
+		}
+
+		/**
+		 * Whether a match is in a league table's competition and season, worked out as the table does it.
+		 *
+		 * @param int $table_id League table ID.
+		 * @param int $match_id Match ID.
+		 * @return bool
+		 */
+		private function table_counts_match( $table_id, $match_id ) {
+			foreach ( array( 'wpcm_comp', 'wpcm_season' ) as $taxonomy ) {
+				$table_terms = get_the_terms( $table_id, $taxonomy );
+				if ( ! is_array( $table_terms ) ) {
+					continue;
+				}
+
+				// A table also counts the matches of its term's children.
+				$term_ids   = get_term_children( $table_terms[0]->term_id, $taxonomy );
+				$term_ids[] = $table_terms[0]->term_id;
+				if ( ! has_term( $term_ids, $taxonomy, $match_id ) ) {
+					return false;
+				}
+			}
+
+			return true;
 		}
 
 		/**
