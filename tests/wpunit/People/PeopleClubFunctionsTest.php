@@ -88,14 +88,31 @@ class PeopleClubFunctionsTest extends WPCMTestCase {
 
 	public function test_head_to_head_count_skips_postponed_and_walkovers() {
 		$matches = array(
-			get_post( $this->match( $this->home, $this->rival, '', '', array( '_wpcm_postponed' => '1' ) ) ),
-			get_post( $this->match( $this->home, $this->rival, 3, 0, array( '_wpcm_walkover' => 'home_win' ) ) ),
+			get_post( $this->match( $this->home, $this->rival, '', '', array( '_wpcm_postponed' => '1', '_wpcm_walkover' => '' ) ) ),
+			get_post( $this->match( $this->home, $this->rival, 3, 0, array( '_wpcm_postponed' => '1', '_wpcm_walkover' => 'home_win' ) ) ),
+			get_post( $this->match( $this->home, $this->rival, 0, 3, array( '_wpcm_postponed' => '1', '_wpcm_walkover' => 'away_win' ) ) ),
 			get_post( $this->match( $this->home, $this->rival, 1, 0 ) ),
 		);
 
 		$outcome = wpcm_head_to_head_count( $matches );
-		$this->assertSame( 1, $outcome['total'] );
-		$this->assertSame( 1, $outcome['wins'] );
+		$this->assertSame( array( 'total' => 1, 'wins' => 1, 'draws' => 0, 'losses' => 0 ), $outcome );
+	}
+
+	/**
+	 * The edit screen used to keep the walkover when Postponed was unticked, so a match
+	 * that was later played can still have one stored.
+	 */
+	public function test_head_to_head_count_includes_played_matches_with_an_old_walkover() {
+		$matches = array(
+			get_post( $this->match( $this->home, $this->rival, '2', '1', array( '_wpcm_postponed' => '', '_wpcm_walkover' => 'away_win' ) ) ),
+			get_post( $this->match( $this->rival, $this->home, '2', '1', array( '_wpcm_postponed' => '', '_wpcm_walkover' => 'away_win' ) ) ),
+			get_post( $this->match( $this->home, $this->rival, '1', '1', array( '_wpcm_postponed' => '', '_wpcm_walkover' => 'home_win' ) ) ),
+			// Not played yet, so still left out.
+			get_post( $this->match( $this->home, $this->rival, '0', '0', array( 'wpcm_played' => '', '_wpcm_postponed' => '', '_wpcm_walkover' => 'home_win' ) ) ),
+		);
+
+		$outcome = wpcm_head_to_head_count( $matches );
+		$this->assertSame( array( 'total' => 3, 'wins' => 1, 'draws' => 1, 'losses' => 1 ), $outcome );
 	}
 
 	/**
