@@ -81,7 +81,8 @@ function wpcm_head_to_head_count( $matches ) {
 			continue;
 		}
 
-		if ( get_post_meta( $match->ID, '_wpcm_postponed', true ) !== '1' && get_post_meta( $match->ID, '_wpcm_walkover', true ) === '' ) {
+		// A walkover only applies while the match is postponed. Matches that were played later can still have one stored.
+		if ( get_post_meta( $match->ID, '_wpcm_postponed', true ) !== '1' ) {
 
 			++$count;
 			$home_club  = get_post_meta( $match->ID, 'wpcm_home_club', true );
