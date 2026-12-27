@@ -492,6 +492,47 @@ class MatchesMetaBoxTest extends MatchesTestCase {
 		$this->assertSame( 'postponed', wpcm_get_match_outcome( $this->match ) );
 	}
 
+	/**
+	 * Unticking Postponed only hides the walkover select, so the browser still submits it.
+	 */
+	public function test_result_save_unticking_postponed_clears_the_walkover() {
+		$this->save_box( 'WPCM_Meta_Box_Match_Result', array(
+			'_wpcm_postponed' => '1',
+			'_wpcm_walkover'  => 'home_win',
+		) );
+		$this->assertSame( 'home_win', get_post_meta( $this->match, '_wpcm_walkover', true ) );
+
+		$this->save_box( 'WPCM_Meta_Box_Match_Result', array(
+			'wpcm_played'    => '1',
+			'_wpcm_walkover' => 'home_win',
+			'wpcm_goals'     => array(
+				'total' => array(
+					'home' => '1',
+					'away' => '2',
+				),
+			),
+		) );
+
+		$this->assertSame( '', get_post_meta( $this->match, '_wpcm_postponed', true ) );
+		$this->assertSame( '', get_post_meta( $this->match, '_wpcm_walkover', true ) );
+		$this->assertSame( 'loss', wpcm_get_match_outcome( $this->match ) );
+		$this->assertSame( 1, wpcm_head_to_head_count( array( get_post( $this->match ) ) )['losses'] );
+	}
+
+	/**
+	 * A request without the walkover select must not clear it.
+	 */
+	public function test_result_save_keeps_the_walkover_when_it_was_not_submitted() {
+		update_post_meta( $this->match, '_wpcm_postponed', '1' );
+		update_post_meta( $this->match, '_wpcm_walkover', 'home_win' );
+
+		$this->save_box( 'WPCM_Meta_Box_Match_Result', array( '_wpcm_postponed' => '1' ) );
+		$this->assertSame( 'home_win', get_post_meta( $this->match, '_wpcm_walkover', true ) );
+
+		$this->save_box( 'WPCM_Meta_Box_Match_Result', array() );
+		$this->assertSame( 'home_win', get_post_meta( $this->match, '_wpcm_walkover', true ) );
+	}
+
 	public function test_result_save_walkover_rejects_unknown_values() {
 		$this->save_box( 'WPCM_Meta_Box_Match_Result', array(
 			'_wpcm_postponed' => '1',

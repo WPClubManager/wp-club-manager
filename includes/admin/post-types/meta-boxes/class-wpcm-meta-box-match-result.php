@@ -572,10 +572,11 @@ class WPCM_Meta_Box_Match_Result {
 			update_post_meta( $post_id, '_wpcm_postponed', '' );
 		}
 
-		// "To be rescheduled" submits an empty value, which must clear a previous walkover.
+		// "To be rescheduled" submits an empty value, which must clear a previous walkover. So must unticking
+		// Postponed, which only hides the select. Null means it wasn't submitted, which must keep the walkover.
 		$walkover = wpcm_match_post_input( '_wpcm_walkover', FILTER_UNSAFE_RAW );
 		if ( is_string( $walkover ) ) {
-			$walkover = in_array( $walkover, array( 'home_win', 'away_win' ), true ) ? $walkover : '';
+			$walkover = $postponed && in_array( $walkover, array( 'home_win', 'away_win' ), true ) ? $walkover : '';
 			update_post_meta( $post_id, '_wpcm_walkover', $walkover );
 		}
 
