@@ -202,9 +202,11 @@ class WPCM_ICal_Feed {
 			$description_parts[] = $comp_data[0];
 		}
 		if ( $played ) {
-			$result              = wpcm_get_match_result( $match->ID );
-			/* translators: %s: match result score */
-			$description_parts[] = sprintf( __( 'Result: %s', 'wp-club-manager' ), $result[0] );
+			$result = $this->get_result_text( $match->ID );
+			if ( '' !== $result ) {
+				/* translators: %s: match result score */
+				$description_parts[] = sprintf( __( 'Result: %s', 'wp-club-manager' ), $result );
+			}
 		}
 
 		$venue_data = wpcm_get_match_venue( $match->ID );
@@ -243,6 +245,31 @@ class WPCM_ICal_Feed {
 		$lines[] = 'END:VEVENT';
 
 		return $lines;
+	}
+
+	/**
+	 * Get the result to show for a played match.
+	 *
+	 * A cricket result is the outcome text, such as "Won by 50 runs", which may not have been entered.
+	 * The score is used instead, unless it is 0-0: older imports have no runs stored, so their real
+	 * score isn't known here.
+	 *
+	 * @param int $match_id Match ID.
+	 * @return string Blank if there is nothing to show.
+	 */
+	private function get_result_text( $match_id ) {
+		list( $result, $side1, $side2, $delimiter ) = wpcm_get_match_result( $match_id );
+
+		if ( '' !== (string) $result ) {
+			return (string) $result;
+		}
+
+		// Individual sports have one side, so a blank result means no score was entered.
+		if ( '' === (string) $side1 || ! array_filter( wpcm_get_cricket_score( $match_id ) ) ) {
+			return '';
+		}
+
+		return $side1 . ' ' . $delimiter . ' ' . $side2;
 	}
 
 	/**

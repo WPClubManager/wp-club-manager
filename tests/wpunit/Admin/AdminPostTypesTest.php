@@ -700,6 +700,29 @@ class AdminPostTypesTest extends WPCMTestCase {
 		$this->assertSame( $kept ? 'Won by 50 runs' : '', wpcm_get_match_result( $match )[0] );
 	}
 
+	public function test_quick_edit_cricket_unticking_played_hides_the_outcome_and_ticking_it_brings_it_back() {
+		update_option( 'wpcm_sport', 'cricket' );
+		$this->login_as( 'administrator' );
+		$score   = array(
+			'home' => '200',
+			'away' => '150',
+		);
+		$outcome = array( 'won_by', '50', 'runs' );
+		$match   = $this->match_with_scores( array( '_wpcm_match_runs' => $score ) );
+		update_post_meta( $match, '_wpcm_cricket_outcome', $outcome );
+		$data = array(
+			'wpcm_goals'        => array( 'total' => $score ),
+			'wpcm_filled_goals' => array_merge( $score, array( 'filled' => '1' ) ),
+		);
+
+		$this->quick_edit( $match, $data );
+		$this->assertSame( '', $this->render( 'render_match_columns', $match, 'score' ) );
+		$this->assertSame( $outcome, get_post_meta( $match, '_wpcm_cricket_outcome', true ) );
+
+		$this->quick_edit( $match, $data + array( 'wpcm_played' => '1' ) );
+		$this->assertSame( 'Won by 50 runs', $this->render( 'render_match_columns', $match, 'score' ) );
+	}
+
 	public function test_quick_edit_without_a_cricket_score_keeps_the_outcome() {
 		$this->login_as( 'administrator' );
 		$outcome = array( 'won_by', '50', 'runs' );

@@ -393,6 +393,38 @@ class MatchesFunctionsTest extends MatchesTestCase {
 		$this->assertSame( array( $away, $home ), array_slice( wpcm_get_match_result( $match ), 1, 2 ) );
 	}
 
+	/**
+	 * Quick edit and the edit screen store '' when "Played?" is unticked. A match never saved with
+	 * it has no value.
+	 */
+	public function test_result_cricket_outcome_is_blank_until_the_match_is_played() {
+		update_option( 'wpcm_sport', 'cricket' );
+		$match = $this->create_match( $this->home, $this->away, array(
+			'meta' => array(
+				'_wpcm_match_runs'      => serialize( // phpcs:ignore
+					array(
+						'home' => '200',
+						'away' => '150',
+					)
+				),
+				'_wpcm_cricket_outcome' => array( 'won_by', '50', 'runs' ),
+			),
+		) );
+
+		foreach ( array( '%home% vs %away%', '%away% vs %home%' ) as $format ) {
+			update_option( 'wpcm_match_title_format', $format );
+
+			delete_post_meta( $match, 'wpcm_played' );
+			$this->assertSame( array( '', '-', '-', '-' ), wpcm_get_match_result( $match ), $format );
+
+			update_post_meta( $match, 'wpcm_played', '' );
+			$this->assertSame( array( '', '-', '-', '-' ), wpcm_get_match_result( $match ), $format );
+
+			update_post_meta( $match, 'wpcm_played', '1' );
+			$this->assertSame( 'Won by 50 runs', wpcm_get_match_result( $match )[0], $format );
+		}
+	}
+
 	public function test_result_individual_sport() {
 		$played = $this->create_match( $this->home, null, array(
 			'meta' => array(

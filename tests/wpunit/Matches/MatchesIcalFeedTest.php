@@ -91,6 +91,97 @@ class MatchesIcalFeedTest extends MatchesTestCase {
 		$this->assertStringContainsString( 'DESCRIPTION:Premier League\nResult: 2 - 1', $ics );
 	}
 
+	/**
+	 * Each case: match meta as the save paths store it, the title format, and the expected description.
+	 *
+	 * @return array[]
+	 */
+	public function cricket_results() {
+		$sides = function ( $home, $away ) {
+			return serialize( // phpcs:ignore
+				array(
+					'home' => $home,
+					'away' => $away,
+				)
+			);
+		};
+		$home  = '%home% vs %away%';
+		$away  = '%away% vs %home%';
+		$goals = array(
+			'wpcm_home_goals' => '200',
+			'wpcm_away_goals' => '150',
+			'wpcm_goals'      => serialize( // phpcs:ignore
+				array(
+					'total' => array(
+						'home' => '200',
+						'away' => '150',
+					),
+				)
+			),
+		);
+		$runs  = array( '_wpcm_match_runs' => $sides( '200', '150' ) );
+		$nil   = array(
+			'_wpcm_match_runs'   => $sides( '0', '0' ),
+			'_wpcm_match_extras' => $sides( '0', '0' ),
+		);
+		$full  = $runs + array(
+			'_wpcm_match_extras'  => $sides( '5', '3' ),
+			'_wpcm_match_wickets' => $sides( '6', '10' ),
+		);
+		$won   = array( '_wpcm_cricket_outcome' => array( 'won_by', '52', 'runs' ) );
+
+		return array(
+			'imported'                      => array( $goals + $runs, $home, 'Cup\nResult: 200 - 150' ),
+			'imported, away side first'     => array( $goals + $runs, $away, 'Cup\nResult: 150 - 200' ),
+			'edit screen, no outcome'       => array( $full, $home, 'Cup\nResult: 205/6 - 153' ),
+			'edit screen, outcome'          => array( $full + $won, $home, 'Cup\nResult: Won by 52 runs' ),
+			// The score would read 0 - 0 for these, so nothing is better.
+			'older import, no runs'         => array( $goals, $home, 'Cup' ),
+			'older import updated to 0-0'   => array( $goals + $nil, $home, 'Cup' ),
+			'no score entered'              => array( array(), $home, 'Cup' ),
+		);
+	}
+
+	/**
+	 * @dataProvider cricket_results
+	 */
+	public function test_played_cricket_match_never_has_an_empty_result( $meta, $format, $description ) {
+		update_option( 'wpcm_sport', 'cricket' );
+		update_option( 'wpcm_match_title_format', $format );
+		$this->create_match( $this->home, $this->away, array(
+			'post_date' => $this->site_date( '-3 days' ),
+			'terms'     => array( 'wpcm_comp' => array( $this->create_term( 'Cup', 'wpcm_comp' ) ) ),
+			'meta'      => $meta + array( 'wpcm_played' => '1' ),
+		) );
+
+		$this->assertStringContainsString( "\r\nDESCRIPTION:$description\r\n", $this->unfold( $this->feed->generate() ) );
+	}
+
+	public function test_cricket_score_stays_hidden_from_logged_out_visitors() {
+		update_option( 'wpcm_sport', 'cricket' );
+		update_option( 'wpcm_hide_scores', 'yes' );
+		$this->create_match( $this->home, $this->away, array(
+			'post_date' => $this->site_date( '-3 days' ),
+			'meta'      => array(
+				'wpcm_played'      => '1',
+				'_wpcm_match_runs' => 'a:2:{s:4:"home";s:3:"200";s:4:"away";s:3:"150";}',
+			),
+		) );
+
+		$ics = $this->unfold( $this->feed->generate() );
+
+		$this->assertStringContainsString( "DESCRIPTION:Result: x - x\r\n", $ics );
+	}
+
+	public function test_played_match_without_a_score_in_an_individual_sport_has_no_result() {
+		$this->create_match( $this->home, null, array(
+			'post_date' => $this->site_date( '-3 days' ),
+			'meta'      => array( 'wpcm_played' => '1' ),
+		) );
+
+		$this->assertStringNotContainsString( 'DESCRIPTION', $this->feed->generate() );
+	}
+
 	public function test_location_includes_venue_address_escaped() {
 		$venue = wp_insert_term( 'The Ground', 'wpcm_venue' );
 		update_option( 'taxonomy_term_' . $venue['term_id'], array(
