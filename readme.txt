@@ -4,7 +4,7 @@ Tags: sports club, club management, sports team, league, soccer
 Requires at least: 4.9
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable Tag: 2.4.2
+Stable Tag: 2.5.0
 License: GPLv3
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 
@@ -175,7 +175,7 @@ You can report security bugs through the Patchstack Vulnerability Disclosure Pro
 
 == Changelog ==
 
-= 2.5.0 =
+= 2.5.0 - 28th December 2026 =
 
 * Security: Escape the referee name on the match edit screen
 * Security: Remove user management and unfiltered HTML from the Staff role on sites that updated to 2.4.1 or 2.4.2. Staff now only manage club content
