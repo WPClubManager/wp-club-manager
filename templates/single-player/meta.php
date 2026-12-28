@@ -37,7 +37,7 @@ global $post; ?>
 					<?php esc_html_e( 'Date of Birth', 'wp-club-manager' ); ?>
 				</th>
 				<td>
-					<?php echo esc_html( date_i18n( get_option( 'date_format' ), strtotime( get_post_meta( $post->ID, 'wpcm_dob', true ) ) ) ); ?>
+					<?php echo esc_html( get_post_meta( $post->ID, 'wpcm_dob', true ) ? date_i18n( get_option( 'date_format' ), strtotime( get_post_meta( $post->ID, 'wpcm_dob', true ) ) ) : '' ); ?>
 				</td>
 			</tr>
 			<?php
@@ -50,7 +50,7 @@ global $post; ?>
 					<?php esc_html_e( 'Age', 'wp-club-manager' ); ?>
 				</th>
 				<td>
-					<?php echo esc_html( get_age( get_post_meta( $post->ID, 'wpcm_dob', true ) ) ); ?>
+					<?php echo esc_html( get_post_meta( $post->ID, 'wpcm_dob', true ) ? get_age( get_post_meta( $post->ID, 'wpcm_dob', true ) ) : '' ); ?>
 				</td>
 			</tr>
 			<?php
@@ -128,7 +128,7 @@ global $post; ?>
 					<?php esc_html_e( 'Birthplace', 'wp-club-manager' ); ?>
 				</th>
 				<td>
-					<?php echo ( get_option( 'wpcm_player_profile_show_hometown' ) === 'yes' ? esc_html( get_post_meta( $post->ID, 'wpcm_hometown', true ) ) : '' ); ?> <?php echo ( get_option( 'wpcm_player_profile_show_nationality' ) === 'yes' ? '<img class="flag" src="' . esc_url( WPCM_URL ) . 'assets/images/flags/' . esc_url( get_post_meta( $post->ID, 'wpcm_natl', true ) ) . '.png" />' : '' ); ?>
+					<?php echo ( get_option( 'wpcm_player_profile_show_hometown' ) === 'yes' ? esc_html( get_post_meta( $post->ID, 'wpcm_hometown', true ) ) : '' ); ?> <?php echo ( get_option( 'wpcm_player_profile_show_nationality' ) === 'yes' ? wp_kses_post( wpcm_get_flag_image( get_post_meta( $post->ID, 'wpcm_natl', true ) ) ) : '' ); ?>
 				</td>
 			</tr>
 			<?php

@@ -96,7 +96,7 @@ endif;
 
 		<script type="text/javascript">
 			(function($) {
-				$('.stats-tabs-<?php echo esc_attr( $rand ); ?> a').click(function(){
+				$('.stats-tabs-<?php echo esc_attr( $rand ); ?> a').on('click', function(){
 					var t = $(this).attr('href');
 
 					$(this).parent().addClass('tabs-multi <?php echo esc_attr( $rand ); ?>').siblings('li').removeClass('tabs-multi <?php echo esc_attr( $rand ); ?>');

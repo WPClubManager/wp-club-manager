@@ -31,7 +31,7 @@
 							'meta_key'     => 'tax_position',
 							'meta_compare' => 'NUMERIC',
 							'orderby'      => 'meta_value_num',
-							'class'        => 'ui dropdown',
+							'class'        => '',
 							'selected'     => $team,
 							'hide_empty'   => false,
 						);
@@ -370,11 +370,11 @@
 								$club_stats = $club->wpcm_stats;
 								?>
 
-								<tr <?php echo ( $club->ID === $default_club ? 'class="positive"' : '' ); ?>>
+								<tr <?php echo ( (int) $club->ID === (int) $default_club ? 'class="positive"' : '' ); ?>>
 									<td><b><?php echo esc_html( $club->place ); ?></b></td>
 									<td>
 										<?php
-										if ( $default_club === $club->ID ) {
+										if ( (int) $default_club === (int) $club->ID ) {
 											if ( $team_label ) {
 												echo esc_html( $team_label );
 											} else {

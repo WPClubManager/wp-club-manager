@@ -37,14 +37,14 @@ if ( ! $played ) { ?>
 				<h3><?php esc_html_e( 'Venue Address', 'wp-club-manager' ); ?></h3>
 
 				<p class="address">
-					<?php echo esc_html( stripslashes( nl2br( $venue_info['address'] ) ) ); ?>
+					<?php echo wp_kses_post( nl2br( esc_html( stripslashes( $venue_info['address'] ) ) ) ); ?>
 				</p>
 				<?php
 			}
 			if ( $venue_info['description'] ) {
 				?>
 				<p class="description">
-					<?php esc_html( nl2br( $venue_info['description'] ) ); ?>
+					<?php echo wp_kses_post( nl2br( esc_html( $venue_info['description'] ) ) ); ?>
 				</p>
 				<?php
 			}

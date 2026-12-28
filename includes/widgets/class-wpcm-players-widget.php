@@ -105,7 +105,7 @@ class WPCM_Players_Widget extends WPCM_Widget {
 			),
 			'linktext'        => array(
 				'type'  => 'text',
-				'std'   => __( 'View all standings', 'wp-club-manager' ),
+				'std'   => __( 'View all players', 'wp-club-manager' ),
 				'label' => __( 'Link text', 'wp-club-manager' ),
 			),
 			'linkpage'        => array(
@@ -134,6 +134,8 @@ class WPCM_Players_Widget extends WPCM_Widget {
 			if ( '-1' !== (string) $value ) {
 				$sanitized_key = sanitize_key( $key );
 				if ( '' !== $sanitized_key ) {
+					// Quotes and square brackets would end the attribute or the shortcode early.
+					$value           = str_replace( array( '"', '[', ']' ), array( '&quot;', '&#91;', '&#93;' ), (string) $value );
 					$options_string .= ' ' . $sanitized_key . '="' . $value . '"';
 				}
 			}

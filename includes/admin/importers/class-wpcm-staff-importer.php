@@ -55,7 +55,8 @@ if ( class_exists( 'WP_Importer' ) ) {
 
 			foreach ( $rows as $row ) :
 
-				$row = array_filter( $row );
+				// Drop empty cells but keep "0", such as squad number 0.
+				$row = array_filter( $row, array( $this, 'has_value' ) );
 
 				if ( empty( $row ) ) {
 					continue;
@@ -98,20 +99,20 @@ if ( class_exists( 'WP_Importer' ) ) {
 				wp_set_object_terms( $id, $jobs, 'wpcm_jobs', false );
 
 				// Update date of birth
-				update_post_meta( $id, 'wpcm_dob', wpcm_array_value( $meta, 'wpcm_dob' ) );
+				update_post_meta( $id, 'wpcm_dob', sanitize_text_field( wpcm_array_value( $meta, 'wpcm_dob' ) ) );
 
 				// Update nationality
 				$natl = trim( strtolower( wpcm_array_value( $meta, 'wpcm_natl' ) ) );
 				if ( '*' === $natl ) {
 					$natl = '';
 				}
-				update_post_meta( $id, 'wpcm_natl', $natl );
+				update_post_meta( $id, 'wpcm_natl', sanitize_text_field( $natl ) );
 
 				// Update email
-				update_post_meta( $id, '_wpcm_staff_email', wpcm_array_value( $meta, 'wpcm_email' ) );
+				update_post_meta( $id, '_wpcm_staff_email', sanitize_text_field( wpcm_array_value( $meta, 'wpcm_email' ) ) );
 
 				// Update phone
-				update_post_meta( $id, '_wpcm_staff_phone', wpcm_array_value( $meta, 'wpcm_phone' ) );
+				update_post_meta( $id, '_wpcm_staff_phone', sanitize_text_field( wpcm_array_value( $meta, 'wpcm_phone' ) ) );
 
 				++$this->imported;
 

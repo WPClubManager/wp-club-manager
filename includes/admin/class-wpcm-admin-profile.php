@@ -106,14 +106,19 @@ if ( ! class_exists( 'WPCM_Admin_Profile' ) ) :
 		 * @param int $user_id User ID of the user being saved
 		 */
 		public function save_user_meta_fields( $user_id ) {
+			// The fields are only shown to club managers, so only they may save them.
+			if ( ! current_user_can( 'manage_wpclubmanager' ) || ! current_user_can( 'edit_user', $user_id ) ) { // phpcs:ignore WordPress.WP.Capabilities.Unknown
+				return;
+			}
+
 			$save_fields = $this->get_user_meta_fields();
 
 			foreach ( $save_fields as $fieldset ) {
 
 				foreach ( $fieldset['fields'] as $key => $field ) {
-					$field_value = filter_input( INPUT_POST, $key, FILTER_UNSAFE_RAW );
-					if ( isset( $field_value ) ) {
-						update_user_meta( $user_id, $key, wpcm_clean( $field_value ) );
+					// Nonce checked by WordPress core before the profile update hooks fire.
+					if ( isset( $_POST[ $key ] ) && is_scalar( $_POST[ $key ] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
+						update_user_meta( $user_id, $key, wpcm_clean( wp_unslash( $_POST[ $key ] ) ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
 					}
 				}
 			}

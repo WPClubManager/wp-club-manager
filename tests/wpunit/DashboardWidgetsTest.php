@@ -182,6 +182,30 @@ class DashboardWidgetsTest extends WPCMTestCase {
 	}
 
 	/**
+	 * The default club is bolded even when the option holds an integer (set in
+	 * code, e.g. by the setup wizard) rather than the string a settings save stores.
+	 */
+	public function test_upcoming_widget_bolds_default_club_stored_as_integer() {
+		update_option( 'wpcm_default_club', (int) $this->home_club_id );
+
+		$this->match_id = wp_insert_post( array(
+			'post_type'   => 'wpcm_match',
+			'post_title'  => 'Home FC vs Away United',
+			'post_status' => 'future',
+			'post_date'   => $this->get_future_date_this_week(),
+		) );
+		update_post_meta( $this->match_id, 'wpcm_home_club', $this->home_club_id );
+		update_post_meta( $this->match_id, 'wpcm_away_club', $this->away_club_id );
+
+		$widgets = new WPCM_Admin_Dashboard_Widgets();
+		ob_start();
+		$widgets->upcoming_matches_widget();
+		$output = ob_get_clean();
+
+		$this->assertMatchesRegularExpression( '#<strong>\s*' . preg_quote( get_the_title( $this->home_club_id ), '#' ) . '#', $output );
+	}
+
+	/**
 	 * Test that the glance items include WPCM post types.
 	 */
 	public function test_glance_items_include_wpcm_post_types() {

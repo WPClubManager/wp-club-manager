@@ -69,38 +69,18 @@ if ( ! function_exists( 'wpcm_club_standings_pct_sort' ) ) {
 	 */
 	function wpcm_club_standings_pct_sort( $a, $b ) {
 
-		if ( $a->wpcm_stats['pct'] > $b->wpcm_stats['pct'] ) {
-
-			return -1;
-
-		} elseif ( $a->wpcm_stats['pct'] < $b->wpcm_stats['pct'] ) {
-
-			return 1;
-
-		} elseif ( $a->wpcm_stats['w'] > $b->wpcm_stats['w'] ) {
-
+		// Missing columns (e.g. orderby="pct" on a soccer site) count as zero.
+		foreach ( array( 'pct', 'w', 'f' ) as $col ) {
+			$a_value = wpcm_stat_number( wpcm_array_value( $a->wpcm_stats, $col, 0 ) );
+			$b_value = wpcm_stat_number( wpcm_array_value( $b->wpcm_stats, $col, 0 ) );
+			if ( $a_value > $b_value ) {
 				return -1;
-
-		} elseif ( $a->wpcm_stats['w'] < $b->wpcm_stats['w'] ) {
-
-			return 1;
-
-		} elseif ( $a->wpcm_stats['f'] > $b->wpcm_stats['f'] ) {
-
-				return -1;
-
-		} elseif ( $a->wpcm_stats['f'] < $b->wpcm_stats['f'] ) {
-
-			return 1;
-
-		} elseif ( strcmp( $a->post_title, $b->post_title ) < 0 ) {
-
-				return -1;
-
-		} else {
-
-			return 1;
+			} elseif ( $a_value < $b_value ) {
+				return 1;
+			}
 		}
+
+		return strcmp( $a->post_title, $b->post_title ) < 0 ? -1 : 1;
 	}
 }
 
@@ -125,7 +105,7 @@ if ( ! function_exists( 'wpcm_club_standings_sort_by' ) ) {
 
 		foreach ( $a as $k => $v ) {
 
-			$b[ $k ] = (float) $v->wpcm_stats[ $subkey ];
+			$b[ $k ] = (float) wpcm_array_value( $v->wpcm_stats, $subkey, 0 );
 		}
 
 		if ( ! empty( $b ) ) {
@@ -168,38 +148,38 @@ if ( ! function_exists( 'get_wpcm_table_total_stats' ) ) {
 		$output    = get_wpcm_club_stats_empty_row();
 		$autostats = get_wpcm_club_auto_stats( $post_id, $comp, $season, $team );
 
+		// Manual stats are only stored for the displayed columns, and may be null.
+		if ( ! is_array( $manualstats ) ) {
+			$manualstats = array();
+		}
+
 		foreach ( $output as $key => $val ) {
 
 			if ( 'pct' === $key ) {
 
-				$combined_win    = $autostats['w'] + $manualstats['w'];
-				$combined_played = $autostats['p'] + $manualstats['p'];
-				if ( $combined_win > 0 || $combined_played > 0 ) {
-					$wpct = $combined_win / $combined_played;
-				} else {
-					$wpct = '0';
-				}
+				$combined_win    = wpcm_combined_stat( $autostats, $manualstats, 'w' );
+				$combined_played = wpcm_combined_stat( $autostats, $manualstats, 'p' );
+				$wpct            = $combined_played > 0 ? $combined_win / $combined_played : 0;
 
 				$output[ $key ] = round( $wpct, 3 );
 
 			} elseif ( 'footy' === $sport && 'gd' === $key ) {
 
-				$combined_for     = $autostats['f'] + $manualstats['f'];
-				$combined_against = $autostats['a'] + $manualstats['a'];
-				if ( $combined_for > 0 || $combined_against > 0 ) {
-					$gdpct = ( $combined_for / $combined_against ) * 100;
-				} else {
-					$gdpct = '0';
-				}
+				$combined_for     = wpcm_combined_stat( $autostats, $manualstats, 'f' );
+				$combined_against = wpcm_combined_stat( $autostats, $manualstats, 'a' );
+				$gdpct            = $combined_against > 0 ? ( $combined_for / $combined_against ) * 100 : 0;
 
 				$output[ $key ] = round( $gdpct, 2 );
 
+			} elseif ( 'gd' === $key && array_key_exists( 'f', $output ) && array_key_exists( 'a', $output ) ) {
+
+				// GD is not stored when the column is hidden, so derive it from
+				// the adjusted F and A rather than trusting the auto GD alone.
+				$output[ $key ] = wpcm_combined_stat( $autostats, $manualstats, 'f' ) - wpcm_combined_stat( $autostats, $manualstats, 'a' );
+
 			} else {
 
-				$output[ $key ] = $autostats[ $key ];
-				if ( array_key_exists( $key, $manualstats ) ) {
-					$output[ $key ] += $manualstats[ $key ];
-				}
+				$output[ $key ] = wpcm_combined_stat( $autostats, $manualstats, $key );
 			}
 		}
 
@@ -376,7 +356,7 @@ if ( ! function_exists( 'wpcm_get_h2h_points' ) ) {
 
 		foreach ( $match_ids as $match_id ) {
 			$played    = (int) get_post_meta( $match_id, 'wpcm_played', true );
-			$friendly  = (int) get_post_meta( $match_id, 'wpcm_friendly', true );
+			$friendly  = wpcm_is_friendly( $match_id );
 			$postponed = (int) get_post_meta( $match_id, '_wpcm_postponed', true );
 			$walkover  = get_post_meta( $match_id, '_wpcm_walkover', true );
 			$overtime  = (int) get_post_meta( $match_id, 'wpcm_overtime', true );
@@ -384,6 +364,11 @@ if ( ! function_exists( 'wpcm_get_h2h_points' ) ) {
 			$home_id = (int) get_post_meta( $match_id, 'wpcm_home_club', true );
 			// Determine which club is "a" and which is "b" in this match.
 			$a_is_home = ( $home_id === $club_a_id );
+
+			// Friendlies never count, walkover or not.
+			if ( $friendly ) {
+				continue;
+			}
 
 			// Handle walkover outcomes for postponed matches.
 			if ( $postponed ) {
@@ -407,12 +392,13 @@ if ( ! function_exists( 'wpcm_get_h2h_points' ) ) {
 				continue;
 			}
 
-			if ( ! $played || $friendly ) {
+			if ( ! $played ) {
 				continue;
 			}
 
-			$home_goals = (int) get_post_meta( $match_id, 'wpcm_home_goals', true );
-			$away_goals = (int) get_post_meta( $match_id, 'wpcm_away_goals', true );
+			$score      = wpcm_get_head_to_head_score( $match_id );
+			$home_goals = (int) $score['home'];
+			$away_goals = (int) $score['away'];
 
 			if ( $a_is_home ) {
 				$a_goals = $home_goals;
@@ -541,10 +527,14 @@ if ( ! function_exists( 'wpcm_sort_table_clubs' ) ) {
 				continue;
 			}
 
-			if ( wpcm_array_value( $a->wpcm_stats, $priority['column'], 0 ) !== wpcm_array_value( $b->wpcm_stats, $priority['column'], 0 ) ) {
+			// Compare as numbers: 0 and 0.0 (or '3' and 3) must tie, not fall into the "differs" branch.
+			$a_value = wpcm_stat_number( wpcm_array_value( $a->wpcm_stats, $priority['column'], 0 ) );
+			$b_value = wpcm_stat_number( wpcm_array_value( $b->wpcm_stats, $priority['column'], 0 ) );
+
+			if ( (float) $a_value !== (float) $b_value ) {
 
 				// Compare column values
-				$output = wpcm_array_value( $a->wpcm_stats, $priority['column'], 0 ) - wpcm_array_value( $b->wpcm_stats, $priority['column'], 0 );
+				$output = $a_value - $b_value;
 
 				// Flip value if descending order
 				if ( 'DESC' === $priority['order'] ) {

@@ -79,6 +79,11 @@ class WPCM_Meta_Box_Player_Details {
 			<p>
 				<label><?php esc_html_e( 'Position', 'wp-club-manager' ); ?></label>
 				<?php
+				// Hidden marker: lets save() detect when the form was submitted
+				// with no positions selected so it can clear the taxonomy.
+				?>
+				<input type="hidden" name="_wpcm_position_submitted" value="1">
+				<?php
 				$args = array(
 					'taxonomy'    => 'wpcm_position',
 					'name'        => 'tax_input[wpcm_position][]',
@@ -158,6 +163,15 @@ class WPCM_Meta_Box_Player_Details {
 		self::update_meta( $post_id, 'wpcm_hometown' );
 		self::update_meta( $post_id, 'wpcm_prevclubs' );
 
+		// When the positions form was submitted but nothing was selected,
+		// WordPress's tax_input mechanism never receives the key (browser
+		// omits unselected multiple-select values), so terms are left
+		// unchanged.  Detect that case here and clear them explicitly.
+		if ( isset( $_POST['_wpcm_position_submitted'] ) && ! isset( $_POST['tax_input']['wpcm_position'] ) // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified above.
+			&& current_user_can( 'assign_wpcm_player_terms' ) ) {
+			wp_set_post_terms( $post_id, array(), 'wpcm_position' );
+		}
+
 		do_action( 'wpclubmanager_after_admin_player_save', $post_id );
 
 		do_action( 'delete_plugin_transients' );
@@ -172,7 +186,11 @@ class WPCM_Meta_Box_Player_Details {
 	 * @return void
 	 */
 	protected static function update_meta( $post_id, $key ) {
-		$value = filter_input( INPUT_POST, $key, FILTER_UNSAFE_RAW );
-		update_post_meta( $post_id, $key, sanitize_text_field( (string) $value ) );
+		// Fields missing from the form (such as the club field outside league mode) keep their value.
+		if ( ! isset( $_POST[ $key ] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified in save().
+			return;
+		}
+		$value = sanitize_text_field( wp_unslash( $_POST[ $key ] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified in save().
+		update_post_meta( $post_id, $key, $value );
 	}
 }

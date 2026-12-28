@@ -62,11 +62,31 @@ if ( ! defined( 'ABSPATH' ) ) {
 						<?php echo esc_html( $side2 ); ?>
 					</span>
 				<?php endif; ?>
-				<?php if ( 1 === $show_comp ) { ?>
+				<?php if ( $show_comp ) { ?>
 					<span class="wpcm-matches-list-col wpcm-matches-list-info">
 						<?php echo esc_html( $comp[1] ); ?>
 					</span>
 					<?php
+				}
+				if ( $show_venue ) {
+					$match_venue = wpcm_get_match_venue( $match->ID );
+					if ( ! empty( $match_venue['name'] ) ) {
+						?>
+					<span class="wpcm-matches-list-col wpcm-matches-list-venue">
+						<?php echo esc_html( $match_venue['name'] ); ?>
+					</span>
+						<?php
+					}
+				}
+				if ( $show_team ) {
+					$match_team = wpcm_get_match_team( $match->ID );
+					if ( ! empty( $match_team[0] ) ) {
+						?>
+					<span class="wpcm-matches-list-col wpcm-matches-list-team">
+						<?php echo esc_html( $match_team[0] ); ?>
+					</span>
+						<?php
+					}
 				}
 				?>
 			</a>

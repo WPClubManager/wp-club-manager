@@ -31,10 +31,10 @@ function wpclubmanager_wp_text_input( $field ) {
 	$field['type']          = isset( $field['type'] ) ? $field['type'] : 'text';
 	$field['maxlength']     = isset( $field['maxlength'] ) ? $field['maxlength'] : '';
 
-	( ! empty( $field['maxlength'] ) ? $maxlength = 'maxlength="' . esc_attr( $field['maxlength'] ) . '"' : $maxlength = '' );
+	$maxlength = ! empty( $field['maxlength'] ) ? ' maxlength="' . esc_attr( $field['maxlength'] ) . '"' : '';
 	echo '<p class="' . esc_attr( $field['id'] ) . '_field ' . esc_attr( $field['wrapper_class'] ) . '">';
 	echo '<label for="' . esc_attr( $field['id'] ) . '">' . wp_kses_post( $field['label'] ) . '</label>';
-	echo '<input type="' . esc_attr( $field['type'] ) . '" class="' . esc_attr( $field['class'] ) . '" name="' . esc_attr( $field['name'] ) . '" id="' . esc_attr( $field['id'] ) . '" value="' . esc_html( $field['value'] ) . '" placeholder="' . esc_attr( $field['placeholder'] ) . '" ' . esc_attr( $maxlength ) . ' /> ';
+	echo '<input type="' . esc_attr( $field['type'] ) . '" class="' . esc_attr( $field['class'] ) . '" name="' . esc_attr( $field['name'] ) . '" id="' . esc_attr( $field['id'] ) . '" value="' . esc_html( $field['value'] ) . '" placeholder="' . esc_attr( $field['placeholder'] ) . '"' . $maxlength . ' /> '; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $maxlength is escaped above.
 
 	if ( ! empty( $field['description'] ) ) {
 

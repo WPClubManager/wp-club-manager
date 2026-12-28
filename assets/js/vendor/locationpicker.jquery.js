@@ -163,16 +163,16 @@
         if (!inputBinding) return;
         var currentLocation = GmUtility.locationFromLatLng(gmapContext.marker.position);
         if (inputBinding.latitudeInput) {
-            inputBinding.latitudeInput.val(currentLocation.latitude).change();
+            inputBinding.latitudeInput.val(currentLocation.latitude).trigger('change');
         }
         if (inputBinding.longitudeInput) {
-            inputBinding.longitudeInput.val(currentLocation.longitude).change();
+            inputBinding.longitudeInput.val(currentLocation.longitude).trigger('change');
         }
         if (inputBinding.radiusInput) {
-            inputBinding.radiusInput.val(gmapContext.radius).change();
+            inputBinding.radiusInput.val(gmapContext.radius).trigger('change');
         }
         if (inputBinding.locationNameInput) {
-            inputBinding.locationNameInput.val(gmapContext.locationName).change();
+            inputBinding.locationNameInput.val(gmapContext.locationName).trigger('change');
         }
     }
     function setupInputListenersInput(inputBinding, gmapContext) {

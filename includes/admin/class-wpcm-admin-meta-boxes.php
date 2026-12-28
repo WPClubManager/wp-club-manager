@@ -88,7 +88,11 @@ class WPCM_Admin_Meta_Boxes {
 	 */
 	public function save_errors() {
 
-		update_option( 'wpclubmanager_meta_box_errors', self::$meta_box_errors );
+		// Only write when there is something to report, so unrelated requests (heartbeat, AJAX)
+		// neither cost a write nor wipe errors waiting to be shown on the next page load.
+		if ( ! empty( self::$meta_box_errors ) ) {
+			update_option( 'wpclubmanager_meta_box_errors', self::$meta_box_errors );
+		}
 	}
 
 	/**
@@ -130,6 +134,11 @@ class WPCM_Admin_Meta_Boxes {
 	public function add_meta_boxes() {
 
 		global $post;
+
+		// add_meta_boxes also fires on the comment edit screen, where there is no post.
+		if ( ! $post instanceof WP_Post ) {
+			return;
+		}
 
 		add_meta_box( 'wpclubmanager-club-parent', __( 'Linked Clubs', 'wp-club-manager' ), 'WPCM_Meta_Box_Club_Parent::output', 'wpcm_club', 'normal', 'high' );
 		add_meta_box( 'wpclubmanager-club-details', __( 'Club Details', 'wp-club-manager' ), 'WPCM_Meta_Box_Club_Details::output', 'wpcm_club', 'normal', 'high' );
@@ -190,7 +199,7 @@ class WPCM_Admin_Meta_Boxes {
 			add_meta_box( 'wpclubmanager-player-users', __( 'Link Player to User', 'wp-club-manager' ), 'WPCM_Meta_Box_Player_Users::output', 'wpcm_player', 'normal', 'high' );
 		}
 		add_meta_box( 'wpclubmanager-player-display', __( 'Player Stats Display', 'wp-club-manager' ), 'WPCM_Meta_Box_Player_Display::output', 'wpcm_player', 'side' );
-		add_meta_box( 'postimagediv', __( 'Player Image' ), 'post_thumbnail_meta_box', 'wpcm_player', 'side' );
+		add_meta_box( 'postimagediv', __( 'Player Image', 'wp-club-manager' ), 'post_thumbnail_meta_box', 'wpcm_player', 'side' );
 		if ( is_club_mode() ) {
 			add_meta_box( 'wpclubmanager-player-roster', __( 'Add Player to Roster', 'wp-club-manager' ), 'WPCM_Meta_Box_Player_Roster::output', 'wpcm_player', 'side' );
 		}
@@ -203,7 +212,7 @@ class WPCM_Admin_Meta_Boxes {
 				'tinymce'       => array( 'resize' => false ),
 			) );
 		}, 'wpcm_staff', 'normal', 'high' );
-		add_meta_box( 'postimagediv', __( 'Staff Image' ), 'post_thumbnail_meta_box', 'wpcm_staff', 'side' );
+		add_meta_box( 'postimagediv', __( 'Staff Image', 'wp-club-manager' ), 'post_thumbnail_meta_box', 'wpcm_staff', 'side' );
 		if ( is_club_mode() ) {
 			add_meta_box( 'wpclubmanager-staff-roster', __( 'Add to Staff Roster', 'wp-club-manager' ), 'WPCM_Meta_Box_Staff_Roster::output', 'wpcm_staff', 'side' );
 		}
@@ -225,7 +234,7 @@ class WPCM_Admin_Meta_Boxes {
 		}
 
 		add_meta_box( 'wpclubmanager-sponsor-link', __( 'Sponsor Details', 'wp-club-manager' ), 'WPCM_Meta_Box_Sponsor_Url::output', 'wpcm_sponsor', 'normal', 'high' );
-		add_meta_box( 'postimagediv', __( 'Sponsor Logo' ), 'post_thumbnail_meta_box', 'wpcm_sponsor', 'side' );
+		add_meta_box( 'postimagediv', __( 'Sponsor Logo', 'wp-club-manager' ), 'post_thumbnail_meta_box', 'wpcm_sponsor', 'side' );
 	}
 
 	/**
@@ -269,7 +278,7 @@ class WPCM_Admin_Meta_Boxes {
 		if ( defined( 'DOING_AUTOSAVE' ) || is_int( wp_is_post_revision( $post ) ) || is_int( wp_is_post_autosave( $post ) ) ) {
 			return;
 		}
-		$nonce = filter_input( INPUT_POST, 'wpclubmanager_meta_nonce', FILTER_UNSAFE_RAW );
+		$nonce = WPCM_Admin_Settings::get_request_var( 'wpclubmanager_meta_nonce' );
 		if ( empty( $nonce ) || ! wp_verify_nonce( sanitize_text_field( $nonce ), 'wpclubmanager_save_data' ) ) {
 			return;
 		}

@@ -15,12 +15,28 @@ global $post;
 
 $played                   = get_post_meta( $post->ID, 'wpcm_played', true );
 $players                  = maybe_unserialize( get_post_meta( $post->ID, 'wpcm_players', true ) );
-$wpcm_player_stats_labels = wpcm_get_preset_labels();
+$wpcm_player_stats_labels = wpcm_get_match_stats_labels();
+$wpcm_match_cards         = wpcm_get_match_cards();
 $subs_not_used            = get_post_meta( $post->ID, '_wpcm_match_subs_not_used', true );
+$count                    = 0;
 
-if ( $played && $players ) {
+if ( $played && is_array( $players ) ) {
 
-	if ( array_key_exists( 'lineup', $players ) && is_array( $players['lineup'] ) ) { ?>
+	$players = wp_parse_args(
+		$players,
+		array(
+			'lineup' => array(),
+			'subs'   => array(),
+		)
+	);
+	if ( ! is_array( $players['subs'] ) ) {
+		$players['subs'] = array();
+	}
+	if ( ! is_array( $subs_not_used ) ) {
+		$subs_not_used = array();
+	}
+
+	if ( is_array( $players['lineup'] ) && $players['lineup'] ) { ?>
 
 		<div class="wpcm-match-stats-start">
 
@@ -40,15 +56,13 @@ if ( $played && $players ) {
 
 						<?php
 						foreach ( $wpcm_player_stats_labels as $key => $val ) {
-							if ( ! in_array( $key, wpcm_exclude_keys(), true ) && 'yes' === get_option( 'wpcm_show_stats_' . $key ) && 'yes' === get_option( 'wpcm_match_show_stats_' . $key ) ) {
-								?>
+							?>
 
 								<th class="<?php echo esc_attr( $key ); ?>"><?php echo esc_html( $val ); ?></th>
 
-								<?php
-							}
+							<?php
 						}
-						if ( ( 'yes' === get_option( 'wpcm_show_stats_greencards' ) && 'yes' === get_option( 'wpcm_match_show_stats_greencards' ) ) || ( 'yes' === get_option( 'wpcm_show_stats_yellowcards' ) && 'yes' === get_option( 'wpcm_match_show_stats_yellowcards' ) ) || ( 'yes' === get_option( 'wpcm_show_stats_blackcards' ) && 'yes' === get_option( 'wpcm_match_show_stats_blackcards' ) ) || ( 'yes' === get_option( 'wpcm_show_stats_redcards' ) && 'yes' === get_option( 'wpcm_match_show_stats_redcards' ) ) ) {
+						if ( $wpcm_match_cards ) {
 							?>
 
 								<th class="notes"><?php esc_html_e( 'Cards', 'wp-club-manager' ); ?></th>
@@ -60,7 +74,6 @@ if ( $played && $players ) {
 				<tbody>
 
 					<?php
-					$count = 0;
 					foreach ( $players['lineup'] as $key => $value ) {
 						++$count;
 
@@ -78,7 +91,7 @@ if ( $played && $players ) {
 
 		<?php
 	}
-	if ( ( array_key_exists( 'subs', $players ) && is_array( $players['subs'] ) ) || is_array( $subs_not_used ) ) {
+	if ( $players['subs'] || $subs_not_used ) {
 		?>
 
 		<div class="wpcm-match-stats-subs">
@@ -99,15 +112,13 @@ if ( $played && $players ) {
 
 						<?php
 						foreach ( $wpcm_player_stats_labels as $key => $val ) {
-							if ( ! in_array( $key, wpcm_exclude_keys(), true ) && 'yes' === get_option( 'wpcm_show_stats_' . $key ) && 'yes' === get_option( 'wpcm_match_show_stats_' . $key ) ) {
-								?>
+							?>
 
 								<th class="<?php echo esc_attr( $key ); ?>"><?php echo esc_html( $val ); ?></th>
 
-								<?php
-							}
+							<?php
 						}
-						if ( ( 'yes' === get_option( 'wpcm_show_stats_greencards' ) && 'yes' === get_option( 'wpcm_match_show_stats_greencards' ) ) || ( 'yes' === get_option( 'wpcm_show_stats_yellowcards' ) && 'yes' === get_option( 'wpcm_match_show_stats_yellowcards' ) ) || ( 'yes' === get_option( 'wpcm_show_stats_blackcards' ) && 'yes' === get_option( 'wpcm_match_show_stats_blackcards' ) ) || ( 'yes' === get_option( 'wpcm_show_stats_redcards' ) && 'yes' === get_option( 'wpcm_match_show_stats_redcards' ) ) ) {
+						if ( $wpcm_match_cards ) {
 							?>
 
 								<th class="notes"><?php esc_html_e( 'Cards', 'wp-club-manager' ); ?></th>
@@ -129,17 +140,14 @@ if ( $played && $players ) {
 						) );
 					}
 
-					if ( is_array( $subs_not_used ) ) {
+					foreach ( $subs_not_used as $key => $value ) {
+						++$count;
 
-						foreach ( $subs_not_used as $key => $value ) {
-							++$count;
-
-							wpclubmanager_get_template( 'single-match/lineup-row.php', array(
-								'key'   => $key,
-								'value' => array(),
-								'count' => $count,
-							) );
-						}
+						wpclubmanager_get_template( 'single-match/lineup-row.php', array(
+							'key'   => $key,
+							'value' => array(),
+							'count' => $count,
+						) );
 					}
 					?>
 

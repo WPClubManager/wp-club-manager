@@ -86,34 +86,24 @@ class WPCM_Meta_Box_Club_Details {
 		if ( ! check_admin_referer( 'wpclubmanager_save_data', 'wpclubmanager_meta_nonce' ) ) {
 			return;
 		}
-		$club_abr = filter_input( INPUT_POST, '_wpcm_club_abbr', FILTER_UNSAFE_RAW );
-		if ( $club_abr ) {
-			update_post_meta( $post_id, '_wpcm_club_abbr', sanitize_text_field( $club_abr ) );
+		$fields = array(
+			'_wpcm_club_abbr',
+			'_wpcm_club_formed',
+			'_wpcm_club_primary_color',
+			'_wpcm_club_secondary_color',
+			'_wpcm_club_website',
+		);
+
+		// Save every field on the form, including emptied ones.
+		foreach ( $fields as $key ) {
+			if ( isset( $_POST[ $key ] ) ) {
+				update_post_meta( $post_id, $key, sanitize_text_field( wp_unslash( $_POST[ $key ] ) ) );
+			}
 		}
 
-		$formed = filter_input( INPUT_POST, '_wpcm_club_formed', FILTER_UNSAFE_RAW );
-		if ( $formed ) {
-			update_post_meta( $post_id, '_wpcm_club_formed', sanitize_text_field( $formed ) );
-		}
-
-		$primary = filter_input( INPUT_POST, '_wpcm_club_primary_color', FILTER_UNSAFE_RAW );
-		if ( $primary ) {
-			update_post_meta( $post_id, '_wpcm_club_primary_color', sanitize_text_field( $primary ) );
-		}
-
-		$secondary = filter_input( INPUT_POST, '_wpcm_club_secondary_color', FILTER_UNSAFE_RAW );
-		if ( $secondary ) {
-			update_post_meta( $post_id, '_wpcm_club_secondary_color', sanitize_text_field( $secondary ) );
-		}
-
-		$website = filter_input( INPUT_POST, '_wpcm_club_website', FILTER_UNSAFE_RAW );
-		if ( $website ) {
-			update_post_meta( $post_id, '_wpcm_club_website', sanitize_text_field( $website ) );
-		}
-
-		$honours = filter_input( INPUT_POST, '_wpcm_club_honours', FILTER_UNSAFE_RAW );
-		if ( $honours ) {
-			update_post_meta( $post_id, '_wpcm_club_honours', sanitize_text_field( $honours ) );
+		// Honours is a textarea shown with nl2br(), so keep its line breaks.
+		if ( isset( $_POST['_wpcm_club_honours'] ) ) {
+			update_post_meta( $post_id, '_wpcm_club_honours', sanitize_textarea_field( wp_unslash( $_POST['_wpcm_club_honours'] ) ) );
 		}
 
 		do_action( 'delete_plugin_transients' );

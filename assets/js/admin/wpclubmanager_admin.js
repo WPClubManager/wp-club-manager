@@ -3,8 +3,8 @@
  */
 jQuery(function($){
 
-	jQuery("body").click(function(){
-		jQuery('.wpcm_error_tip').fadeOut('100', function(){ jQuery(this).remove(); } );
+	jQuery("body").on('click', function(){
+		jQuery('.wpcm_error_tip').fadeOut(100, function(){ jQuery(this).remove(); } );
 	});
 
     // Chosen selects
@@ -30,7 +30,7 @@ jQuery(function($){
 	}
 		   
 
-	jQuery('.wpcm_stats-tabs a').click(function(){
+	jQuery('.wpcm_stats-tabs a').on('click', function(){
 		var t = jQuery(this).attr('href');	
 		jQuery(this).parent().addClass('tabs').siblings('li').removeClass('tabs');
 		jQuery(this).parent().parent().parent().find('.tabs-panel').hide();
@@ -38,7 +38,7 @@ jQuery(function($){
 		return false;
 	});
 
-	jQuery(".wpcm-address").keypress(function(event) {
+	jQuery(".wpcm-address").on('keypress', function(event) {
 		return event.keyCode != 13;
 	});
 

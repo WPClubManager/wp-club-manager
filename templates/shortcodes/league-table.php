@@ -81,6 +81,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 		</tbody>
 	</table>
+	<?php if ( isset( $show_notes ) && $show_notes && ! empty( $notes ) ) { ?>
+		<div class="wpcm-league-table-notes"><?php echo wp_kses_post( wpautop( $notes ) ); ?></div>
+	<?php } ?>
 	<?php if ( isset( $linkpage ) ) { ?>
 		<a href="<?php echo esc_url( get_page_link( $linkpage ) ); ?>" class="wpcm-view-link">
 			<?php echo esc_html( $linktext ); ?>

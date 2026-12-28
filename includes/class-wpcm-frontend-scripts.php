@@ -74,10 +74,10 @@ class WPCM_Frontend_Scripts {
 		wp_enqueue_script( 'wpclubmanager', $frontend_script_path . 'wpclubmanager.js', array( 'jquery' ), WPCM_VERSION, true );
 
 		wp_localize_script( 'wpclubmanager', 'wpclubmanager_L10n', array(
-			'days' => __( 'day', 'wpclubmanager' ),
-			'hrs'  => __( 'hrs', 'wpclubmanager' ),
-			'mins' => __( 'min', 'wpclubmanager' ),
-			'secs' => __( 'sec', 'wpclubmanager' ),
+			'days' => __( 'day', 'wp-club-manager' ),
+			'hrs'  => __( 'hrs', 'wp-club-manager' ),
+			'mins' => __( 'min', 'wp-club-manager' ),
+			'secs' => __( 'sec', 'wp-club-manager' ),
 		));
 
 		// CSS Styles
@@ -146,7 +146,7 @@ class WPCM_Frontend_Scripts {
 				$venue_name = $venue->name;
 				$venue_meta = get_option( 'taxonomy_term_' . $t_id );
 			}
-			if ( $venue_meta && is_array( $venue_meta ) ) {
+			if ( $venue_meta && is_array( $venue_meta ) && isset( $venue_meta['wpcm_address'] ) ) {
 				$address = $venue_meta['wpcm_address'];
 			} else {
 				$address = '';
@@ -165,7 +165,7 @@ class WPCM_Frontend_Scripts {
 					'name'  => $address,
 				),
 			);
-			$data['startDate'] = $post->post_date;
+			$data['startDate'] = get_post_time( 'c', false, $post );
 
 			/**
 			 * Filters the SportsEvent LD+JSON schema.

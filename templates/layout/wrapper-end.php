@@ -38,12 +38,12 @@ switch ( $template ) {
 		echo '</div>';
 		break;
 	case 'twentynineteen':
+		echo '</main>';
 		echo '</section>';
-		echo '</main';
 		break;
 	case 'twentytwenty':
-		echo '</section>';
 		echo '</main>';
+		echo '</section>';
 		break;
 	default:
 		echo '</main></div>';

@@ -25,6 +25,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 					<span class="input-text-wrap">
 						<select class="team" name="wpcm_team" id="post_team">
 							<?php
+							echo '<option value="">' . esc_html__( '— No Change —', 'wp-club-manager' ) . '</option>';
 							foreach ( $teams as $key => $value ) {
 								echo '<option value="' . esc_attr( $value->slug ) . '">' . esc_html( $value->name ) . '</option>';
 							}
@@ -40,6 +41,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 				<span class="input-text-wrap">
 					<select class="team" name="wpcm_comp" id="post_comp">
 						<?php
+						echo '<option value="">' . esc_html__( '— No Change —', 'wp-club-manager' ) . '</option>';
 						foreach ( $comps as $key => $value ) {
 							echo '<option value="' . esc_attr( $value->slug ) . '">' . esc_html( $value->name ) . '</option>';
 						}
@@ -59,6 +61,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 				<span class="input-text-wrap">
 					<select class="team" name="wpcm_season" id="post_season">
 						<?php
+						echo '<option value="">' . esc_html__( '— No Change —', 'wp-club-manager' ) . '</option>';
 						foreach ( $seasons as $key => $value ) {
 							echo '<option value="' . esc_attr( $value->slug ) . '">' . esc_html( $value->name ) . '</option>';
 						}
@@ -73,6 +76,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 				<span class="input-text-wrap">
 					<select class="venue" name="wpcm_venue" id="post_venue">
 						<?php
+						echo '<option value="">' . esc_html__( '— No Change —', 'wp-club-manager' ) . '</option>';
 						foreach ( $venues as $key => $value ) {
 							echo '<option value="' . esc_attr( $value->slug ) . '">' . esc_html( $value->name ) . '</option>';
 						}
@@ -131,12 +135,21 @@ if ( ! defined( 'ABSPATH' ) ) {
 				</thead>
 				<tbody>
 					<tr>
-						<th><?php esc_html_e( 'Score', 'wp-club-manager' ); ?></th>
+						<th><?php 'cricket' === get_option( 'wpcm_sport' ) ? esc_html_e( 'Runs (excluding extras)', 'wp-club-manager' ) : esc_html_e( 'Score', 'wp-club-manager' ); ?></th>
 						<td><input type="text" name="wpcm_goals[total][home]" value="" size="3" /></td>
 						<td><input type="text" name="wpcm_goals[total][away]" value="" size="3" /></td>
 					</tr>
 				</tbody>
 			</table>
+
+			<?php if ( 'cricket' === get_option( 'wpcm_sport' ) ) : ?>
+				<?php // The score the form was filled with, so that saving can tell whether it was changed. ?>
+				<input type="hidden" name="wpcm_filled_goals[home]" value="" />
+				<input type="hidden" name="wpcm_filled_goals[away]" value="" />
+				<?php // Set by the script, to tell a blank score from fields it didn't fill. ?>
+				<input type="hidden" name="wpcm_filled_goals[filled]" value="" />
+				<p class="description"><?php esc_html_e( 'Changing the runs clears the match outcome text.', 'wp-club-manager' ); ?></p>
+			<?php endif; ?>
 
 		</div>
 

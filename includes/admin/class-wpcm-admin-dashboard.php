@@ -18,6 +18,28 @@ if ( ! defined( 'ABSPATH' ) ) {
 class WPCM_Admin_Dashboard {
 
 	/**
+	 * Home and away goal totals for a match, 0 when no score is stored.
+	 *
+	 * Cricket totals are runs plus extras, because the edit screen doesn't save goals for cricket.
+	 *
+	 * @param int $match_id Match ID.
+	 * @return array{home:int,away:int}
+	 */
+	public static function match_goal_totals( $match_id ) {
+		if ( 'cricket' === get_option( 'wpcm_sport' ) ) {
+			$total = wpcm_get_head_to_head_score( $match_id );
+		} else {
+			$goals = maybe_unserialize( get_post_meta( $match_id, 'wpcm_goals', true ) );
+			$total = is_array( $goals ) && isset( $goals['total'] ) && is_array( $goals['total'] ) ? $goals['total'] : array();
+		}
+
+		return array(
+			'home' => isset( $total['home'] ) ? (int) $total['home'] : 0,
+			'away' => isset( $total['away'] ) ? (int) $total['away'] : 0,
+		);
+	}
+
+	/**
 	 * Handles output of the dashboard page in admin.
 	 */
 	public static function output() {
@@ -120,34 +142,41 @@ class WPCM_Admin_Dashboard {
 
 					if ( $matches ) {
 						$statistics     = wpcm_head_to_head_count( $matches );
-						$win_percent    = $statistics['wins'] / $statistics['total'] * 100;
-						$win_percent    = round( $win_percent, 1 ) . '%';
+						// Postponed matches and walkovers aren't counted, so the total can be 0.
+						$win_percent    = $statistics['total'] ? round( $statistics['wins'] / $statistics['total'] * 100, 1 ) . '%' : '';
 						$goals_scored   = 0;
 						$goals_conceded = 0;
+						$biggest_score  = '';
+						$goal_diff      = array();
 						$sep            = get_option( 'wpcm_match_goals_delimiter' );
 						foreach ( $matches as $match ) {
-							$home_club  = get_post_meta( $match->ID, 'wpcm_home_club', true );
-							$wpcm_goals = maybe_unserialize( get_post_meta( $match->ID, 'wpcm_goals', true ) );
-							if ( $default_club === $home_club ) {
-								$goals_scored   += $wpcm_goals['total']['home'];
-								$goals_conceded += $wpcm_goals['total']['away'];
-								$goals_for       = $wpcm_goals['total']['home'];
-								$goals_against   = $wpcm_goals['total']['away'];
-							} else {
-								$goals_scored   += $wpcm_goals['total']['away'];
-								$goals_conceded += $wpcm_goals['total']['home'];
-								$goals_for       = $wpcm_goals['total']['away'];
-								$goals_against   = $wpcm_goals['total']['home'];
+							// Win Percentage leaves these out too. A match postponed after it was played keeps its score.
+							if ( '1' === get_post_meta( $match->ID, '_wpcm_postponed', true ) ) {
+								continue;
 							}
+							$home_club  = get_post_meta( $match->ID, 'wpcm_home_club', true );
+							// A played match without a stored score used to fatal here on PHP 8.
+							$totals     = self::match_goal_totals( $match->ID );
+							if ( (string) $default_club === (string) $home_club ) {
+								$goals_for     = $totals['home'];
+								$goals_against = $totals['away'];
+							} else {
+								$goals_for     = $totals['away'];
+								$goals_against = $totals['home'];
+							}
+							$goals_scored   += $goals_for;
+							$goals_conceded += $goals_against;
 							$goal_diff[ $match->ID ]['id'] = $match->ID;
 							$goal_diff[ $match->ID ]['gd'] = $goals_for - $goals_against;
 							$goal_diff[ $match->ID ]['f']  = $goals_for;
 						}
 						usort( $goal_diff, 'sort_biggest_score' );
-						$goal_diff      = array_reverse( $goal_diff );
-						$biggest_win_id = $goal_diff[0]['id'];
-						$wpcm_goals     = maybe_unserialize( get_post_meta( $biggest_win_id, 'wpcm_goals', true ) );
-						$biggest_score  = $wpcm_goals['total']['home'] . ' ' . $sep . '  ' . $wpcm_goals['total']['away'];
+						$goal_diff = array_reverse( $goal_diff );
+						// The top match is only a win if the club scored more. There may be no matches left, or no wins.
+						if ( $goal_diff && $goal_diff[0]['gd'] > 0 ) {
+							$totals        = self::match_goal_totals( $goal_diff[0]['id'] );
+							$biggest_score = $totals['home'] . ' ' . $sep . '  ' . $totals['away'];
+						}
 					} else {
 						$win_percent    = '';
 						$biggest_score  = '';
@@ -190,15 +219,15 @@ class WPCM_Admin_Dashboard {
 							'field'    => 'term_id',
 						);
 					}
+					// A malformed 'meta_query' here used to replace the default club filter above,
+					// so recent results listed matches between any two clubs.
 					$publish        = array(
 						'post_status' => 'publish',
-						'meta_query'  => array(
-							'key'   => 'wpcm_played',
-							'value' => false,
-						),
 					);
+					// The arguments above list the latest match first. Fixtures need the nearest first.
 					$future         = array(
 						'post_status' => 'future',
+						'order'       => 'ASC',
 					);
 					$played_matches = get_posts( array_merge( $args, $publish ) );
 					$future_matches = get_posts( array_merge( $args, $future ) );
@@ -354,7 +383,7 @@ class WPCM_Admin_Dashboard {
 					}
 
 					// Output
-					include_once 'views/html-admin-page-dashboard.php';
+					include 'views/html-admin-page-dashboard.php';
 
 				} else {
 					// Setup
@@ -420,8 +449,10 @@ class WPCM_Admin_Dashboard {
 							'value' => false,
 						),
 					);
+					// The arguments above list the latest match first. Fixtures need the nearest first.
 					$future         = array(
 						'post_status' => 'future',
+						'order'       => 'ASC',
 					);
 					$played_matches = get_posts( array_merge( $args, $publish ) );
 					$future_matches = get_posts( array_merge( $args, $future ) );

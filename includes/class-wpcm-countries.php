@@ -311,7 +311,7 @@ class WPCM_Countries {
 				if ( $country === $key ) {
 					echo ' selected="selected"';
 				}
-				echo ' value="' . esc_attr( $key ) . '">' . ( $escape ? esc_js( $value ) : $value ) . '</option>'; // phpcs:ignore
+				echo ' value="' . esc_attr( $key ) . '">' . ( $escape ? esc_js( $value ) : esc_html( $value ) ) . '</option>'; // phpcs:ignore
 			endforeach;
 		}
 	}

@@ -85,11 +85,16 @@ class WPCM_Shortcode_Player_Gallery {
 
 		if ( false === $output ) {
 
-			$selected_players = wpcm_get_roster_post_ids( $id, '_wpcm_roster_players' );
-			$seasons          = get_the_terms( $id, 'wpcm_season' );
-			$season           = $seasons[0]->term_id;
-			$teams            = get_the_terms( $id, 'wpcm_team' );
-			$team             = $teams[0]->term_id;
+			if ( is_club_mode() ) {
+				$selected_players = wpcm_get_roster_post_ids( $id, '_wpcm_roster_players' );
+				$seasons          = get_the_terms( $id, 'wpcm_season' );
+				$season           = is_array( $seasons ) ? $seasons[0]->term_id : 0;
+				$teams            = get_the_terms( $id, 'wpcm_team' );
+				$team             = is_array( $teams ) ? $teams[0]->term_id : 0;
+			} else {
+				$season = 0;
+				$team   = 0;
+			}
 
 			$player_stats_labels = wpcm_get_player_stats_labels();
 
@@ -101,11 +106,28 @@ class WPCM_Shortcode_Player_Gallery {
 				'tax_query'      => array(), // phpcs:ignore
 				'numposts'       => $limit,
 				'posts_per_page' => -1,
-				'orderby'        => 'meta_value_num',
-				'meta_key'       => 'wpcm_number',
 				'order'          => $order,
-				'post__in'       => $selected_players,
 			);
+
+			if ( is_club_mode() ) {
+				$query_args['post__in'] = $selected_players;
+			} elseif ( '' !== (string) $id ) {
+				// League mode: filter strictly by club. Players without a club
+				// meta belong to no club and must not appear in another club's gallery.
+				$query_args['meta_query'] = array( // phpcs:ignore
+					array(
+						'key'   => '_wpcm_player_club',
+						'value' => $id,
+					),
+				);
+			}
+
+			if ( 'name' === $orderby ) {
+				// 'name' sorts alphabetically by displayed title, not URL slug.
+				$query_args['orderby'] = 'title';
+			} elseif ( 'menu_order' === $orderby ) {
+				$query_args['orderby'] = 'menu_order';
+			}
 
 			if ( $position ) {
 				$query_args['tax_query'][] = array(
@@ -116,6 +138,29 @@ class WPCM_Shortcode_Player_Gallery {
 			}
 
 			$players = get_posts( $query_args );
+
+			// When ordering by squad number, sort in PHP so players without a
+			// number are included and appear after the numbered players (by name).
+			if ( 'number' === $orderby && $players ) {
+				$squad_numbers = array();
+				foreach ( $players as $player ) {
+					$squad_numbers[ $player->ID ] = get_post_meta( $player->ID, 'wpcm_number', true );
+				}
+				usort( $players, function ( $a, $b ) use ( $squad_numbers, $order ) {
+					$na = $squad_numbers[ $a->ID ];
+					$nb = $squad_numbers[ $b->ID ];
+					$ha = '' !== $na;
+					$hb = '' !== $nb;
+					if ( $ha !== $hb ) {
+						return $ha ? -1 : 1;
+					}
+					if ( $ha ) {
+						$diff = (int) $na - (int) $nb;
+						return 'DESC' === $order ? -$diff : $diff;
+					}
+					return strcmp( $a->post_title, $b->post_title );
+				} );
+			}
 
 			if ( $players ) {
 
@@ -146,16 +191,11 @@ class WPCM_Shortcode_Player_Gallery {
 					$player_details[ $player->ID ]['title'] = apply_filters( 'wpclubmanager_player_gallery_title', $title_html, $url, $player_title );
 
 					if ( array_key_exists( $orderby, $player_stats_labels ) ) {
-						if ( $team ) {
-							if ( $season ) {
-								$player_details[ $player->ID ][ $orderby ] = $player_stats[ $team ][ $season ]['total'][ $orderby ];
-							} else {
-								$player_details[ $player->ID ][ $orderby ] = $player_stats[ $team ][0]['total'][ $orderby ];
-							}
-						} elseif ( $season ) {
-								$player_details[ $player->ID ][ $orderby ] = $player_stats[0][ $season ]['total'][ $orderby ];
-						} else {
-							$player_details[ $player->ID ][ $orderby ] = $player_stats[0][0]['total'][ $orderby ];
+						$player_details[ $player->ID ][ $orderby ] = $player_stats[ $team ][ $season ]['total'][ $orderby ] ?? 0;
+
+						// The template shows the average rating, which needs appearances.
+						if ( 'rating' === $orderby ) {
+							$player_details[ $player->ID ]['appearances'] = $player_stats[ $team ][ $season ]['total']['appearances'] ?? 0;
 						}
 					}
 				}
@@ -189,9 +229,8 @@ class WPCM_Shortcode_Player_Gallery {
 				$output = ob_get_clean();
 				wp_reset_postdata();
 
-				if ( 'no' === $disable_cache ) {
+				if ( 'no' === $disable_cache && 'widget' !== $type ) {
 					set_transient( $transient_name, $output, 4 * WEEK_IN_SECONDS );
-					do_action( 'update_plugin_transient_keys', $transient_name );
 				}
 			}
 		}

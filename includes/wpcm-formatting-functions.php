@@ -121,24 +121,32 @@ if ( ! function_exists( 'wpcm_array_filter_checked' ) ) {
  * @return int
  */
 function wpcm_let_to_num( $size ) {
-	$l   = substr( $size, -1 );
-	$ret = substr( $size, 0, -1 );
-	switch ( strtoupper( $l ) ) {
+	$size = trim( (string) $size );
+	$l    = strtoupper( substr( $size, -1 ) );
+
+	if ( ! in_array( $l, array( 'P', 'T', 'G', 'M', 'K' ), true ) ) {
+		// Plain bytes, or -1 for no limit.
+		return (int) $size;
+	}
+
+	$ret = (int) substr( $size, 0, -1 );
+
+	// Each unit falls through to the smaller ones below it.
+	switch ( $l ) {
 		case 'P':
 			$ret *= 1024;
-			break;
+			// no break.
 		case 'T':
 			$ret *= 1024;
-			break;
+			// no break.
 		case 'G':
 			$ret *= 1024;
-			break;
+			// no break.
 		case 'M':
 			$ret *= 1024;
-			break;
+			// no break.
 		case 'K':
 			$ret *= 1024;
-			break;
 	}
 	return $ret;
 }
@@ -238,6 +246,31 @@ function wpcm_dropdown_taxonomies( $args = array() ) {
 	$get_terms_args = $args;
 	unset( $get_terms_args['name'] );
 
+	// When ordering by a meta value with the default meta_value_num orderby,
+	// convert to a LEFT-JOIN meta_query so that terms created outside wp-admin
+	// (REST, importers, WP-CLI) that have no tax_position meta are still
+	// included in the list.  Only do this when the caller hasn't supplied a
+	// custom orderby, so we never overwrite caller-supplied sorting.
+	if ( ! empty( $get_terms_args['meta_key'] ) && empty( $get_terms_args['meta_query'] )
+		&& 'meta_value_num' === $get_terms_args['orderby'] ) {
+		$meta_key = $get_terms_args['meta_key'];
+		unset( $get_terms_args['meta_key'] );
+		unset( $get_terms_args['meta_compare'] );
+		$get_terms_args['meta_query'] = array(
+			'relation'       => 'OR',
+			'position_order' => array(
+				'key'     => $meta_key,
+				'type'    => 'NUMERIC',
+				'compare' => 'EXISTS',
+			),
+			array(
+				'key'     => $meta_key,
+				'compare' => 'NOT EXISTS',
+			),
+		);
+		$get_terms_args['orderby'] = 'position_order';
+	}
+
 	$terms = get_terms( $get_terms_args );
 	$name  = ( $args['name'] ) ? $args['name'] : $args['taxonomy'];
 	$id    = ( $args['id'] ) ? $args['id'] : $name;
@@ -260,9 +293,10 @@ function wpcm_dropdown_taxonomies( $args = array() ) {
 	$chosen = $args['chosen'];
 	unset( $args['chosen'] );
 
-	sprintf( '<input type="hidden" name="tax_input[%s][]" value="0">', esc_attr( $args['taxonomy'] ) );
+	$attribute = (string) $attribute;
+	$selected  = ( false !== strpos( $attribute, 'multiple' ) ) ? (array) $selected : $selected;
 
-	if ( $terms ) :
+	if ( $terms && ! is_wp_error( $terms ) ) :
 
 		printf( '<select name="%s" class="postform %s" %s>', esc_attr( $name ), esc_attr( $class . ( $chosen ? ' chosen_select' : '' ) ), ( null !== $placeholder ? 'data-placeholder="' . esc_html( $placeholder ) . '" ' : '' ) . esc_html( $attribute ) );
 
@@ -350,9 +384,16 @@ function wpcm_form_dropdown( $name, $arr = array(), $selected = null, $atts = nu
  */
 function get_age( $p_str_date ) {
 
-	list($y, $m, $d) = explode( '-', $p_str_date );
+	// No date of birth: show nothing rather than fatal on PHP 8.
+	if ( ! is_string( $p_str_date ) || ! preg_match( '/^(\d{4})-(\d{1,2})-(\d{1,2})/', $p_str_date, $parts ) ) {
+		return '';
+	}
 
-	return( gmdate( 'md' ) < $m . $d ? gmdate( 'Y' ) - $y - 1 : gmdate( 'Y' ) - $y );
+	$y = (int) $parts[1];
+	$m = str_pad( $parts[2], 2, '0', STR_PAD_LEFT );
+	$d = str_pad( $parts[3], 2, '0', STR_PAD_LEFT );
+
+	return( wp_date( 'md' ) < $m . $d ? (int) wp_date( 'Y' ) - $y - 1 : (int) wp_date( 'Y' ) - $y );
 }
 
 /**
@@ -385,8 +426,9 @@ function compare_dates( $a, $b ) {
  * @return mixed
  */
 function wpcm_divide( $a, $b ) {
-	if ( 0 !== $b ) {
-		$result = $a / $b;
+	// Stats values are floats or numeric strings, so 0.0 and '0' count as zero.
+	if ( is_numeric( $b ) && 0.0 !== (float) $b ) {
+		$result = ( is_numeric( $a ) ? $a : 0 ) / $b;
 	} else {
 		$result = 0;
 	}

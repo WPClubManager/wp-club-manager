@@ -33,7 +33,11 @@ class WPCM_Blocks {
 		add_action( 'init', array( __CLASS__, 'register_blocks' ) );
 
 		add_filter( 'block_categories_all', array( __CLASS__, 'register_category' ), 10, 2 );
-		add_filter( 'block_categories', array( __CLASS__, 'register_category' ), 10, 2 );
+
+		// WordPress before 5.8 only has the post-specific filter. Later versions run both in the post editor.
+		if ( ! class_exists( 'WP_Block_Editor_Context' ) ) {
+			add_filter( 'block_categories', array( __CLASS__, 'register_category' ), 10, 2 );
+		}
 	}
 
 	/**
@@ -44,6 +48,12 @@ class WPCM_Blocks {
 	 * @return array[]
 	 */
 	public static function register_category( $categories, $context = null ) {
+		$categories = (array) $categories;
+
+		if ( in_array( 'wp-club-manager', wp_list_pluck( $categories, 'slug' ), true ) ) {
+			return $categories;
+		}
+
 		return array_merge(
 			$categories,
 			array(

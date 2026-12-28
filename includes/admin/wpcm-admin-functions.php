@@ -18,7 +18,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  * @return array
  */
 function wpcm_get_screen_ids() {
-	$wpcm_screen_id = strtolower( __( 'club-manager', 'wpclubmanager' ) );
+	$wpcm_screen_id = strtolower( __( 'club-manager', 'wp-club-manager' ) );
 
 	return apply_filters( 'wpclubmanager_screen_ids', array(
 		'toplevel_page_' . $wpcm_screen_id,

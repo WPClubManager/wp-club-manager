@@ -50,66 +50,74 @@ class WPCM_Geocoder {
 	 */
 	public function __construct( $address ) {
 
-		$address = rawurlencode( $address );
-
-		$geocoder = get_option( 'wpcm_map_select', 'google' );
+		$address  = trim( (string) $address );
+		$geocoder = (string) get_option( 'wpcm_map_select', 'google' );
 
 		$geocoding_method = $geocoder . '_geocode';
 
+		if ( '' === $address || ! in_array( $geocoder, array( 'google', 'osm' ), true ) ) {
+			return;
+		}
+
+		// Cache lookups: the venue screen and the map shortcode geocode on
+		// every load, which would otherwise be one API call per page view.
+		$cache_key = 'wpcm_geocode_' . md5( $geocoder . '|' . $address );
+		$cached    = get_transient( $cache_key );
+
+		if ( is_array( $cached ) && isset( $cached['lat'], $cached['lng'] ) ) {
+			$this->lat = $cached['lat'];
+			$this->lng = $cached['lng'];
+			return;
+		}
+
 		try {
 
-			$location = (object) $this->$geocoding_method( $address );
+			$location   = (object) $this->$geocoding_method( rawurlencode( $address ) );
+			$expiration = MONTH_IN_SECONDS;
 
 		} catch ( Exception $e ) {
 			// failed
-			$location = $this->not_found;
+			$location   = (object) $this->not_found;
+			$expiration = HOUR_IN_SECONDS;
 		}
 
 		$this->lat = $location->lat;
 		$this->lng = $location->lng;
+
+		set_transient(
+			$cache_key,
+			array(
+				'lat' => $this->lat,
+				'lng' => $this->lng,
+			),
+			$expiration
+		);
 	}
 
 	/**
-	 * Used by geocoders to make requests via curl or file_get_contents
+	 * Fetch a URL through the WordPress HTTP API.
 	 *
 	 * @param string $url
 	 *
-	 * @return bool|string
-	 * @throws Exception
+	 * @return string
+	 * @throws Exception When the request fails.
 	 */
 	private function get_url( $url ) {
-		$referer = get_site_url();
-
-		if ( in_array( 'curl', get_loaded_extensions(), true ) ) {
-			/* try curl */
-			$ch = curl_init(); // phpcs:ignore WordPress.WP.AlternativeFunctions
-
-			curl_setopt( $ch, CURLOPT_AUTOREFERER, true ); // phpcs:ignore WordPress.WP.AlternativeFunctions
-			curl_setopt( $ch, CURLOPT_HEADER, 0 ); // phpcs:ignore WordPress.WP.AlternativeFunctions
-			curl_setopt( $ch, CURLOPT_RETURNTRANSFER, 1 ); // phpcs:ignore WordPress.WP.AlternativeFunctions
-			curl_setopt( $ch, CURLOPT_REFERER, $referer ); // phpcs:ignore WordPress.WP.AlternativeFunctions
-			curl_setopt( $ch, CURLOPT_URL, $url ); // phpcs:ignore WordPress.WP.AlternativeFunctions
-			curl_setopt( $ch, CURLOPT_FOLLOWLOCATION, true ); // phpcs:ignore WordPress.WP.AlternativeFunctions
-
-			$data = curl_exec( $ch ); // phpcs:ignore WordPress.WP.AlternativeFunctions
-			curl_close( $ch ); // phpcs:ignore WordPress.WP.AlternativeFunctions
-
-			return $data;
-		} elseif ( ini_get( 'allow_url_fopen' ) ) {
-			/* try file get contents */
-
-			$opts    = array(
-				'http' => array(
-					'header' => array( "Referer: $referer\r\n" ),
+		$response = wp_remote_get(
+			$url,
+			array(
+				'timeout' => 10,
+				'headers' => array(
+					'Referer' => get_site_url(),
 				),
-			);
-			$context = stream_context_create( $opts );
+			)
+		);
 
-			return file_get_contents( $url, false, $context );
+		if ( is_wp_error( $response ) ) {
+			throw new Exception( esc_html( 'Could not get url: ' . $url ) );
 		}
 
-		$error_msg = 'Could not get url: ' . $url;
-		throw new Exception( esc_html( $error_msg ) );
+		return (string) wp_remote_retrieve_body( $response );
 	}
 
 	/**
@@ -131,11 +139,14 @@ class WPCM_Geocoder {
 		$json = json_decode( $json );
 
 		/* found location */
-		if ( 'OK' === $json->status ) {
+		if ( is_object( $json ) && isset( $json->status ) && 'OK' === $json->status && isset( $json->results[0]->geometry->location ) ) {
 
 			$location = $json->results[0]->geometry->location;
 
-			return (object) $location;
+			return (object) array(
+				'lat' => (float) $location->lat,
+				'lng' => (float) $location->lng,
+			);
 		}
 
 		throw new Exception( 'No Address Found' );
@@ -145,7 +156,8 @@ class WPCM_Geocoder {
 	 * OpenStreetMap geocoder Nominatim (https://nominatim.openstreetmap.org/)
 	 *
 	 * @param string $address    the urlencoded address to look up
-	 * @return varies object from API or null (failed)
+	 * @return object
+	 * @throws Exception
 	 */
 	private function osm_geocode( $address ) {
 		$geocode_url  = 'https://nominatim.openstreetmap.org/?format=json&limit=1&q=';
@@ -153,9 +165,13 @@ class WPCM_Geocoder {
 		$json         = $this->get_url( $geocode_url );
 		$json         = json_decode( $json );
 
+		if ( ! is_array( $json ) || ! isset( $json[0]->lat, $json[0]->lon ) ) {
+			throw new Exception( 'No Address Found' );
+		}
+
 		return (object) array(
-			'lat' => $json[0]->lat,
-			'lng' => $json[0]->lon,
+			'lat' => (float) $json[0]->lat,
+			'lng' => (float) $json[0]->lon,
 		);
 	}
 }

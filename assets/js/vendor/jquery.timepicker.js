@@ -427,7 +427,7 @@
       }
   
       if (
-        $.type(settings.timeFormat) === "string" &&
+        typeof settings.timeFormat === "string" &&
         settings.timeFormat.match(/[gh]/)
       ) {
         settings._twelveHourTime = true;
@@ -511,7 +511,7 @@
           settings.noneOption = settings.useSelect ? "Time..." : "None";
         }
   
-        if ($.isArray(settings.noneOption)) {
+        if (Array.isArray(settings.noneOption)) {
           for (var i in settings.noneOption) {
             if (parseInt(i, 10) == i) {
               var noneElement = _generateNoneElement(
@@ -561,7 +561,7 @@
   
       if (
         end === _ONE_DAY - 1 &&
-        $.type(settings.timeFormat) === "string" &&
+        typeof settings.timeFormat === "string" &&
         settings.show2400
       ) {
         // show a 24:00 option when using military time
@@ -703,7 +703,7 @@
         label = optionValue;
         value = '';
       } else {
-        $.error("Invalid noneOption value");
+        throw new Error("Invalid noneOption value");
       }
   
       if (useSelect) {
@@ -745,8 +745,8 @@
       }
   
       methods.hide();
-      $(document).unbind(".ui-timepicker");
-      $(window).unbind(".ui-timepicker");
+      $(document).off(".ui-timepicker");
+      $(window).off(".ui-timepicker");
     }
   
     function _hideKeyboard(self) {
@@ -1157,7 +1157,7 @@
         return null;
       }
   
-      if ($.type(settings.timeFormat) === "function") {
+      if (typeof settings.timeFormat === "function") {
         return settings.timeFormat(time);
       }
   
@@ -1323,7 +1323,7 @@
       } else if (typeof method === "object" || !method) {
         return methods.init.apply(this, arguments);
       } else {
-        $.error("Method " + method + " does not exist on jQuery.timepicker");
+        throw new Error("Method " + method + " does not exist on jQuery.timepicker");
       }
     };
   

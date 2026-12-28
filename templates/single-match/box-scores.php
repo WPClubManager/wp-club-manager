@@ -16,6 +16,20 @@ global $post;
 $sport     = get_option( 'wpcm_sport' );
 $sep       = get_option( 'wpcm_match_goals_delimiter' );
 $intgoals  = maybe_unserialize( get_post_meta( $post->ID, 'wpcm_goals', true ) );
+if ( ! is_array( $intgoals ) ) {
+	$intgoals = array();
+}
+if ( ! isset( $intgoals['total'] ) || ! is_array( $intgoals['total'] ) ) {
+	$intgoals['total'] = array();
+}
+$intgoals['total'] = wp_parse_args(
+	$intgoals['total'],
+	array(
+		'home' => '',
+		'away' => '',
+	)
+);
+$hide_score = 'yes' === get_option( 'wpcm_hide_scores' ) && ! is_user_logged_in();
 $played    = get_post_meta( $post->ID, 'wpcm_played', true );
 $home_club = get_post_meta( $post->ID, 'wpcm_home_club', true );
 $away_club = get_post_meta( $post->ID, 'wpcm_away_club', true );
@@ -116,7 +130,7 @@ if ( in_array( $sport, $sports, true ) ) {
 						}
 					}
 					?>
-					<td><?php echo esc_html( $intgoals['total']['home'] ); ?></td>
+					<td><?php echo esc_html( $hide_score ? __( 'x', 'wp-club-manager' ) : $intgoals['total']['home'] ); ?></td>
 				</tr>
 				<tr>
 					<td><?php echo esc_html( get_the_title( $away_club ) ); ?></td>
@@ -171,7 +185,7 @@ if ( in_array( $sport, $sports, true ) ) {
 						}
 					}
 					?>
-					<td><?php echo esc_html( $intgoals['total']['away'] ); ?></td>
+					<td><?php echo esc_html( $hide_score ? __( 'x', 'wp-club-manager' ) : $intgoals['total']['away'] ); ?></td>
 				</tr>
 			</tbody>
 		</table>

@@ -22,11 +22,12 @@
             select.hide();
 
             //Insert new HTML for a text input and a button to trigger the dropdown
-            select.before('<div>' +
-                '<span class="ui-combobox">' +
-                '<input type="hidden" class="insertedInput" id="' + id + '" name="' + name + '" value="' + selectedValue + '">' +
-                '<input type="text" id="' + textInputId + '" class="ui-combobox-input" value="' + selectedText + '">' +
-                '</span></div>');
+            // Set attributes and values through jQuery, never by concatenating HTML: option
+            // text comes from saved data (referee names from imports), so a quote would break
+            // the markup and crafted text would run as script.
+            var hiddenInput = $('<input type="hidden" class="insertedInput">').attr({ id: id, name: name }).val(selectedValue),
+                textInput = $('<input type="text" class="ui-combobox-input">').attr('id', textInputId).val(selectedText);
+            select.before($('<div>').append($('<span class="ui-combobox">').append(hiddenInput, textInput)));
 
             //Remove the the id and name from the original select since they are now on the hidden input so that posted forms will get the correct value
             select.removeAttr('id', null)
@@ -46,7 +47,7 @@
                 select: function (event, ui) {
                     //For some reason selecting a value doesn't automatically trigger the change event on the input, so trigger it here
                     this.value = ui.item.value;
-                    var option = $(select).find('option').filter(function () { return $(this).html() == ui.item.value; }).first()
+                    var option = $(select).find('option').filter(function () { return $(this).text() == ui.item.value; }).first()
                     var selectValue = option.val();
                     
                     //set the value of the hidden input to the option value that matches the selected autocomplete value
@@ -56,7 +57,7 @@
             })
             .on('change', function() {
                 var value = $(this).val();
-                var option = $(select).find('option').filter(function () { return $(this).html() == value; }).first()
+                var option = $(select).find('option').filter(function () { return $(this).text() == value; }).first()
 
 								//If no matching option is found in the select list, then set the hidden input to the entered value
 								if(!option.length){
@@ -90,7 +91,7 @@
             
             //If maximum length is required
             if (options.maxLength>0) {
-				$(textInputSelector).keyup(function () {
+				$(textInputSelector).on('keyup', function () {
 					if($(this).val().length>options.maxLength) {
 						var TempVal=$(this).val();
 						$(this).data('val', TempVal.substring(0,options.maxLength));
@@ -106,7 +107,7 @@
                 var text = $(this).find("option:selected").text();
                 
                 //find the option that matches the value
-                var option = $(select).find('option').filter(function () { return $(this).html() == text }).first()
+                var option = $(select).find('option').filter(function () { return $(this).text() == text }).first()
                 hiddenInput.val(selectedValue);
                 $(textInputSelector).val(option.text());  //set the visible textbox to the value of the options text
                 hiddenInput.trigger('change');
@@ -129,7 +130,7 @@
             // });
 
             //Attach an event to expand the select list if the user presses Alt + DownArrow
-            $(textInputSelector).keydown(function (event) {
+            $(textInputSelector).on('keydown', function (event) {
                 var list = $(this).parent().parent().next();
 
                 if (event.which === 40 && event.altKey) {
@@ -151,7 +152,7 @@
 
             //Attach an event to close the list after a selection is made
             var list = select.prev().first().find(".ui-combobox-list");
-            list.change(function () {
+            list.on('change', function () {
                 $(this).hide();
             });
 

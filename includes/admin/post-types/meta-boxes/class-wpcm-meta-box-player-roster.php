@@ -58,22 +58,25 @@ class WPCM_Meta_Box_Player_Roster {
 			return;
 		}
 
-		$player_id = filter_input( INPUT_POST, 'add_to_roster', FILTER_VALIDATE_INT );
+		$player_id = isset( $_POST['add_to_roster'] ) ? absint( wp_unslash( $_POST['add_to_roster'] ) ) : 0;
 		if ( $player_id ) {
 
-			$players = (array) maybe_unserialize( get_post_meta( $player_id, '_wpcm_roster_players', true ) );
+			// Stored IDs may be strings, and an empty roster unserializes to array( '' ).
+			$players = array_filter( (array) maybe_unserialize( get_post_meta( $player_id, '_wpcm_roster_players', true ) ) );
 
-			if ( ! in_array( $post_id, $players, true ) ) {
+			if ( ! in_array( (int) $post_id, array_map( 'intval', $players ), true ) ) {
 				array_push( $players, intval( $post_id ) );
-				update_post_meta( $player_id, '_wpcm_roster_players', maybe_serialize( $players ) );
+				update_post_meta( $player_id, '_wpcm_roster_players', maybe_serialize( array_values( $players ) ) );
 
-				$seasons = wp_get_post_terms( $player_id, 'wpcm_season' );
-				$season  = $seasons[0]->term_id;
-				wp_set_post_terms( $post_id, $season, 'wpcm_season', true );
+				$seasons = wp_get_post_terms( $player_id, 'wpcm_season', array( 'fields' => 'ids' ) );
+				if ( ! empty( $seasons ) && is_array( $seasons ) ) {
+					wp_set_post_terms( $post_id, array( $seasons[0] ), 'wpcm_season', true );
+				}
 
-				$teams = wp_get_post_terms( $player_id, 'wpcm_team' );
-				$team  = $teams[0]->term_id;
-				wp_set_post_terms( $post_id, $team, 'wpcm_team', true );
+				$teams = wp_get_post_terms( $player_id, 'wpcm_team', array( 'fields' => 'ids' ) );
+				if ( ! empty( $teams ) && is_array( $teams ) ) {
+					wp_set_post_terms( $post_id, array( $teams[0] ), 'wpcm_team', true );
+				}
 			}
 		}
 	}

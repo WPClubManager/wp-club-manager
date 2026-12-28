@@ -39,9 +39,10 @@ if ( ! defined( 'ABSPATH' ) ) {
 				<span class="title"><?php esc_html_e( 'Club', 'wp-club-manager' ); ?></span>
 				<span class="input-text-wrap">
 					<select class="player_club" name="_wpcm_player_club" id="post_club">
+						<option value=""><?php esc_html_e( 'None', 'wp-club-manager' ); ?></option>
 						<?php
 						foreach ( $clubs as $key => $value ) {
-							echo '<option value="' . esc_attr( $value->post_name ) . '">' . esc_html( $value->post_title ) . '</option>';
+							echo '<option value="' . esc_attr( $value->ID ) . '">' . esc_html( $value->post_title ) . '</option>';
 						}
 						?>
 					</select>

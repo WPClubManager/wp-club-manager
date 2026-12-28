@@ -126,6 +126,9 @@ class WPCM_Standings_Widget extends WPCM_Widget {
 			}
 			$sanitized_key = sanitize_key( $key );
 			if ( '-1' !== (string) $value && '' !== $sanitized_key ) {
+				// Quotes and brackets would end the attribute or the shortcode early.
+				// The template escapes without double encoding, so entities display as typed.
+				$value           = str_replace( array( '"', '[', ']' ), array( '&quot;', '&#91;', '&#93;' ), (string) $value );
 				$options_string .= ' ' . $sanitized_key . '="' . $value . '"';
 			}
 		}

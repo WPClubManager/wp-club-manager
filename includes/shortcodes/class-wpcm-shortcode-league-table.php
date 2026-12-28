@@ -33,9 +33,16 @@ class WPCM_Shortcode_League_Table {
 		$abbr      = ( isset( $atts['abbr'] ) ? $atts['abbr'] : 0 );
 		$thumb     = ( isset( $atts['thumb'] ) ? $atts['thumb'] : 1 );
 		$link_club = ( isset( $atts['link_club'] ) ? $atts['link_club'] : 1 );
-		$type      = ( isset( $atts['type'] ) ? $atts['type'] : '' );
-		$notes     = ( isset( $atts['notes'] ) ? $atts['notes'] : 0 );
-		$columns   = ( isset( $atts['columns'] ) ? $atts['columns'] : get_option( 'wpcm_standings_columns_display' ) );
+		$type = ( isset( $atts['type'] ) ? $atts['type'] : '' );
+		// show_notes takes precedence; fall back to legacy notes attribute from widget/block.
+		if ( isset( $atts['show_notes'] ) ) {
+			$show_notes = $atts['show_notes'];
+		} elseif ( isset( $atts['notes'] ) ) {
+			$show_notes = ( '' !== (string) $atts['notes'] && '0' !== (string) $atts['notes'] ) ? 1 : 0;
+		} else {
+			$show_notes = 1;
+		}
+		$columns = ( isset( $atts['columns'] ) ? $atts['columns'] : get_option( 'wpcm_standings_columns_display' ) );
 		$linktext  = ( isset( $atts['linktext'] ) ? $atts['linktext'] : '' );
 		$linkpage  = ( isset( $atts['linkpage'] ) ? $atts['linkpage'] : '' );
 
@@ -54,13 +61,14 @@ class WPCM_Shortcode_League_Table {
 		if ( '' === $link_club && 'widget' !== $type ) {
 			$link_club = 1;
 		}
-		if ( '' === $notes ) {
-			$notes = 0;
-		}
-
 		$disable_cache = get_option( 'wpcm_disable_cache' );
 		if ( 'no' === $disable_cache && 'widget' !== $type ) {
-			$transient_name = WPCM_Cache_Helper::create_plugin_transient_name( $atts, 'league_table' );
+			// Key the cache on names and values: thumb="0" and link_club="0" must not share an entry.
+			$cache_atts = array();
+			foreach ( (array) $atts as $att_key => $att_value ) {
+				$cache_atts[] = $att_key . '=' . ( is_scalar( $att_value ) ? $att_value : wp_json_encode( $att_value ) );
+			}
+			$transient_name = WPCM_Cache_Helper::create_plugin_transient_name( $cache_atts, 'league_table' );
 			$output         = get_transient( $transient_name );
 		} else {
 			$output = false;
@@ -77,33 +85,58 @@ class WPCM_Shortcode_League_Table {
 			$seasons        = get_the_terms( $id, 'wpcm_season' );
 			$season         = is_array( $seasons ) ? $seasons[0]->term_id : null;
 			$manual_stats   = (array) maybe_unserialize( get_post_meta( $id, '_wpcm_table_stats', true ) );
-			$selected_clubs = (array) maybe_unserialize( get_post_meta( $id, '_wpcm_table_clubs', true ) );
+			$saved_clubs    = maybe_unserialize( get_post_meta( $id, '_wpcm_table_clubs', true ) );
+			$selected_clubs = (array) $saved_clubs;
 
-			$columns = explode( ',', $columns );
+			$stats_labels = wpcm_get_preset_labels( 'standings', 'label' );
+
+			// Trim hand typed lists ("p, w, pts") and drop columns the sport does not have.
+			$columns = array_values( array_filter( array_map( 'trim', explode( ',', (string) $columns ) ), function ( $column ) use ( $stats_labels ) {
+				return array_key_exists( $column, $stats_labels );
+			} ) );
 			$order   = get_option( 'wpcm_standings_order' );
 			$notes   = get_post_meta( $id, '_wpcm_table_notes', true );
 
-			$args  = array(
+			$args = array(
 				'post_type'      => 'wpcm_club',
 				'tax_query'      => array(), // phpcs:ignore
 				'numberposts'    => -1,
 				'posts_per_page' => -1,
 				'post__in'       => $selected_clubs,
 			);
+
+			// A table saved with no clubs stores an empty array. WP_Query ignores an
+			// empty post__in and would list every club on the site, so list the
+			// competition and season's clubs instead, as the admin screen does.
+			if ( array() === $saved_clubs && is_array( $comps ) ) {
+				unset( $args['post__in'] );
+				$args['tax_query'][] = array(
+					'taxonomy' => 'wpcm_comp',
+					'field'    => 'term_id',
+					'terms'    => $comp,
+				);
+				if ( $season ) {
+					$args['tax_query'][] = array(
+						'taxonomy' => 'wpcm_season',
+						'field'    => 'term_id',
+						'terms'    => $season,
+					);
+				}
+			}
+
 			$clubs = get_posts( $args );
 
 			$size = count( $clubs );
 
 			foreach ( $clubs as $club ) {
 
-				$auto_stats       = get_wpcm_club_auto_stats( $club->ID, $comp, $season );
-				$club->wpcm_stats = $auto_stats;
-				if ( array_key_exists( $club->ID, $manual_stats ) ) {
-					$club->wpcm_manual_stats = $manual_stats[ $club->ID ];
-					$club->wpcm_auto_stats   = $auto_stats;
-					$total_stats             = get_wpcm_table_total_stats( $club->ID, $comp, $season, $manual_stats[ $club->ID ] );
-					$club->wpcm_stats        = $total_stats;
-				}
+				// Every club goes through the totals so derived columns (PCT, AFL
+				// percentage) are calculated even without a manual row.
+				$club_manual             = array_key_exists( $club->ID, $manual_stats ) && is_array( $manual_stats[ $club->ID ] ) ? $manual_stats[ $club->ID ] : array();
+				$auto_stats              = get_wpcm_club_auto_stats( $club->ID, $comp, $season );
+				$club->wpcm_manual_stats = $club_manual;
+				$club->wpcm_auto_stats   = $auto_stats;
+				$club->wpcm_stats        = get_wpcm_table_total_stats( $club->ID, $comp, $season, $club_manual );
 				if ( ! empty( $thumb ) ) {
 					if ( has_post_thumbnail( $club->ID ) ) {
 						$club->thumb = get_the_post_thumbnail( $club->ID, 'crest-small' );
@@ -131,7 +164,13 @@ class WPCM_Shortcode_League_Table {
 				$default_club = $clubs[0]->ID;
 			}
 
-			if ( '' === $limit ) {
+			// Options are strings: compare the default club as an integer so it is highlighted.
+			if ( $default_club ) {
+				$default_club = (int) $default_club;
+			}
+
+			$limit = (int) $limit;
+			if ( $limit <= 0 ) {
 				$limit = $size;
 			}
 
@@ -143,7 +182,7 @@ class WPCM_Shortcode_League_Table {
 				} else {
 					$middle = 0;
 					foreach ( $clubs as $key => $value ) {
-						if ( $value->ID === (int) $default_club ) {
+						if ( $value->ID === $default_club ) {
 							$middle = $key;
 						}
 					}
@@ -164,8 +203,6 @@ class WPCM_Shortcode_League_Table {
 
 			$clubs = array_slice( $clubs, $start, $limit );
 
-			$stats_labels = wpcm_get_preset_labels( 'standings', 'label' );
-
 			ob_start();
 			wpclubmanager_get_template( 'shortcodes/league-table.php', array(
 				'id'           => $id,
@@ -179,6 +216,7 @@ class WPCM_Shortcode_League_Table {
 				'team_label'   => $team_label,
 				'default_club' => $default_club,
 				'notes'        => $notes,
+				'show_notes'   => $show_notes,
 				'linkpage'     => $linkpage,
 				'linktext'     => $linktext,
 			) );
@@ -187,7 +225,6 @@ class WPCM_Shortcode_League_Table {
 			wp_reset_postdata();
 			if ( 'no' === $disable_cache && 'widget' !== $type ) {
 				set_transient( $transient_name, $output, 4 * WEEK_IN_SECONDS );
-				do_action( 'update_plugin_transient_keys', $transient_name );
 			}
 		}
 

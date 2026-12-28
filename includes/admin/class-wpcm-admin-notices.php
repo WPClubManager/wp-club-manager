@@ -63,7 +63,9 @@ class WPCM_Admin_Notices {
 			self::add_notice( 'cricket_addon' );
 		}
 
-		if ( version_compare( get_option( 'wpcm_version_upgraded_from' ), '2.0.0', '<' ) ) {
+		// Only sites upgraded from 1.x need the 2.0 notice; a fresh install has no "upgraded from" version.
+		$upgraded_from = get_option( 'wpcm_version_upgraded_from' );
+		if ( $upgraded_from && version_compare( $upgraded_from, '2.0.0', '<' ) ) {
 			self::add_notice( 'version_update' );
 		}
 	}
@@ -75,7 +77,7 @@ class WPCM_Admin_Notices {
 	 */
 	public static function add_notice( $name ) {
 
-		$notices = array_unique( array_merge( get_option( 'wpclubmanager_admin_notices', array() ), array( $name ) ) );
+		$notices = array_unique( array_merge( (array) get_option( 'wpclubmanager_admin_notices', array() ), array( $name ) ) );
 		update_option( 'wpclubmanager_admin_notices', $notices );
 	}
 
@@ -86,7 +88,7 @@ class WPCM_Admin_Notices {
 	 */
 	public static function remove_notice( $name ) {
 
-		$notices = array_diff( get_option( 'wpclubmanager_admin_notices', array() ), array( $name ) );
+		$notices = array_diff( (array) get_option( 'wpclubmanager_admin_notices', array() ), array( $name ) );
 		update_option( 'wpclubmanager_admin_notices', $notices );
 	}
 
@@ -98,15 +100,15 @@ class WPCM_Admin_Notices {
 	 */
 	public static function has_notice( $name ) {
 
-		return in_array( $name, get_option( 'wpclubmanager_admin_notices', array() ), true );
+		return in_array( $name, (array) get_option( 'wpclubmanager_admin_notices', array() ), true );
 	}
 
 	/**
 	 * Hide a notice if the GET variable is set.
 	 */
 	public function hide_notices() {
-		$hide_notice = filter_input( INPUT_GET, 'wpcm-hide-notice', FILTER_UNSAFE_RAW );
-		$nonce       = filter_input( INPUT_GET, '_wpcm_notice_nonce', FILTER_UNSAFE_RAW );
+		$hide_notice = WPCM_Admin_Settings::get_request_var( 'wpcm-hide-notice', false, 'get' );
+		$nonce       = WPCM_Admin_Settings::get_request_var( '_wpcm_notice_nonce', false, 'get' );
 
 		if ( isset( $hide_notice ) && isset( $nonce ) ) {
 			if ( ! wp_verify_nonce( sanitize_text_field( $nonce ), 'wpclubmanager_hide_notices_nonce' ) ) {
@@ -129,29 +131,32 @@ class WPCM_Admin_Notices {
 	public function add_notices() {
 
 		$screen  = get_current_screen();
-		$notices = get_option( 'wpclubmanager_admin_notices', array() );
+		$notices = (array) get_option( 'wpclubmanager_admin_notices', array() );
 
-		if ( ! empty( $_GET['hide_install_notice'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
+		// Dismissing a notice hides it for every user, so only managers may do it.
+		$can_dismiss = current_user_can( 'manage_wpclubmanager' ); // phpcs:ignore WordPress.WP.Capabilities.Unknown
+
+		if ( $can_dismiss && ! empty( $_GET['hide_install_notice'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
 			$notices = array_diff( $notices, array( 'install' ) );
 			update_option( 'wpclubmanager_admin_notices', $notices );
 		}
 
-		if ( ! empty( $_GET['hide_theme_support_notice'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
+		if ( $can_dismiss && ! empty( $_GET['hide_theme_support_notice'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
 			$notices = array_diff( $notices, array( 'theme_support' ) );
 			update_option( 'wpclubmanager_admin_notices', $notices );
 		}
 
-		if ( ! empty( $_GET['hide_template_files_notice'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
+		if ( $can_dismiss && ! empty( $_GET['hide_template_files_notice'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
 			$notices = array_diff( $notices, array( 'template_files' ) );
 			update_option( 'wpclubmanager_admin_notices', $notices );
 		}
 
-		if ( ! empty( $_GET['hide_cricket_addon_notice'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
+		if ( $can_dismiss && ! empty( $_GET['hide_cricket_addon_notice'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
 			$notices = array_diff( $notices, array( 'cricket_addon' ) );
 			update_option( 'wpclubmanager_admin_notices', $notices );
 		}
 
-		if ( ! empty( $_GET['hide_version_update_notice'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
+		if ( $can_dismiss && ! empty( $_GET['hide_version_update_notice'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
 			$notices = array_diff( $notices, array( 'version_update' ) );
 			update_option( 'wpclubmanager_admin_notices', $notices );
 		}

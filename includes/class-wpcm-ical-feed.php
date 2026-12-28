@@ -183,8 +183,18 @@ class WPCM_ICal_Feed {
 		$url        = get_post_permalink( $match->ID, false, true );
 		$played     = get_post_meta( $match->ID, 'wpcm_played', true );
 
+		$postponed = get_post_meta( $match->ID, '_wpcm_postponed', true );
+		$walkover  = get_post_meta( $match->ID, '_wpcm_walkover', true );
+		// Walkovers are decided results even though _wpcm_postponed is set; only
+		// matches with no walkover outcome are genuinely awaiting rescheduling.
+		$is_postponed = $postponed && '' === (string) $walkover;
+
 		$sides   = wpcm_get_match_clubs( $match->ID, false );
-		$summary = $sides[0] . ' vs ' . $sides[1];
+		$summary = '' === (string) $sides[1] ? $sides[0] : $sides[0] . ' vs ' . $sides[1];
+		if ( $is_postponed ) {
+			/* translators: %s: match summary (e.g. "Home Town vs Away Rovers") */
+			$summary = sprintf( __( 'Postponed: %s', 'wp-club-manager' ), $summary );
+		}
 
 		$description_parts = array();
 		$comp_data         = wpcm_get_match_comp( $match->ID );
@@ -192,9 +202,11 @@ class WPCM_ICal_Feed {
 			$description_parts[] = $comp_data[0];
 		}
 		if ( $played ) {
-			$result              = wpcm_get_match_result( $match->ID );
-			/* translators: %s: match result score */
-			$description_parts[] = sprintf( __( 'Result: %s', 'wp-club-manager' ), $result[0] );
+			$result = $this->get_result_text( $match->ID );
+			if ( '' !== $result ) {
+				/* translators: %s: match result score */
+				$description_parts[] = sprintf( __( 'Result: %s', 'wp-club-manager' ), $result );
+			}
 		}
 
 		$venue_data = wpcm_get_match_venue( $match->ID );
@@ -223,10 +235,41 @@ class WPCM_ICal_Feed {
 		}
 
 		$lines[] = 'URL:' . $url;
-		$lines[] = 'STATUS:CONFIRMED';
+
+		if ( $is_postponed ) {
+			$lines[] = 'STATUS:TENTATIVE';
+		} else {
+			$lines[] = 'STATUS:CONFIRMED';
+		}
+
 		$lines[] = 'END:VEVENT';
 
 		return $lines;
+	}
+
+	/**
+	 * Get the result to show for a played match.
+	 *
+	 * A cricket result is the outcome text, such as "Won by 50 runs", which may not have been entered.
+	 * The score is used instead, unless it is 0-0: older imports have no runs stored, so their real
+	 * score isn't known here.
+	 *
+	 * @param int $match_id Match ID.
+	 * @return string Blank if there is nothing to show.
+	 */
+	private function get_result_text( $match_id ) {
+		list( $result, $side1, $side2, $delimiter ) = wpcm_get_match_result( $match_id );
+
+		if ( '' !== (string) $result ) {
+			return (string) $result;
+		}
+
+		// Individual sports have one side, so a blank result means no score was entered.
+		if ( '' === (string) $side1 || ! array_filter( wpcm_get_cricket_score( $match_id ) ) ) {
+			return '';
+		}
+
+		return $side1 . ' ' . $delimiter . ' ' . $side2;
 	}
 
 	/**
@@ -236,6 +279,9 @@ class WPCM_ICal_Feed {
 	 * @return string Escaped text.
 	 */
 	private function escape_ical_text( $text ) {
+		// Titles, term names and the site name come HTML-escaped (&amp;, &#8217;),
+		// but iCalendar text is plain.
+		$text = html_entity_decode( wp_strip_all_tags( (string) $text ), ENT_QUOTES, 'UTF-8' );
 		$text = str_replace( '\\', '\\\\', $text );
 		$text = str_replace( "\r\n", '\n', $text );
 		$text = str_replace( "\r", '\n', $text );

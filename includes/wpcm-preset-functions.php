@@ -25,12 +25,8 @@ function wpcm_get_sport_presets() {
 			'has_teams'         => true,
 			'name'              => __( 'Baseball', 'wp-club-manager' ),
 			'terms'             => array(
-				'wpcm_position' => array(
-					array(
-						'name' => '',
-						'slug' => '',
-					),
-				),
+				// No preset baseball positions. An empty name made wp_insert_term() fail.
+				'wpcm_position' => array(),
 			),
 			'stats_labels'      => array(
 				'ab'     => array(

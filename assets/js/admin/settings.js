@@ -1,14 +1,14 @@
-jQuery(window).load(function(){
+jQuery(function(){
 
 	// Edit prompt
 	jQuery(function(){
 		var changed = false;
 
-		jQuery('input, textarea, select, checkbox').change(function(){
+		jQuery('input, textarea, select, checkbox').on('change', function(){
 			changed = true;
 		});
 
-		jQuery('.wpcm-nav-tab-wrapper a').click(function(){
+		jQuery('.wpcm-nav-tab-wrapper a').on('click', function(){
 			if (changed) {
 				window.onbeforeunload = function() {
 				    return wpclubmanager_settings_params.i18n_nav_warning;
@@ -18,13 +18,13 @@ jQuery(window).load(function(){
 			}
 		});
 
-		jQuery('.submit input').click(function(){
+		jQuery('.submit input').on('click', function(){
 			window.onbeforeunload = '';
 		});
 	});
 
 	// Clear plugin transients button
-	jQuery('button#wpcm_submit').click(function(e) {
+	jQuery('button#wpcm_submit').on('click', function(e) {
 		e.stopPropagation();
 		jQuery('#wpcm_loading').show();
 		jQuery('#wpcm_submit').attr('disabled', true);

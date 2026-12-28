@@ -35,7 +35,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 				$class = wpcm_get_match_outcome( $match->ID );
 
 				// Display Badge
-				if ( '1' === $show_thumb ) {
+				if ( $show_thumb ) {
 					$badges     = wpcm_get_match_badges( $match->ID, 'crest-small' );
 					$home_badge = '<td class="club-thumb">' . $badges[0] . '</td>';
 					$away_badge = '<td class="club-thumb">' . $badges[1] . '</td>';
@@ -51,15 +51,15 @@ if ( ! defined( 'ABSPATH' ) ) {
 				</td>
 				<td class="venue"><?php echo esc_html( $venue['status'] ); ?></td>
 				<?php
-				if ( '1' === $show_thumb ) {
-					echo wp_kses_post( $club === $home_club ? $away_badge : $home_badge );
+				if ( $show_thumb ) {
+					echo wp_kses_post( (int) $club === (int) $home_club ? $away_badge : $home_badge );
 				}
 				?>
 				<td class="opponent"><?php echo esc_html( $opponent ); ?></td>
-				<?php if ( '1' === $show_team ) { ?>
+				<?php if ( $show_team ) { ?>
 				<td class="team"><?php echo esc_html( $team[0] ); ?></td>
 				<?php } ?>
-				<?php if ( '1' === $show_comp ) { ?>
+				<?php if ( $show_comp ) { ?>
 				<td class="competition"><?php echo esc_html( $comp[1] ); ?></td>
 				<?php } ?>
 				<td class="result <?php echo esc_attr( $class ); ?>"><?php echo esc_html( $result[0] ); ?> <?php echo( $played ? '<span class="' . esc_attr( $class ) . '"></span>' : '' ); ?></td>

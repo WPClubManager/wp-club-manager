@@ -274,22 +274,48 @@ class WPCM_Plugin_Updater {
 			'author'     => $data['author'],
 			'url'        => home_url(),
 		);
-		$request    = wp_remote_post( $this->api_url, array(
-			'timeout'    => 15,
-			'sslverify'  => false,
-			'body'       => $api_params,
-			'decompress' => false,
-		) );
+		$request    = wp_remote_post(
+			$this->api_url,
+			array(
+				'timeout'    => 15,
+				'body'       => $api_params,
+				'decompress' => false,
+			)
+		);
 
-		if ( ! is_wp_error( $request ) ) {
-			$request = json_decode( wp_remote_retrieve_body( $request ) );
+		if ( is_wp_error( $request ) ) {
+			return false;
 		}
-		if ( $request && isset( $request->sections ) ) {
-			$request->sections = maybe_unserialize( $request->sections );
+
+		$request = json_decode( wp_remote_retrieve_body( $request ) );
+
+		if ( is_object( $request ) && isset( $request->sections ) ) {
+			$request->sections = self::unserialize_sections( $request->sections );
 		} else {
 			$request = false;
 		}
 
-		return false;
+		return $request;
+	}
+
+	/**
+	 * Decode the "sections" value returned by the store.
+	 *
+	 * The store sends a serialized array. Objects are never allowed so a tampered
+	 * response cannot instantiate classes (PHP object injection).
+	 *
+	 * @param mixed $sections Raw sections value.
+	 * @return array
+	 */
+	public static function unserialize_sections( $sections ) {
+		if ( is_string( $sections ) && is_serialized( $sections ) ) {
+			$sections = @unserialize( trim( $sections ), array( 'allowed_classes' => false ) ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_unserialize, WordPress.PHP.NoSilencedErrors.Discouraged
+		}
+
+		if ( is_object( $sections ) ) {
+			$sections = get_object_vars( $sections );
+		}
+
+		return is_array( $sections ) ? $sections : array();
 	}
 }
