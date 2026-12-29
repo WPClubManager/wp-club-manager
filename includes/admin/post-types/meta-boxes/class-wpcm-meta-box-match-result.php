@@ -349,7 +349,7 @@ class WPCM_Meta_Box_Match_Result {
 					<tbody>
 					<tr>
 						<th align="right"><?php esc_html_e( 'Runs', 'wp-club-manager' ); ?></th>
-						<?php // The hidden fields hold the runs the form was filled with, so that saving can tell whether they were changed. ?>
+						<?php // The hidden fields hold the runs the form was filled with, so that saving can tell a 0 it was filled with from one that was typed. ?>
 						<td><input type="text" name="wpcm_match_runs[home]" id="wpcm_match_runs_home"
 									value="<?php echo (int) $wpcm_match_runs['home']; ?>" size="3"/>
 							<input type="hidden" name="wpcm_filled_runs[home]" value="<?php echo (int) $wpcm_match_runs['home']; ?>"/></td>
@@ -587,7 +587,7 @@ class WPCM_Meta_Box_Match_Result {
 
 			$wpcm_match_runs = self::sanitize_scores( wpcm_match_post_input( 'wpcm_match_runs', FILTER_DEFAULT, FILTER_REQUIRE_ARRAY ) );
 			if ( $wpcm_match_runs ) {
-				$wpcm_match_runs = self::keep_unchanged_runs( $post_id, $wpcm_match_runs );
+				$wpcm_match_runs = self::keep_filled_in_runs( $post_id, $wpcm_match_runs );
 				update_post_meta( $post_id, '_wpcm_match_runs', maybe_serialize( $wpcm_match_runs ) );
 			}
 			$wpcm_match_extras = self::sanitize_scores( wpcm_match_post_input( 'wpcm_match_extras', FILTER_DEFAULT, FILTER_REQUIRE_ARRAY ) );
@@ -687,31 +687,28 @@ class WPCM_Meta_Box_Match_Result {
 	}
 
 	/**
-	 * Keep the stored runs of a side that wasn't changed on the form.
+	 * Keep real runs that would be replaced by a 0 nobody typed.
 	 *
-	 * They may have changed since the form was opened, such as by the one-off cricket runs update.
+	 * The one-off cricket runs update may have filled in the runs since the form was opened with 0. Any
+	 * other value is saved as submitted.
 	 *
 	 * @param int   $post_id Match ID.
 	 * @param array $runs    Submitted runs, keyed by side.
 	 *
 	 * @return array
 	 */
-	private static function keep_unchanged_runs( $post_id, $runs ) {
+	private static function keep_filled_in_runs( $post_id, $runs ) {
 		$stored = maybe_unserialize( get_post_meta( $post_id, '_wpcm_match_runs', true ) );
 		if ( ! is_array( $stored ) ) {
 			return $runs;
 		}
 
+		// Missing if the form was opened before the plugin was updated. Then any 0 may be one it was filled with.
 		$filled = self::sanitize_scores( wpcm_match_post_input( 'wpcm_filled_runs', FILTER_DEFAULT, FILTER_REQUIRE_ARRAY ) );
-		if ( ! is_array( $filled ) ) {
-			// A form opened before the plugin was updated doesn't have the filled runs. It showed 0-0 for a
-			// match without runs, so don't let that replace a real score.
-			$is_nil_nil = '0' === wpcm_array_value( $runs, 'home' ) && '0' === wpcm_array_value( $runs, 'away' );
-			$filled     = $is_nil_nil ? $runs : array();
-		}
+		$filled = is_array( $filled ) ? $filled : array();
 
 		foreach ( $runs as $side => $value ) {
-			if ( isset( $filled[ $side ], $stored[ $side ] ) && $filled[ $side ] === $value ) {
+			if ( '0' === $value && '0' === wpcm_array_value( $filled, $side, '0' ) && (float) wpcm_array_value( $stored, $side, 0 ) ) {
 				$runs[ $side ] = $stored[ $side ];
 			}
 		}

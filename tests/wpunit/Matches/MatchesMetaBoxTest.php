@@ -674,7 +674,8 @@ class MatchesMetaBoxTest extends MatchesTestCase {
 			'both sides changed'             => array( array( '210', '160' ), array( '0', '0' ), array( '210', '160' ) ),
 			'cleared on purpose'             => array( array( '0', '0' ), array( '200', '150' ), array( '0', '0' ) ),
 			'0-0 from before the update'     => array( array( '0', '0' ), null, array( '200', '150' ) ),
-			'a score from before the update' => array( array( '0', '99' ), null, array( '0', '99' ) ),
+			'one side from before the update' => array( array( '205', '0' ), null, array( '205', '150' ) ),
+			'typed back to the filled score' => array( array( '190', '150' ), array( '190', '150' ), array( '190', '150' ) ),
 		);
 	}
 
@@ -683,7 +684,7 @@ class MatchesMetaBoxTest extends MatchesTestCase {
 	 *
 	 * @dataProvider runs_submitted_after_they_changed
 	 */
-	public function test_result_save_cricket_keeps_runs_that_were_not_changed( $submitted, $filled, $expected ) {
+	public function test_result_save_cricket_keeps_runs_from_an_untouched_zero( $submitted, $filled, $expected ) {
 		update_option( 'wpcm_sport', 'cricket' );
 		$sides = array( 'home', 'away' );
 		update_post_meta( $this->match, '_wpcm_match_runs', maybe_serialize( array_combine( $sides, array( '200', '150' ) ) ) );
@@ -698,6 +699,17 @@ class MatchesMetaBoxTest extends MatchesTestCase {
 		$this->save_box( 'WPCM_Meta_Box_Match_Result', $fields );
 
 		$this->assertSame( serialize( array_combine( $sides, $expected ) ), get_post_meta( $this->match, '_wpcm_match_runs', true ) );
+	}
+
+	/** Blank or text runs show as 0 on the form, so saving it must store the 0. */
+	public function test_result_save_cricket_replaces_blank_and_text_runs() {
+		update_option( 'wpcm_sport', 'cricket' );
+		$zero = array( 'home' => '0', 'away' => '0' );
+		update_post_meta( $this->match, '_wpcm_match_runs', maybe_serialize( array( 'home' => '', 'away' => 'DNB' ) ) );
+
+		$this->save_box( 'WPCM_Meta_Box_Match_Result', array( 'wpcm_match_runs' => $zero, 'wpcm_filled_runs' => $zero ) );
+
+		$this->assertSame( serialize( $zero ), get_post_meta( $this->match, '_wpcm_match_runs', true ) );
 	}
 
 	/** An unplayed match from an older import has no runs, so the ones on the form must be saved. */
