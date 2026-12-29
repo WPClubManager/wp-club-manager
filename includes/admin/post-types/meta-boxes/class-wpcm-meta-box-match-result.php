@@ -708,15 +708,23 @@ class WPCM_Meta_Box_Match_Result {
 		$extras        = self::sanitize_scores( wpcm_match_post_input( 'wpcm_match_extras', FILTER_DEFAULT, FILTER_REQUIRE_ARRAY ) );
 		$extras        = is_array( $extras ) ? $extras : $stored_extras;
 
-		// Missing if the form was opened before the plugin was updated. Then any 0 may be one it was filled with.
 		$filled = self::sanitize_scores( wpcm_match_post_input( 'wpcm_filled_runs', FILTER_DEFAULT, FILTER_REQUIRE_ARRAY ) );
-		$filled = is_array( $filled ) ? $filled : array();
 
 		foreach ( $runs as $side => $value ) {
-			if ( '0' === $value && '0' === wpcm_array_value( $filled, $side, '0' ) && (float) wpcm_array_value( $stored, $side, 0 ) ) {
+			$stored_runs = (float) wpcm_array_value( $stored, $side, 0 );
+			if ( is_array( $filled ) ) {
+				$untouched = '0' === wpcm_array_value( $filled, $side );
+			} else {
+				// The form was opened before the plugin was updated, or other code sent it. Then only runs that
+				// the one-off update would have stored are kept: the goals minus the extras.
+				$goals     = (float) get_post_meta( $post_id, 'wpcm_' . $side . '_goals', true );
+				$untouched = $goals - (float) wpcm_array_value( (array) $stored_extras, $side, 0 ) === $stored_runs;
+			}
+
+			if ( '0' === $value && $untouched && $stored_runs ) {
 				// Every total adds the extras to the runs, so extras typed on this form must not raise the total.
 				$added         = (float) wpcm_array_value( (array) $extras, $side, 0 ) - (float) wpcm_array_value( (array) $stored_extras, $side, 0 );
-				$runs[ $side ] = $added ? (string) max( 0, (float) $stored[ $side ] - $added ) : $stored[ $side ];
+				$runs[ $side ] = $added ? (string) max( 0, $stored_runs - $added ) : $stored[ $side ];
 			}
 		}
 
