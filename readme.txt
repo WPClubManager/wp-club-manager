@@ -4,7 +4,7 @@ Tags: sports club, club management, sports team, league, soccer
 Requires at least: 4.9
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable Tag: 2.5.0
+Stable Tag: 2.5.1
 License: GPLv3
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 
@@ -174,6 +174,10 @@ You can report security bugs through the Patchstack Vulnerability Disclosure Pro
 11. Front-end League Table
 
 == Changelog ==
+
+= 2.5.1 - 29th December 2026 =
+
+* Fix: match_opponents shortcode was empty on some club websites after updating to 2.5.0
 
 = 2.5.0 - 28th December 2026 =
 
