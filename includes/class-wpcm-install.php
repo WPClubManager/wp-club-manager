@@ -238,8 +238,12 @@ if ( ! class_exists( 'WPCM_Install' ) ) :
 
 			// Other sports are done straight away. If the site switches to cricket later, its old goals
 			// must not become runs.
+			// Unless it has already started: then the sport was changed part way through, so carry on if it
+			// is changed back.
 			if ( 'cricket' !== get_option( 'wpcm_sport' ) ) {
-				update_option( 'wpcm_cricket_runs_updated', 'yes' );
+				if ( ! get_option( 'wpcm_cricket_runs_last_id' ) ) {
+					update_option( 'wpcm_cricket_runs_updated', 'yes' );
+				}
 				return;
 			}
 
@@ -256,7 +260,7 @@ if ( ! class_exists( 'WPCM_Install' ) ) :
 				wp_cache_delete( 'notoptions', 'options' );
 				wp_cache_delete( 'wpcm_cricket_runs_last_id', 'options' );
 
-				if ( ! get_option( 'wpcm_cricket_runs_updated' ) && $this->update_cricket_runs_batch( $batch_size ) ) {
+				if ( $this->update_cricket_runs_batch( $batch_size ) ) {
 					update_option( 'wpcm_cricket_runs_updated', 'yes' );
 					delete_option( 'wpcm_cricket_runs_last_id' );
 				}
@@ -274,6 +278,11 @@ if ( ! class_exists( 'WPCM_Install' ) ) :
 		private function update_cricket_runs_batch( $batch_size ) {
 			global $wpdb;
 
+			// Another request finished the update while this one was waiting to start.
+			if ( get_option( 'wpcm_cricket_runs_updated' ) ) {
+				return true;
+			}
+
 			// Every status, including trash, so a match restored or published later isn't missed.
 			$match_ids = $wpdb->get_col( $wpdb->prepare( "SELECT ID FROM {$wpdb->posts} WHERE post_type = 'wpcm_match' AND ID > %d ORDER BY ID ASC LIMIT %d", (int) get_option( 'wpcm_cricket_runs_last_id', 0 ), $batch_size ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 
@@ -282,7 +291,7 @@ if ( ! class_exists( 'WPCM_Install' ) ) :
 
 			// If either query failed, try again on the next request. A failed meta query caches the
 			// matches as having no meta, so clear that in case the object cache is persistent.
-			if ( '' !== $wpdb->last_error ) {
+			if ( $this->last_query_failed() ) {
 				foreach ( $match_ids as $match_id ) {
 					wp_cache_delete( $match_id, 'post_meta' );
 				}
@@ -319,6 +328,18 @@ if ( ! class_exists( 'WPCM_Install' ) ) :
 		}
 
 		/**
+		 * Whether the last database query failed.
+		 *
+		 * @phpstan-impure
+		 * @return bool
+		 */
+		private function last_query_failed() {
+			global $wpdb;
+
+			return '' !== $wpdb->last_error;
+		}
+
+		/**
 		 * Get the totals typed in by hand for every league table, including any in the trash.
 		 *
 		 * @return array|null Manual stats keyed by table ID, or null if the query failed.
@@ -327,7 +348,7 @@ if ( ! class_exists( 'WPCM_Install' ) ) :
 			global $wpdb;
 
 			$tables = $wpdb->get_results( "SELECT p.ID, m.meta_value FROM {$wpdb->posts} p INNER JOIN {$wpdb->postmeta} m ON m.post_id = p.ID WHERE p.post_type = 'wpcm_table' AND p.post_status <> 'auto-draft' AND m.meta_key = '_wpcm_table_stats' ORDER BY p.ID ASC" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-			if ( '' !== $wpdb->last_error ) {
+			if ( $this->last_query_failed() ) {
 				return null;
 			}
 
@@ -348,8 +369,6 @@ if ( ! class_exists( 'WPCM_Install' ) ) :
 		 * @return bool False if the runs could not be saved.
 		 */
 		private function update_match_cricket_runs( $match_id, $table_stats ) {
-			global $wpdb;
-
 			$runs = $this->get_missing_cricket_runs( $match_id );
 			if ( null === $runs ) {
 				return true;
@@ -365,7 +384,7 @@ if ( ! class_exists( 'WPCM_Install' ) ) :
 			// score since then.
 			wp_cache_delete( $match_id, 'post_meta' );
 			update_meta_cache( 'post', array( $match_id ) );
-			if ( '' !== $wpdb->last_error ) {
+			if ( $this->last_query_failed() ) {
 				wp_cache_delete( $match_id, 'post_meta' );
 				return false;
 			}
@@ -376,7 +395,7 @@ if ( ! class_exists( 'WPCM_Install' ) ) :
 
 			// Serialized twice, like every other place that saves the runs. It also returns false when
 			// the runs are already the same, so check for a database error too.
-			return false !== update_post_meta( $match_id, '_wpcm_match_runs', maybe_serialize( $runs ) ) || '' === $wpdb->last_error;
+			return false !== update_post_meta( $match_id, '_wpcm_match_runs', maybe_serialize( $runs ) ) || ! $this->last_query_failed();
 		}
 
 		/**
@@ -387,6 +406,13 @@ if ( ! class_exists( 'WPCM_Install' ) ) :
 		 */
 		private function get_missing_cricket_runs( $match_id ) {
 			if ( ! get_post_meta( $match_id, 'wpcm_played', true ) ) {
+				return null;
+			}
+
+			// A match that ran out of time is a draw whatever the scores. League tables only compare the runs,
+			// so with its runs it would count as a win.
+			$outcome = get_post_meta( $match_id, '_wpcm_cricket_outcome', true );
+			if ( is_array( $outcome ) && 'drawn' === wpcm_array_value( $outcome, 0 ) ) {
 				return null;
 			}
 
@@ -476,7 +502,7 @@ if ( ! class_exists( 'WPCM_Install' ) ) :
 
 			foreach ( array( 'wpcm_comp', 'wpcm_season' ) as $taxonomy ) {
 				$table_terms = get_the_terms( $table_id, $taxonomy );
-				$failed      = '' !== $wpdb->last_error;
+				$failed      = $this->last_query_failed();
 				$counted     = true;
 
 				if ( ! $failed && is_array( $table_terms ) ) {
@@ -484,7 +510,7 @@ if ( ! class_exists( 'WPCM_Install' ) ) :
 					$term_ids   = get_term_children( $table_terms[0]->term_id, $taxonomy );
 					$term_ids[] = $table_terms[0]->term_id;
 					$counted    = has_term( $term_ids, $taxonomy, $match_id );
-					$failed     = '' !== $wpdb->last_error;
+					$failed     = $this->last_query_failed();
 				}
 
 				if ( $failed ) {
