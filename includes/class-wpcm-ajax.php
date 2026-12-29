@@ -1258,7 +1258,8 @@ class WPCM_AJAX {
 				// Generate the shortcode
 				var shortcode = '[' + type;
 				for ( var key in args ) {
-					if ( args.hasOwnProperty( key ) ) {
+					// Fields the dialog doesn't show are undefined: leave them out.
+					if ( args.hasOwnProperty( key ) && undefined !== args[ key ] ) {
 						shortcode += ' ' + key + '="' + args[ key ] + '"';
 					}
 				}

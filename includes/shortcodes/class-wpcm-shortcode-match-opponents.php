@@ -102,6 +102,12 @@ class WPCM_Shortcode_Match_Opponents {
 			} else {
 				$default_club = null;
 			}
+			// Up to 2.4.2 club mode ignored the id, so saved shortcodes can hold
+			// id="undefined" (written by the editor dialog) or the default club.
+			// Neither is an opponent: list all of the default club's matches.
+			if ( $default_club && ( ! absint( $id ) || absint( $id ) === absint( $default_club ) ) ) {
+				$id = '';
+			}
 			$club = $default_club ? $default_club : $id;
 
 			$post_status = array( 'publish', 'future' );
