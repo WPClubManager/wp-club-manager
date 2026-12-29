@@ -152,6 +152,15 @@ class CricketRunsUpdateTest extends WPCMTestCase {
 		$this->assert_runs( '0', '87', $id );
 	}
 
+	/** 2.4.2's quick edit didn't trim the score. */
+	public function test_goals_with_spaces_are_used() {
+		$id = $this->quick_edit_match( '200 ', ' 150' );
+
+		$this->installer()->update_cricket_runs();
+
+		$this->assert_runs( '200', '150', $id );
+	}
+
 	public function test_extras_are_not_counted_twice() {
 		$id = $this->imported_match();
 		$this->save_on_edit_screen( $id, array( '0', '0' ), array( '10', '5' ) );
@@ -525,6 +534,21 @@ class CricketRunsUpdateTest extends WPCMTestCase {
 		$this->assertSame( 'yes', get_option( self::DONE ) );
 	}
 
+	/** Nothing has been checked yet, but some matches may have been changed. */
+	public function test_changing_sport_after_a_failed_first_batch_does_not_mark_it_done() {
+		$id = $this->imported_match();
+		$this->update_with_broken_query( "'_wpcm_match_runs'", 1 );
+
+		update_option( 'wpcm_sport', 'soccer' );
+		$this->installer()->update_cricket_runs();
+		$this->assertFalse( get_option( self::DONE ) );
+
+		update_option( 'wpcm_sport', 'cricket' );
+		$this->installer()->update_cricket_runs();
+		$this->assert_runs( '200', '150', $id );
+		$this->assertFalse( get_option( self::LAST_ID ) );
+	}
+
 	public function test_second_run_changes_nothing() {
 		$id = $this->imported_match();
 		$this->installer()->update_cricket_runs();
@@ -691,7 +715,7 @@ class CricketRunsUpdateTest extends WPCMTestCase {
 
 		$this->update_with_broken_query( 'SELECT post_id, meta_key, meta_value', 1 );
 		$this->assertFalse( get_option( self::DONE ) );
-		$this->assertFalse( get_option( self::LAST_ID ) );
+		$this->assertEquals( 0, get_option( self::LAST_ID ) );
 
 		// The cache isn't cleared here, as a persistent one would still hold what the failed read left.
 		$this->installer()->update_cricket_runs();
@@ -707,7 +731,7 @@ class CricketRunsUpdateTest extends WPCMTestCase {
 
 		$this->update_with_broken_query( "'_wpcm_match_runs'", 2 );
 		$this->assertFalse( get_option( self::DONE ) );
-		$this->assertFalse( get_option( self::LAST_ID ) );
+		$this->assertEquals( 0, get_option( self::LAST_ID ) );
 		$this->assertGreaterThan( $version, WPCM_Cache_Helper::get_cache_version() );
 
 		$this->installer()->update_cricket_runs();

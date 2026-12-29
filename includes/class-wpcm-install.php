@@ -241,7 +241,7 @@ if ( ! class_exists( 'WPCM_Install' ) ) :
 			// Unless it has already started: then the sport was changed part way through, so carry on if it
 			// is changed back.
 			if ( 'cricket' !== get_option( 'wpcm_sport' ) ) {
-				if ( ! get_option( 'wpcm_cricket_runs_last_id' ) ) {
+				if ( false === get_option( 'wpcm_cricket_runs_last_id' ) ) {
 					update_option( 'wpcm_cricket_runs_updated', 'yes' );
 				}
 				return;
@@ -282,6 +282,9 @@ if ( ! class_exists( 'WPCM_Install' ) ) :
 			if ( get_option( 'wpcm_cricket_runs_updated' ) ) {
 				return true;
 			}
+
+			// Shows that it has started, even if the first batch is interrupted.
+			add_option( 'wpcm_cricket_runs_last_id', 0, '', false );
 
 			// Every status, including trash, so a match restored or published later isn't missed.
 			$match_ids = $wpdb->get_col( $wpdb->prepare( "SELECT ID FROM {$wpdb->posts} WHERE post_type = 'wpcm_match' AND ID > %d ORDER BY ID ASC LIMIT %d", (int) get_option( 'wpcm_cricket_runs_last_id', 0 ), $batch_size ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
@@ -426,6 +429,9 @@ if ( ! class_exists( 'WPCM_Install' ) ) :
 			foreach ( array( 'home', 'away' ) as $side ) {
 				$goals = get_post_meta( $match_id, 'wpcm_' . $side . '_goals', true );
 				$old   = wpcm_array_value( $stored_runs, $side, '' );
+				// 2.4.2's quick edit didn't trim the score, and before PHP 8 "200 " isn't numeric.
+				$goals = is_string( $goals ) ? trim( $goals ) : $goals;
+				$old   = is_string( $old ) ? trim( $old ) : $old;
 				// Only blank or 0 runs are replaced. Text, such as "200/5", was entered by someone.
 				$no_runs = '' === $old || ( is_numeric( $old ) && ! (float) $old );
 				if ( ! $no_runs || ! is_numeric( $goals ) ) {

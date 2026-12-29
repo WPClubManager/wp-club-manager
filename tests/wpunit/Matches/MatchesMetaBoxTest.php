@@ -701,6 +701,28 @@ class MatchesMetaBoxTest extends MatchesTestCase {
 		$this->assertSame( serialize( array_combine( $sides, $expected ) ), get_post_meta( $this->match, '_wpcm_match_runs', true ) );
 	}
 
+	/** The update stored 200-150 while the form was open with 0-0, and the other fields were then filled in. */
+	public function test_result_save_cricket_untouched_zero_with_extras_or_a_draw() {
+		update_option( 'wpcm_sport', 'cricket' );
+		$zero   = array( 'home' => '0', 'away' => '0' );
+		$stored = maybe_serialize( array( 'home' => '200', 'away' => '150' ) );
+		$fields = array(
+			'wpcm_played'      => '1',
+			'wpcm_match_runs'  => $zero,
+			'wpcm_filled_runs' => $zero,
+		);
+
+		update_post_meta( $this->match, '_wpcm_match_runs', $stored );
+		update_post_meta( $this->match, '_wpcm_match_extras', maybe_serialize( $zero ) );
+		$this->save_box( 'WPCM_Meta_Box_Match_Result', $fields + array( 'wpcm_match_extras' => array( 'home' => '10', 'away' => '5' ) ) );
+		$this->assertSame( serialize( array( 'home' => '190', 'away' => '145' ) ), get_post_meta( $this->match, '_wpcm_match_runs', true ) );
+		$this->assertSame( array( 'home' => 200.0, 'away' => 150.0 ), wpcm_get_cricket_score( $this->match ) );
+
+		update_post_meta( $this->match, '_wpcm_match_runs', $stored );
+		$this->save_box( 'WPCM_Meta_Box_Match_Result', $fields + array( 'cricket_outcome_0' => 'drawn' ) );
+		$this->assertSame( serialize( $zero ), get_post_meta( $this->match, '_wpcm_match_runs', true ) );
+	}
+
 	/** Blank or text runs show as 0 on the form, so saving it must store the 0. */
 	public function test_result_save_cricket_replaces_blank_and_text_runs() {
 		update_option( 'wpcm_sport', 'cricket' );

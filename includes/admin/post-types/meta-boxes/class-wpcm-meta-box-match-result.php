@@ -699,9 +699,14 @@ class WPCM_Meta_Box_Match_Result {
 	 */
 	private static function keep_filled_in_runs( $post_id, $runs ) {
 		$stored = maybe_unserialize( get_post_meta( $post_id, '_wpcm_match_runs', true ) );
-		if ( ! is_array( $stored ) ) {
+		// League tables only compare the runs, so a match recorded as a draw must not get them back.
+		if ( ! is_array( $stored ) || 'drawn' === wpcm_match_post_input( 'cricket_outcome_0', FILTER_UNSAFE_RAW ) ) {
 			return $runs;
 		}
+
+		$stored_extras = maybe_unserialize( get_post_meta( $post_id, '_wpcm_match_extras', true ) );
+		$extras        = self::sanitize_scores( wpcm_match_post_input( 'wpcm_match_extras', FILTER_DEFAULT, FILTER_REQUIRE_ARRAY ) );
+		$extras        = is_array( $extras ) ? $extras : $stored_extras;
 
 		// Missing if the form was opened before the plugin was updated. Then any 0 may be one it was filled with.
 		$filled = self::sanitize_scores( wpcm_match_post_input( 'wpcm_filled_runs', FILTER_DEFAULT, FILTER_REQUIRE_ARRAY ) );
@@ -709,7 +714,9 @@ class WPCM_Meta_Box_Match_Result {
 
 		foreach ( $runs as $side => $value ) {
 			if ( '0' === $value && '0' === wpcm_array_value( $filled, $side, '0' ) && (float) wpcm_array_value( $stored, $side, 0 ) ) {
-				$runs[ $side ] = $stored[ $side ];
+				// Every total adds the extras to the runs, so extras typed on this form must not raise the total.
+				$added         = (float) wpcm_array_value( (array) $extras, $side, 0 ) - (float) wpcm_array_value( (array) $stored_extras, $side, 0 );
+				$runs[ $side ] = $added ? (string) max( 0, (float) $stored[ $side ] - $added ) : $stored[ $side ];
 			}
 		}
 
