@@ -28,6 +28,9 @@ if ( ! class_exists( 'WPCM_Install' ) ) :
 
 			add_action( 'admin_init', array( $this, 'install_actions' ) );
 			add_action( 'admin_init', array( $this, 'check_version' ), 5 );
+			// After check_version(), which marks it done on a new install. No arguments, as do_action()
+			// would pass an empty string as the batch size.
+			add_action( 'admin_init', array( $this, 'update_cricket_runs' ), 6, 0 );
 			add_action( 'in_plugin_update_message-wp-club-manager/wpclubmanager.php', array( $this, 'in_plugin_update_message' ) );
 		}
 
@@ -122,6 +125,11 @@ if ( ! class_exists( 'WPCM_Install' ) ) :
 			// cleanup must never run on them later.
 			add_option( 'wpcm_staff_caps_narrowed', 'yes' );
 
+			// New installs have no matches from before cricket runs were stored.
+			if ( ! $current_version ) {
+				add_option( 'wpcm_cricket_runs_updated', 'yes' );
+			}
+
 			// Update version
 			update_option( 'wpclubmanager_version', WPCM()->version );
 
@@ -208,6 +216,326 @@ if ( ! class_exists( 'WPCM_Install' ) ) :
 			}
 
 			update_option( 'wpcm_staff_caps_narrowed', 'yes' );
+		}
+
+		/**
+		 * One-off update, once per site: give older cricket matches their runs.
+		 *
+		 * Up to 2.4.2, the match importer and quick edit stored a cricket score only as goals, and the
+		 * edit screen then saved 0-0 runs beside it. Results and league tables use the runs, so those
+		 * matches counted as 0-0 draws.
+		 *
+		 * Checks one batch of matches per admin request, until every match has been checked. It isn't
+		 * part of updates(), which only gets one request to finish in.
+		 *
+		 * @param int $batch_size Number of matches to check.
+		 * @return void
+		 */
+		public function update_cricket_runs( $batch_size = 200 ) {
+			if ( get_option( 'wpcm_cricket_runs_updated' ) ) {
+				return;
+			}
+
+			// Other sports are done straight away. If the site switches to cricket later, its old goals
+			// must not become runs.
+			// Unless it has already started: then the sport was changed part way through, so carry on if it
+			// is changed back.
+			if ( 'cricket' !== get_option( 'wpcm_sport' ) ) {
+				if ( false === get_option( 'wpcm_cricket_runs_last_id' ) ) {
+					update_option( 'wpcm_cricket_runs_updated', 'yes' );
+				}
+				return;
+			}
+
+			// One batch at a time: overlapping requests could lose a league table from the list. The lock
+			// expires, so a request that dies can't stop the update for good.
+			require_once ABSPATH . 'wp-admin/includes/class-wp-upgrader.php';
+			if ( ! WP_Upgrader::create_lock( 'wpcm_cricket_runs', 5 * MINUTE_IN_SECONDS ) ) {
+				return;
+			}
+
+			try {
+				// This request may have loaded the options before another one finished its batch.
+				wp_cache_delete( 'alloptions', 'options' );
+				wp_cache_delete( 'notoptions', 'options' );
+				wp_cache_delete( 'wpcm_cricket_runs_last_id', 'options' );
+
+				if ( $this->update_cricket_runs_batch( $batch_size ) ) {
+					update_option( 'wpcm_cricket_runs_updated', 'yes' );
+					delete_option( 'wpcm_cricket_runs_last_id' );
+				}
+			} finally {
+				WP_Upgrader::release_lock( 'wpcm_cricket_runs' );
+			}
+		}
+
+		/**
+		 * Check the next batch of matches for missing cricket runs.
+		 *
+		 * @param int $batch_size Number of matches to check.
+		 * @return bool True once every match has been checked.
+		 */
+		private function update_cricket_runs_batch( $batch_size ) {
+			global $wpdb;
+
+			// Another request finished the update while this one was waiting to start.
+			if ( get_option( 'wpcm_cricket_runs_updated' ) ) {
+				return true;
+			}
+
+			// Shows that it has started, even if the first batch is interrupted.
+			add_option( 'wpcm_cricket_runs_last_id', 0, '', false );
+
+			// Every status, including trash, so a match restored or published later isn't missed.
+			$match_ids = $wpdb->get_col( $wpdb->prepare( "SELECT ID FROM {$wpdb->posts} WHERE post_type = 'wpcm_match' AND ID > %d ORDER BY ID ASC LIMIT %d", (int) get_option( 'wpcm_cricket_runs_last_id', 0 ), $batch_size ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+
+			$match_ids = array_map( 'intval', $match_ids );
+			update_meta_cache( 'post', $match_ids );
+
+			// If either query failed, try again on the next request. A failed meta query caches the
+			// matches as having no meta, so clear that in case the object cache is persistent.
+			if ( $this->last_query_failed() ) {
+				foreach ( $match_ids as $match_id ) {
+					wp_cache_delete( $match_id, 'post_meta' );
+				}
+				return false;
+			}
+
+			// Read before any match is changed, as a changed match isn't looked at again.
+			$table_stats = $this->get_manual_table_stats();
+			if ( null === $table_stats ) {
+				return false;
+			}
+
+			$write_failed = false;
+			foreach ( $match_ids as $match_id ) {
+				if ( ! $this->update_match_cricket_runs( $match_id, $table_stats ) ) {
+					$write_failed = true;
+				}
+			}
+
+			// Even if nothing changed, as an interrupted batch may have changed matches without getting here.
+			WPCM_Cache_Helper::bump_cache_version();
+
+			// Check the same batch again on the next request.
+			if ( $write_failed ) {
+				return false;
+			}
+
+			if ( count( $match_ids ) >= $batch_size ) {
+				update_option( 'wpcm_cricket_runs_last_id', end( $match_ids ), false );
+				return false;
+			}
+
+			return true;
+		}
+
+		/**
+		 * Whether the last database query failed.
+		 *
+		 * @phpstan-impure
+		 * @return bool
+		 */
+		private function last_query_failed() {
+			global $wpdb;
+
+			return '' !== $wpdb->last_error;
+		}
+
+		/**
+		 * Get the totals typed in by hand for every league table, including any in the trash.
+		 *
+		 * @return array|null Manual stats keyed by table ID, or null if the query failed.
+		 */
+		private function get_manual_table_stats() {
+			global $wpdb;
+
+			$tables = $wpdb->get_results( "SELECT p.ID, m.meta_value FROM {$wpdb->posts} p INNER JOIN {$wpdb->postmeta} m ON m.post_id = p.ID WHERE p.post_type = 'wpcm_table' AND p.post_status <> 'auto-draft' AND m.meta_key = '_wpcm_table_stats' ORDER BY p.ID ASC" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+			if ( $this->last_query_failed() ) {
+				return null;
+			}
+
+			$table_stats = array();
+			foreach ( $tables as $table ) {
+				// Serialized twice by the edit screen.
+				$table_stats[ (int) $table->ID ] = maybe_unserialize( maybe_unserialize( $table->meta_value ) );
+			}
+
+			return $table_stats;
+		}
+
+		/**
+		 * Save a cricket match's runs, worked out from its goals, if they are missing.
+		 *
+		 * @param int   $match_id    Match ID.
+		 * @param array $table_stats Manual stats of every league table, keyed by table ID.
+		 * @return bool False if the runs could not be saved.
+		 */
+		private function update_match_cricket_runs( $match_id, $table_stats ) {
+			$runs = $this->get_missing_cricket_runs( $match_id );
+			if ( null === $runs ) {
+				return true;
+			}
+
+			// Saved before the runs, so an interrupted batch can't lose them. If the runs are all 0, the
+			// score was made up of extras and no total changes.
+			if ( array_filter( $runs ) && ! $this->list_corrected_tables( $match_id, $table_stats ) ) {
+				return false;
+			}
+
+			// The match was read at the start of the batch. Read it again, in case someone has saved its
+			// score since then.
+			wp_cache_delete( $match_id, 'post_meta' );
+			update_meta_cache( 'post', array( $match_id ) );
+			if ( $this->last_query_failed() ) {
+				wp_cache_delete( $match_id, 'post_meta' );
+				return false;
+			}
+			$runs = $this->get_missing_cricket_runs( $match_id );
+			if ( null === $runs ) {
+				return true;
+			}
+
+			// Lets the edit screen tell these runs from ones that were typed in.
+			if ( array_filter( $runs ) ) {
+				update_post_meta( $match_id, '_wpcm_runs_filled_in', 1 );
+			}
+
+			// Serialized twice, like every other place that saves the runs. It also returns false when
+			// the runs are already the same, so check for a database error too.
+			return false !== update_post_meta( $match_id, '_wpcm_match_runs', maybe_serialize( $runs ) ) || ! $this->last_query_failed();
+		}
+
+		/**
+		 * Work out a cricket match's runs from its goals, if it was played and has no runs.
+		 *
+		 * @param int $match_id Match ID.
+		 * @return array|null Runs for home and away, or null if the match must be left alone.
+		 */
+		private function get_missing_cricket_runs( $match_id ) {
+			if ( ! get_post_meta( $match_id, 'wpcm_played', true ) ) {
+				return null;
+			}
+
+			// A match that ran out of time is a draw whatever the scores. League tables only compare the runs,
+			// so with its runs it would count as a win.
+			$outcome = get_post_meta( $match_id, '_wpcm_cricket_outcome', true );
+			if ( is_array( $outcome ) && 'drawn' === wpcm_array_value( $outcome, 0 ) ) {
+				return null;
+			}
+
+			$stored_runs = maybe_unserialize( get_post_meta( $match_id, '_wpcm_match_runs', true ) );
+			$stored_runs = is_array( $stored_runs ) ? $stored_runs : array();
+			$extras      = maybe_unserialize( get_post_meta( $match_id, '_wpcm_match_extras', true ) );
+			$extras      = is_array( $extras ) ? $extras : array();
+			$has_goals   = false;
+			$runs        = array();
+
+			foreach ( array( 'home', 'away' ) as $side ) {
+				$goals = get_post_meta( $match_id, 'wpcm_' . $side . '_goals', true );
+				$old   = wpcm_array_value( $stored_runs, $side, '' );
+				// 2.4.2's quick edit didn't trim the score, and before PHP 8 "200 " isn't numeric.
+				$goals = is_string( $goals ) ? trim( $goals ) : $goals;
+				$old   = is_string( $old ) ? trim( $old ) : $old;
+				// Only blank or 0 runs are replaced. Text, such as "200/5", was entered by someone.
+				$no_runs = '' === $old || ( is_numeric( $old ) && ! (float) $old );
+				if ( ! $no_runs || ! is_numeric( $goals ) ) {
+					return null;
+				}
+
+				// The goals were entered as the final score, and every total adds the extras to the runs.
+				$side_runs = (float) $goals - (float) wpcm_array_value( $extras, $side, 0 );
+				if ( $side_runs < 0 ) {
+					return null;
+				}
+
+				$has_goals     = $has_goals || (float) $goals;
+				$runs[ $side ] = (string) $side_runs;
+			}
+
+			return $has_goals ? $runs : null;
+		}
+
+		/**
+		 * List the league tables that count a match and have totals typed in by hand for either club.
+		 *
+		 * Those totals are stored as differences from the automatic ones, so a table that was corrected
+		 * for the match's missing runs is wrong once it has them. A difference can also be unrelated,
+		 * such as a points deduction, so an admin notice asks for the tables to be checked instead.
+		 *
+		 * @param int   $match_id    Match ID.
+		 * @param array $table_stats Manual stats of every league table, keyed by table ID.
+		 * @return bool False if the tables could not be worked out or the list could not be saved.
+		 */
+		private function list_corrected_tables( $match_id, $table_stats ) {
+			// League tables don't use the score of these.
+			if ( wpcm_is_friendly( $match_id ) || get_post_meta( $match_id, '_wpcm_postponed', true ) ) {
+				return true;
+			}
+
+			$listed = (array) get_option( 'wpcm_cricket_runs_tables', array() );
+			$tables = $listed;
+			foreach ( $table_stats as $table_id => $stats ) {
+				$corrected = false;
+				foreach ( array( 'wpcm_home_club', 'wpcm_away_club' ) as $key ) {
+					$club_stats = is_array( $stats ) ? wpcm_array_value( $stats, (int) get_post_meta( $match_id, $key, true ) ) : null;
+					$corrected  = $corrected || ( is_array( $club_stats ) && array_filter( $club_stats ) );
+				}
+
+				if ( ! $corrected || in_array( $table_id, $tables, true ) ) {
+					continue;
+				}
+
+				$counts_match = $this->table_counts_match( $table_id, $match_id );
+				if ( null === $counts_match ) {
+					return false;
+				}
+				if ( $counts_match ) {
+					$tables[] = $table_id;
+				}
+			}
+
+			return $tables === $listed || update_option( 'wpcm_cricket_runs_tables', $tables );
+		}
+
+		/**
+		 * Whether a match is in a league table's competition and season, worked out as the table does it.
+		 *
+		 * @param int $table_id League table ID.
+		 * @param int $match_id Match ID.
+		 * @return bool|null Null if a query failed.
+		 */
+		private function table_counts_match( $table_id, $match_id ) {
+			global $wpdb;
+
+			// Terms that are already cached don't run a query, which would leave an older error in place.
+			$wpdb->last_error = '';
+
+			foreach ( array( 'wpcm_comp', 'wpcm_season' ) as $taxonomy ) {
+				$table_terms = get_the_terms( $table_id, $taxonomy );
+				$failed      = $this->last_query_failed();
+				$counted     = true;
+
+				if ( ! $failed && is_array( $table_terms ) ) {
+					// A table also counts the matches of its term's children.
+					$term_ids   = get_term_children( $table_terms[0]->term_id, $taxonomy );
+					$term_ids[] = $table_terms[0]->term_id;
+					$counted    = has_term( $term_ids, $taxonomy, $match_id );
+					$failed     = $this->last_query_failed();
+				}
+
+				if ( $failed ) {
+					// A failed query caches the post as having no terms.
+					clean_object_term_cache( $table_id, 'wpcm_table' );
+					clean_object_term_cache( $match_id, 'wpcm_match' );
+					return null;
+				}
+				if ( ! $counted ) {
+					return false;
+				}
+			}
+
+			return true;
 		}
 
 		/**

@@ -349,10 +349,13 @@ class WPCM_Meta_Box_Match_Result {
 					<tbody>
 					<tr>
 						<th align="right"><?php esc_html_e( 'Runs', 'wp-club-manager' ); ?></th>
+						<?php // The hidden fields hold the runs the form was filled with, so that saving can tell a 0 it was filled with from one that was typed. ?>
 						<td><input type="text" name="wpcm_match_runs[home]" id="wpcm_match_runs_home"
-									value="<?php echo (int) $wpcm_match_runs['home']; ?>" size="3"/></td>
+									value="<?php echo (int) $wpcm_match_runs['home']; ?>" size="3"/>
+							<input type="hidden" name="wpcm_filled_runs[home]" value="<?php echo (int) $wpcm_match_runs['home']; ?>"/></td>
 						<td><input type="text" name="wpcm_match_runs[away]" id="wpcm_match_runs_away"
-									value="<?php echo (int) $wpcm_match_runs['away']; ?>" size="3"/></td>
+									value="<?php echo (int) $wpcm_match_runs['away']; ?>" size="3"/>
+							<input type="hidden" name="wpcm_filled_runs[away]" value="<?php echo (int) $wpcm_match_runs['away']; ?>"/></td>
 					</tr>
 					<tr>
 						<th align="right"><?php esc_html_e( 'Extras', 'wp-club-manager' ); ?></th>
@@ -584,7 +587,10 @@ class WPCM_Meta_Box_Match_Result {
 
 			$wpcm_match_runs = self::sanitize_scores( wpcm_match_post_input( 'wpcm_match_runs', FILTER_DEFAULT, FILTER_REQUIRE_ARRAY ) );
 			if ( $wpcm_match_runs ) {
+				$wpcm_match_runs = self::keep_filled_in_runs( $post_id, $wpcm_match_runs );
 				update_post_meta( $post_id, '_wpcm_match_runs', maybe_serialize( $wpcm_match_runs ) );
+				// From now on, the runs are what the user saved.
+				delete_post_meta( $post_id, '_wpcm_runs_filled_in' );
 			}
 			$wpcm_match_extras = self::sanitize_scores( wpcm_match_post_input( 'wpcm_match_extras', FILTER_DEFAULT, FILTER_REQUIRE_ARRAY ) );
 			if ( isset( $_POST['wpcm_match_extras'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
@@ -680,6 +686,48 @@ class WPCM_Meta_Box_Match_Result {
 		}
 
 		do_action( 'delete_plugin_transients' );
+	}
+
+	/**
+	 * Keep runs the one-off cricket runs update filled in, if they would be replaced by a 0 nobody typed.
+	 *
+	 * The form may have been opened with 0 before the update ran. Any other match, and any other value, is
+	 * saved as submitted.
+	 *
+	 * @param int   $post_id Match ID.
+	 * @param array $runs    Submitted runs, keyed by side.
+	 *
+	 * @return array
+	 */
+	private static function keep_filled_in_runs( $post_id, $runs ) {
+		$stored = maybe_unserialize( get_post_meta( $post_id, '_wpcm_match_runs', true ) );
+		if ( ! is_array( $stored ) || ! get_post_meta( $post_id, '_wpcm_runs_filled_in', true ) ) {
+			return $runs;
+		}
+
+		// League tables only compare the runs, so a match recorded as a draw must not get them back.
+		if ( 'drawn' === wpcm_match_post_input( 'cricket_outcome_0', FILTER_UNSAFE_RAW ) ) {
+			return $runs;
+		}
+
+		$stored_extras = maybe_unserialize( get_post_meta( $post_id, '_wpcm_match_extras', true ) );
+		$extras        = self::sanitize_scores( wpcm_match_post_input( 'wpcm_match_extras', FILTER_DEFAULT, FILTER_REQUIRE_ARRAY ) );
+		$extras        = is_array( $extras ) ? $extras : $stored_extras;
+
+		// Missing if the form was opened before the plugin was updated. Then it was filled with 0.
+		$filled = self::sanitize_scores( wpcm_match_post_input( 'wpcm_filled_runs', FILTER_DEFAULT, FILTER_REQUIRE_ARRAY ) );
+		$filled = is_array( $filled ) ? $filled : array();
+
+		foreach ( $runs as $side => $value ) {
+			$stored_runs = (float) wpcm_array_value( $stored, $side, 0 );
+			if ( '0' === $value && '0' === wpcm_array_value( $filled, $side, '0' ) && $stored_runs ) {
+				// The update took the extras off the final score, so extras typed on this form must not raise it.
+				$added         = (float) wpcm_array_value( (array) $extras, $side, 0 ) - (float) wpcm_array_value( (array) $stored_extras, $side, 0 );
+				$runs[ $side ] = $added ? (string) max( 0, $stored_runs - $added ) : $stored[ $side ];
+			}
+		}
+
+		return $runs;
 	}
 
 	/**

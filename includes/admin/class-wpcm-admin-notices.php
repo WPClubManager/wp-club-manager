@@ -30,6 +30,7 @@ class WPCM_Admin_Notices {
 		// 'club_check'        => 'club_check_notice',
 		'cricket_addon'  => 'cricket_addon_notice',
 		'version_update' => 'version_update_notice',
+		'cricket_tables' => 'cricket_tables_notice',
 	);
 
 	/**
@@ -121,6 +122,17 @@ class WPCM_Admin_Notices {
 
 			$hide_notice = sanitize_text_field( $hide_notice );
 			self::remove_notice( $hide_notice );
+			if ( 'cricket_tables' === $hide_notice ) {
+				// Only the tables the notice showed. One in the trash hasn't been seen, and still has to be
+				// checked if it is restored.
+				$shown  = isset( $_GET['wpcm-tables'] ) ? wp_parse_id_list( sanitize_text_field( wp_unslash( $_GET['wpcm-tables'] ) ) ) : array();
+				$tables = array_values( array_diff( (array) get_option( 'wpcm_cricket_runs_tables', array() ), $shown ) );
+				if ( $tables ) {
+					update_option( 'wpcm_cricket_runs_tables', $tables );
+				} else {
+					delete_option( 'wpcm_cricket_runs_tables' );
+				}
+			}
 			do_action( 'wpclubmanager_hide_' . $hide_notice . '_notice' );
 		}
 	}
@@ -188,6 +200,13 @@ class WPCM_Admin_Notices {
 		if ( in_array( 'version_update', $notices, true ) ) {
 			wp_enqueue_style( 'wpclubmanager-activation', plugins_url( '/assets/css/activation.css', WPCM_PLUGIN_FILE ), array(), WPCM_VERSION );
 			add_action( 'admin_notices', array( $this, 'version_update_notice' ) );
+		}
+
+		// Shown for as long as there are league tables listed, but not until the update has finished. Totals
+		// are stored as differences from the automatic ones, which change until then.
+		if ( get_option( 'wpcm_cricket_runs_updated' ) && get_option( 'wpcm_cricket_runs_tables' ) ) {
+			wp_enqueue_style( 'wpclubmanager-activation', plugins_url( '/assets/css/activation.css', WPCM_PLUGIN_FILE ), array(), WPCM_VERSION );
+			add_action( 'admin_notices', array( $this, 'cricket_tables_notice' ) );
 		}
 	}
 
@@ -278,6 +297,27 @@ class WPCM_Admin_Notices {
 		if ( get_option( 'wpcm_version_upgraded_from' ) && version_compare( get_option( 'wpcm_version_upgraded_from' ), '2.0.0', '<' ) ) {
 
 			include 'views/html-notice-version-update.php';
+		}
+	}
+
+	/**
+	 * Ask for league tables with totals typed in by hand to be checked after the cricket runs update.
+	 *
+	 * @return void
+	 */
+	public function cricket_tables_notice() {
+
+		$links = array();
+		foreach ( (array) get_option( 'wpcm_cricket_runs_tables', array() ) as $table_id ) {
+			// Empty if the table was deleted or the user can't edit it.
+			$link = get_edit_post_link( $table_id );
+			if ( $link && 'trash' !== get_post_status( $table_id ) ) {
+				$links[ $table_id ] = $link;
+			}
+		}
+
+		if ( $links ) {
+			include 'views/html-notice-cricket-tables.php';
 		}
 	}
 }

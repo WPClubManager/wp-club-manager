@@ -105,6 +105,18 @@ class SettingsExportImportTest extends WPCMTestCase {
 		$this->assertFalse( get_option( 'wpcm_staff_caps_narrowed' ) );
 	}
 
+	/** Imported elsewhere, they would make that site skip some or all of its cricket matches. */
+	public function test_cricket_runs_update_options_are_not_exported_or_imported() {
+		foreach ( array( 'wpcm_cricket_runs_updated', 'wpcm_cricket_runs_last_id', 'wpcm_cricket_runs_tables', 'wpcm_cricket_runs.lock' ) as $option ) {
+			$this->set_option( $option, '5' );
+			$this->assertArrayNotHasKey( $option, WPCM_Settings_Tools::get_export_data() );
+
+			delete_option( $option );
+			WPCM_Settings_Tools::import_settings( array( $option => '5' ) );
+			$this->assertFalse( get_option( $option ) );
+		}
+	}
+
 	public function test_export_excludes_non_wpcm_options() {
 		$this->set_option( 'blogname', 'Test Site' );
 
