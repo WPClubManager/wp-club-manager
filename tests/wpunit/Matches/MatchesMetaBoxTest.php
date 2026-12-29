@@ -666,6 +666,60 @@ class MatchesMetaBoxTest extends MatchesTestCase {
 		$this->assertSame( 'win', wpcm_get_match_outcome( $this->match ) );
 	}
 
+	/** Submitted runs, the runs the form was filled with, and the runs expected when 200-150 is stored. */
+	public static function runs_submitted_after_they_changed() {
+		return array(
+			'unchanged form'                 => array( array( '0', '0' ), array( '0', '0' ), array( '200', '150' ) ),
+			'one side changed'               => array( array( '210', '0' ), array( '0', '0' ), array( '210', '150' ) ),
+			'both sides changed'             => array( array( '210', '160' ), array( '0', '0' ), array( '210', '160' ) ),
+			'cleared on purpose'             => array( array( '0', '0' ), array( '200', '150' ), array( '0', '0' ) ),
+			'0-0 from before the update'     => array( array( '0', '0' ), null, array( '200', '150' ) ),
+			'a score from before the update' => array( array( '0', '99' ), null, array( '0', '99' ) ),
+		);
+	}
+
+	/**
+	 * The form may have been open while the one-off cricket runs update ran (#224).
+	 *
+	 * @dataProvider runs_submitted_after_they_changed
+	 */
+	public function test_result_save_cricket_keeps_runs_that_were_not_changed( $submitted, $filled, $expected ) {
+		update_option( 'wpcm_sport', 'cricket' );
+		$sides = array( 'home', 'away' );
+		update_post_meta( $this->match, '_wpcm_match_runs', maybe_serialize( array_combine( $sides, array( '200', '150' ) ) ) );
+
+		$fields = array(
+			'wpcm_played'     => '1',
+			'wpcm_match_runs' => array_combine( $sides, $submitted ),
+		);
+		if ( $filled ) {
+			$fields['wpcm_filled_runs'] = array_combine( $sides, $filled );
+		}
+		$this->save_box( 'WPCM_Meta_Box_Match_Result', $fields );
+
+		$this->assertSame( serialize( array_combine( $sides, $expected ) ), get_post_meta( $this->match, '_wpcm_match_runs', true ) );
+	}
+
+	/** An unplayed match from an older import has no runs, so the ones on the form must be saved. */
+	public function test_result_save_cricket_stores_unchanged_runs_when_there_are_none() {
+		update_option( 'wpcm_sport', 'cricket' );
+		$runs = array( 'home' => '200', 'away' => '150' );
+
+		$this->save_box( 'WPCM_Meta_Box_Match_Result', array( 'wpcm_match_runs' => $runs, 'wpcm_filled_runs' => $runs ) );
+
+		$this->assertSame( serialize( $runs ), get_post_meta( $this->match, '_wpcm_match_runs', true ) );
+	}
+
+	public function test_result_output_cricket_has_the_filled_runs() {
+		update_option( 'wpcm_sport', 'cricket' );
+		update_post_meta( $this->match, '_wpcm_match_runs', maybe_serialize( array( 'home' => '200', 'away' => '150' ) ) );
+
+		$html = $this->render_box( 'WPCM_Meta_Box_Match_Result' );
+
+		$this->assertStringContainsString( 'name="wpcm_filled_runs[home]" value="200"', $html );
+		$this->assertStringContainsString( 'name="wpcm_filled_runs[away]" value="150"', $html );
+	}
+
 	public function test_result_save_cricket_blank_outcome_clears_it() {
 		update_option( 'wpcm_sport', 'cricket' );
 		update_post_meta( $this->match, '_wpcm_cricket_outcome', array( 'won_by', '52', 'runs' ) );
