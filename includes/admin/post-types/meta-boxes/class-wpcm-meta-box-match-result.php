@@ -689,10 +689,10 @@ class WPCM_Meta_Box_Match_Result {
 	}
 
 	/**
-	 * Keep real runs that would be replaced by a 0 nobody typed.
+	 * Keep runs the one-off cricket runs update filled in, if they would be replaced by a 0 nobody typed.
 	 *
-	 * The one-off cricket runs update may have filled in the runs since the form was opened with 0. Any
-	 * other value is saved as submitted.
+	 * The form may have been opened with 0 before the update ran. Any other match, and any other value, is
+	 * saved as submitted.
 	 *
 	 * @param int   $post_id Match ID.
 	 * @param array $runs    Submitted runs, keyed by side.
@@ -701,8 +701,12 @@ class WPCM_Meta_Box_Match_Result {
 	 */
 	private static function keep_filled_in_runs( $post_id, $runs ) {
 		$stored = maybe_unserialize( get_post_meta( $post_id, '_wpcm_match_runs', true ) );
+		if ( ! is_array( $stored ) || ! get_post_meta( $post_id, '_wpcm_runs_filled_in', true ) ) {
+			return $runs;
+		}
+
 		// League tables only compare the runs, so a match recorded as a draw must not get them back.
-		if ( ! is_array( $stored ) || 'drawn' === wpcm_match_post_input( 'cricket_outcome_0', FILTER_UNSAFE_RAW ) ) {
+		if ( 'drawn' === wpcm_match_post_input( 'cricket_outcome_0', FILTER_UNSAFE_RAW ) ) {
 			return $runs;
 		}
 
@@ -710,20 +714,14 @@ class WPCM_Meta_Box_Match_Result {
 		$extras        = self::sanitize_scores( wpcm_match_post_input( 'wpcm_match_extras', FILTER_DEFAULT, FILTER_REQUIRE_ARRAY ) );
 		$extras        = is_array( $extras ) ? $extras : $stored_extras;
 
+		// Missing if the form was opened before the plugin was updated. Then it was filled with 0.
 		$filled = self::sanitize_scores( wpcm_match_post_input( 'wpcm_filled_runs', FILTER_DEFAULT, FILTER_REQUIRE_ARRAY ) );
+		$filled = is_array( $filled ) ? $filled : array();
 
 		foreach ( $runs as $side => $value ) {
 			$stored_runs = (float) wpcm_array_value( $stored, $side, 0 );
-			if ( is_array( $filled ) ) {
-				$untouched = '0' === wpcm_array_value( $filled, $side );
-			} else {
-				// The form was opened before the plugin was updated, or other code sent it. Then only runs that
-				// the one-off update stored are kept.
-				$untouched = (bool) get_post_meta( $post_id, '_wpcm_runs_filled_in', true );
-			}
-
-			if ( '0' === $value && $untouched && $stored_runs ) {
-				// Every total adds the extras to the runs, so extras typed on this form must not raise the total.
+			if ( '0' === $value && '0' === wpcm_array_value( $filled, $side, '0' ) && $stored_runs ) {
+				// The update took the extras off the final score, so extras typed on this form must not raise it.
 				$added         = (float) wpcm_array_value( (array) $extras, $side, 0 ) - (float) wpcm_array_value( (array) $stored_extras, $side, 0 );
 				$runs[ $side ] = $added ? (string) max( 0, $stored_runs - $added ) : $stored[ $side ];
 			}
