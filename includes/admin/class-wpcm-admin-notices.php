@@ -123,7 +123,18 @@ class WPCM_Admin_Notices {
 			$hide_notice = sanitize_text_field( $hide_notice );
 			self::remove_notice( $hide_notice );
 			if ( 'cricket_tables' === $hide_notice ) {
-				delete_option( 'wpcm_cricket_runs_tables' );
+				// Tables in the trash haven't been shown yet. Keep them, in case they are restored.
+				$trashed = array();
+				foreach ( (array) get_option( 'wpcm_cricket_runs_tables', array() ) as $table_id ) {
+					if ( 'trash' === get_post_status( $table_id ) ) {
+						$trashed[] = $table_id;
+					}
+				}
+				if ( $trashed ) {
+					update_option( 'wpcm_cricket_runs_tables', $trashed );
+				} else {
+					delete_option( 'wpcm_cricket_runs_tables' );
+				}
 			}
 			do_action( 'wpclubmanager_hide_' . $hide_notice . '_notice' );
 		}
@@ -194,8 +205,9 @@ class WPCM_Admin_Notices {
 			add_action( 'admin_notices', array( $this, 'version_update_notice' ) );
 		}
 
-		// Shown for as long as there are league tables listed.
-		if ( get_option( 'wpcm_cricket_runs_tables' ) ) {
+		// Shown for as long as there are league tables listed, but not until the update has finished. Totals
+		// are stored as differences from the automatic ones, which change until then.
+		if ( get_option( 'wpcm_cricket_runs_updated' ) && get_option( 'wpcm_cricket_runs_tables' ) ) {
 			wp_enqueue_style( 'wpclubmanager-activation', plugins_url( '/assets/css/activation.css', WPCM_PLUGIN_FILE ), array(), WPCM_VERSION );
 			add_action( 'admin_notices', array( $this, 'cricket_tables_notice' ) );
 		}

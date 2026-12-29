@@ -43,6 +43,7 @@ if ( ! class_exists( 'WPCM_Settings_Tools' ) ) :
 			// that site skip some or all of its own matches.
 			'wpcm_cricket_runs_updated',
 			'wpcm_cricket_runs_last_id',
+			'wpcm_cricket_runs.lock',
 			// This site's league tables to check after that update.
 			'wpcm_cricket_runs_tables',
 		);
