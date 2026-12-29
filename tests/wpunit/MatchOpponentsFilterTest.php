@@ -66,4 +66,31 @@ class MatchOpponentsFilterTest extends MatchesTestCase {
 		$this->assertStringContainsString( 'Rival City', $output );
 		$this->assertStringContainsString( 'Other Town', $output );
 	}
+
+	/**
+	 * The editor dialog has no club field in club mode, and wrote id="undefined"
+	 * into every shortcode it inserted.
+	 */
+	public function test_match_opponents_ignores_the_undefined_id_saved_by_the_editor_dialog() {
+		$played = array( 'meta' => array( 'wpcm_played' => '1' ) );
+		$this->create_match( $this->home, $this->opponent1, $played );
+		$this->create_match( $this->opponent2, $this->home, $played );
+
+		foreach ( array( '', 'results' ) as $format ) {
+			$output = do_shortcode( '[match_opponents title="" format="' . $format . '" id="undefined" limit="" comp="" season=""]' );
+
+			$this->assertStringContainsString( 'Rival City', $output );
+			$this->assertStringContainsString( 'Other Town', $output );
+		}
+	}
+
+	public function test_match_opponents_with_the_default_club_id_returns_all_its_matches() {
+		$this->create_match( $this->home, $this->opponent1 );
+		$this->create_match( $this->opponent2, $this->home );
+
+		$output = do_shortcode( '[match_opponents id="' . $this->home . '"]' );
+
+		$this->assertStringContainsString( 'Rival City', $output );
+		$this->assertStringContainsString( 'Other Town', $output );
+	}
 }
