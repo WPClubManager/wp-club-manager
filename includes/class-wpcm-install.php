@@ -396,6 +396,11 @@ if ( ! class_exists( 'WPCM_Install' ) ) :
 				return true;
 			}
 
+			// Lets the edit screen tell these runs from ones that were typed in.
+			if ( array_filter( $runs ) ) {
+				update_post_meta( $match_id, '_wpcm_runs_filled_in', 1 );
+			}
+
 			// Serialized twice, like every other place that saves the runs. It also returns false when
 			// the runs are already the same, so check for a database error too.
 			return false !== update_post_meta( $match_id, '_wpcm_match_runs', maybe_serialize( $runs ) ) || ! $this->last_query_failed();

@@ -696,9 +696,7 @@ class MatchesMetaBoxTest extends MatchesTestCase {
 		if ( $filled ) {
 			$fields['wpcm_filled_runs'] = array_combine( $sides, $filled );
 		} else {
-			// The goals the one-off update worked the runs out from.
-			update_post_meta( $this->match, 'wpcm_home_goals', '200' );
-			update_post_meta( $this->match, 'wpcm_away_goals', '150' );
+			update_post_meta( $this->match, '_wpcm_runs_filled_in', 1 );
 		}
 		$this->save_box( 'WPCM_Meta_Box_Match_Result', $fields );
 
@@ -732,6 +730,10 @@ class MatchesMetaBoxTest extends MatchesTestCase {
 		update_option( 'wpcm_sport', 'cricket' );
 		$zero = array( 'home' => '0', 'away' => '0' );
 		update_post_meta( $this->match, '_wpcm_match_runs', maybe_serialize( array( 'home' => '200', 'away' => '150' ) ) );
+
+		// Imports and quick edit store the same score as goals and runs.
+		update_post_meta( $this->match, 'wpcm_home_goals', '200' );
+		update_post_meta( $this->match, 'wpcm_away_goals', '150' );
 
 		$this->save_box( 'WPCM_Meta_Box_Match_Result', array( 'wpcm_match_runs' => $zero ) );
 

@@ -589,6 +589,8 @@ class WPCM_Meta_Box_Match_Result {
 			if ( $wpcm_match_runs ) {
 				$wpcm_match_runs = self::keep_filled_in_runs( $post_id, $wpcm_match_runs );
 				update_post_meta( $post_id, '_wpcm_match_runs', maybe_serialize( $wpcm_match_runs ) );
+				// From now on, the runs are what the user saved.
+				delete_post_meta( $post_id, '_wpcm_runs_filled_in' );
 			}
 			$wpcm_match_extras = self::sanitize_scores( wpcm_match_post_input( 'wpcm_match_extras', FILTER_DEFAULT, FILTER_REQUIRE_ARRAY ) );
 			if ( isset( $_POST['wpcm_match_extras'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
@@ -716,9 +718,8 @@ class WPCM_Meta_Box_Match_Result {
 				$untouched = '0' === wpcm_array_value( $filled, $side );
 			} else {
 				// The form was opened before the plugin was updated, or other code sent it. Then only runs that
-				// the one-off update would have stored are kept: the goals minus the extras.
-				$goals     = (float) get_post_meta( $post_id, 'wpcm_' . $side . '_goals', true );
-				$untouched = $goals - (float) wpcm_array_value( (array) $stored_extras, $side, 0 ) === $stored_runs;
+				// the one-off update stored are kept.
+				$untouched = (bool) get_post_meta( $post_id, '_wpcm_runs_filled_in', true );
 			}
 
 			if ( '0' === $value && $untouched && $stored_runs ) {

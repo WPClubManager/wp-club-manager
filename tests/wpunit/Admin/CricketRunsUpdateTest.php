@@ -180,7 +180,8 @@ class CricketRunsUpdateTest extends WPCMTestCase {
 		$this->installer()->update_cricket_runs();
 
 		$after = get_post_meta( $id );
-		unset( $before['_wpcm_match_runs'], $after['_wpcm_match_runs'] );
+		$this->assertSame( array( '1' ), $after['_wpcm_runs_filled_in'] );
+		unset( $before['_wpcm_match_runs'], $after['_wpcm_match_runs'], $after['_wpcm_runs_filled_in'] );
 		$this->assertSame( $before, $after );
 	}
 
@@ -488,17 +489,22 @@ class CricketRunsUpdateTest extends WPCMTestCase {
 		$this->set_get(
 			array(
 				'wpcm-hide-notice'   => 'cricket_tables',
+				'wpcm-tables'        => (string) $table,
 				'_wpcm_notice_nonce' => wp_create_nonce( 'wpclubmanager_hide_notices_nonce' ),
 			)
 		);
 		( new WPCM_Admin_Notices() )->hide_notices();
 		$this->assertSame( '', $this->render_notices() );
 
+		// Restoring it returns to the same URL, so the notice is hidden again.
 		wp_untrash_post( $gone );
+		( new WPCM_Admin_Notices() )->hide_notices();
 		$html = $this->render_notices();
 		$this->assertStringContainsString( 'Old Table', $html, 'A table restored later still has to be checked.' );
 		$this->assertStringNotContainsString( 'post=' . $table . '&', $html );
+		$this->assertStringContainsString( 'wpcm-tables=' . $gone . '&', $html );
 
+		$_GET['wpcm-tables'] = (string) $gone;
 		( new WPCM_Admin_Notices() )->hide_notices();
 		$this->assertFalse( get_option( self::TABLES ) );
 		$this->assertSame( '', $this->render_notices() );

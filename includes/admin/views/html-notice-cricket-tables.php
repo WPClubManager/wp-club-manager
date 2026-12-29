@@ -7,7 +7,12 @@
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit; // Exit if accessed directly
-} ?>
+}
+
+$hide_args = array(
+	'wpcm-hide-notice' => 'cricket_tables',
+	'wpcm-tables'      => implode( ',', array_keys( $links ) ),
+); ?>
 
 <div id="message" class="wpclubmanager-message updated">
 	<p><strong><?php esc_html_e( 'Please check your league tables', 'wp-club-manager' ); ?></strong></p>
@@ -19,7 +24,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	</ul>
 	<?php if ( current_user_can( 'manage_wpclubmanager' ) ) { // phpcs:ignore WordPress.WP.Capabilities.Unknown ?>
 		<p class="submit">
-			<a class="skip button-secondary" href="<?php echo esc_url( wp_nonce_url( add_query_arg( 'wpcm-hide-notice', 'cricket_tables' ), 'wpclubmanager_hide_notices_nonce', '_wpcm_notice_nonce' ) ); ?>"><?php esc_html_e( 'Hide this notice', 'wp-club-manager' ); ?></a>
+			<a class="skip button-secondary" href="<?php echo esc_url( wp_nonce_url( add_query_arg( $hide_args ), 'wpclubmanager_hide_notices_nonce', '_wpcm_notice_nonce' ) ); ?>"><?php esc_html_e( 'Hide this notice', 'wp-club-manager' ); ?></a>
 		</p>
 	<?php } ?>
 </div>

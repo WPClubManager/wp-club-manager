@@ -123,15 +123,12 @@ class WPCM_Admin_Notices {
 			$hide_notice = sanitize_text_field( $hide_notice );
 			self::remove_notice( $hide_notice );
 			if ( 'cricket_tables' === $hide_notice ) {
-				// Tables in the trash haven't been shown yet. Keep them, in case they are restored.
-				$trashed = array();
-				foreach ( (array) get_option( 'wpcm_cricket_runs_tables', array() ) as $table_id ) {
-					if ( 'trash' === get_post_status( $table_id ) ) {
-						$trashed[] = $table_id;
-					}
-				}
-				if ( $trashed ) {
-					update_option( 'wpcm_cricket_runs_tables', $trashed );
+				// Only the tables the notice showed. One in the trash hasn't been seen, and still has to be
+				// checked if it is restored.
+				$shown  = isset( $_GET['wpcm-tables'] ) ? wp_parse_id_list( sanitize_text_field( wp_unslash( $_GET['wpcm-tables'] ) ) ) : array();
+				$tables = array_values( array_diff( (array) get_option( 'wpcm_cricket_runs_tables', array() ), $shown ) );
+				if ( $tables ) {
+					update_option( 'wpcm_cricket_runs_tables', $tables );
 				} else {
 					delete_option( 'wpcm_cricket_runs_tables' );
 				}
