@@ -179,7 +179,6 @@ You can report security bugs through the Patchstack Vulnerability Disclosure Pro
 
 * Change: Cricket matches scored in 2.4.2 or older by import or quick edit no longer count as 0-0 draws. Results and league tables on cricket sites can change after updating
 * Add: Cricket sites see a notice listing league tables with totals changed by hand that need checking after this update
-* Fix: Saving a cricket match no longer replaces a corrected score with 0-0 if its edit screen was open during the update
 
 = 2.5.1 - 29th December 2026 =
 
