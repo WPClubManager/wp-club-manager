@@ -15,6 +15,7 @@ class CricketRunsUpdateTest extends WPCMTestCase {
 	const DONE    = 'wpcm_cricket_runs_updated';
 	const LAST_ID = 'wpcm_cricket_runs_last_id';
 	const TABLES  = 'wpcm_cricket_runs_tables';
+	const LOCK    = 'wpcm_cricket_runs.lock';
 
 	/** @var int */
 	private $home;
@@ -33,6 +34,7 @@ class CricketRunsUpdateTest extends WPCMTestCase {
 		delete_option( self::DONE );
 		delete_option( self::LAST_ID );
 		delete_option( self::TABLES );
+		delete_option( self::LOCK );
 
 		$this->home = self::factory()->post->create( array( 'post_type' => 'wpcm_club' ) );
 		$this->away = self::factory()->post->create( array( 'post_type' => 'wpcm_club' ) );
@@ -375,6 +377,41 @@ class CricketRunsUpdateTest extends WPCMTestCase {
 		$this->assertSame( $tables, get_option( self::TABLES ) );
 	}
 
+	/** It counts the match again if it is restored. */
+	public function test_corrected_table_in_the_trash_is_listed() {
+		$comp   = $this->make_term( 'wpcm_comp' );
+		$season = $this->make_term( 'wpcm_season' );
+		$this->set_terms( $this->imported_match(), $comp, $season );
+		$table = $this->make_table( $comp, $season, $this->correction( $this->home ) );
+		wp_trash_post( $table );
+
+		$this->installer()->update_cricket_runs();
+
+		$this->assertSame( array( $table ), get_option( self::TABLES ) );
+	}
+
+	/** A failed term query looks the same as the match not being in the table's competition. */
+	public function test_failed_term_query_is_tried_again() {
+		$comp   = $this->make_term( 'wpcm_comp' );
+		$season = $this->make_term( 'wpcm_season' );
+		$id     = $this->imported_match();
+		$this->set_terms( $id, $comp, $season );
+		$table = $this->make_table( $comp, $season, $this->correction( $this->home ) );
+
+		foreach ( array( $table, $id ) as $object_id ) {
+			clean_object_term_cache( $table, 'wpcm_table' );
+			clean_object_term_cache( $id, 'wpcm_match' );
+			$this->update_with_broken_query( 'object_id IN (' . $object_id . ')', 1 );
+			$this->assertFalse( get_option( self::DONE ) );
+			$this->assertFalse( get_option( self::TABLES ) );
+			$this->assertSame( '', get_post_meta( $id, '_wpcm_match_runs', true ) );
+		}
+
+		$this->installer()->update_cricket_runs();
+		$this->assert_runs( '200', '150', $id );
+		$this->assertSame( array( $table ), get_option( self::TABLES ) );
+	}
+
 	/** Once the runs are saved the match is never looked at again, so its tables must be known first. */
 	public function test_failed_table_query_is_tried_again() {
 		$comp   = $this->make_term( 'wpcm_comp' );
@@ -416,6 +453,9 @@ class CricketRunsUpdateTest extends WPCMTestCase {
 		$this->assertSame( '', $this->render_notices() );
 
 		update_option( self::TABLES, array( $table, $gone ) );
+		$this->assertSame( '', $this->render_notices(), 'The automatic totals still change until the update has finished.' );
+
+		update_option( self::DONE, 'yes' );
 		$html = $this->render_notices();
 		$this->assertStringContainsString( 'post.php?post=' . $table . '&#038;action=edit', $html );
 		$this->assertStringNotContainsString( '<Division>', $html );
@@ -432,6 +472,14 @@ class CricketRunsUpdateTest extends WPCMTestCase {
 				'_wpcm_notice_nonce' => wp_create_nonce( 'wpclubmanager_hide_notices_nonce' ),
 			)
 		);
+		( new WPCM_Admin_Notices() )->hide_notices();
+		$this->assertSame( '', $this->render_notices() );
+
+		wp_untrash_post( $gone );
+		$html = $this->render_notices();
+		$this->assertStringContainsString( 'Old Table', $html, 'A table restored later still has to be checked.' );
+		$this->assertStringNotContainsString( 'post=' . $table . '&', $html );
+
 		( new WPCM_Admin_Notices() )->hide_notices();
 		$this->assertFalse( get_option( self::TABLES ) );
 		$this->assertSame( '', $this->render_notices() );
@@ -512,6 +560,68 @@ class CricketRunsUpdateTest extends WPCMTestCase {
 
 		$this->assertSame( 'yes', get_option( self::DONE ) );
 		$this->assertGreaterThan( $version, WPCM_Cache_Helper::get_cache_version() );
+	}
+
+	/** Another request is running a batch. */
+	public function test_nothing_runs_while_another_batch_has_the_lock() {
+		$id = $this->imported_match();
+		update_option( self::LOCK, time(), false );
+
+		$this->installer()->update_cricket_runs();
+		$this->assertSame( '', get_post_meta( $id, '_wpcm_match_runs', true ) );
+		$this->assertFalse( get_option( self::DONE ) );
+
+		// Left behind by a request that died.
+		update_option( self::LOCK, time() - HOUR_IN_SECONDS, false );
+		$this->installer()->update_cricket_runs();
+		$this->assert_runs( '200', '150', $id );
+		$this->assertSame( 'yes', get_option( self::DONE ) );
+		$this->assertFalse( get_option( self::LOCK ) );
+	}
+
+	/** The options were loaded before another request's batch added a table to the list. */
+	public function test_tables_listed_by_another_request_are_kept() {
+		global $wpdb;
+		$comp   = $this->make_term( 'wpcm_comp' );
+		$season = $this->make_term( 'wpcm_season' );
+		$this->set_terms( $this->imported_match(), $comp, $season );
+		$table = $this->make_table( $comp, $season, $this->correction( $this->home ) );
+		$other = $this->make_table( $comp, $season, array() );
+		$this->assertFalse( get_option( self::TABLES ) );
+		$wpdb->insert(
+			$wpdb->options,
+			array(
+				'option_name'  => self::TABLES,
+				'option_value' => serialize( array( $other ) ),
+				'autoload'     => 'yes',
+			)
+		);
+
+		$this->installer()->update_cricket_runs();
+
+		$this->assertSame( array( $other, $table ), get_option( self::TABLES ) );
+	}
+
+	/** An editor saves the real score after the batch has read the match. */
+	public function test_runs_saved_during_a_batch_are_kept() {
+		global $wpdb;
+		$id = $this->imported_match();
+		$this->save_on_edit_screen( $id );
+		$real = serialize( array( 'home' => '210', 'away' => '160' ) );
+		$save = function ( $query ) use ( $wpdb, $id, $real, &$save ) {
+			// The league table query runs after the batch has loaded its matches.
+			if ( false !== strpos( $query, "'_wpcm_table_stats'" ) ) {
+				remove_filter( 'query', $save );
+				$wpdb->update( $wpdb->postmeta, array( 'meta_value' => serialize( $real ) ), array( 'post_id' => $id, 'meta_key' => '_wpcm_match_runs' ) );
+			}
+			return $query;
+		};
+		add_filter( 'query', $save );
+		$this->installer()->update_cricket_runs();
+		remove_filter( 'query', $save );
+
+		$this->assert_runs( '210', '160', $id );
+		$this->assertSame( 'yes', get_option( self::DONE ) );
 	}
 
 	public function test_failed_query_does_not_mark_the_update_done() {
