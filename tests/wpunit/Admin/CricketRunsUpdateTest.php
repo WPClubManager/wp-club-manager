@@ -225,6 +225,16 @@ class CricketRunsUpdateTest extends WPCMTestCase {
 		$this->assert_unchanged( $id );
 	}
 
+	/** League tables only compare the runs, so with its runs this would count as a win. */
+	public function test_match_recorded_as_a_draw_is_unchanged() {
+		$id = $this->imported_match();
+		$this->save_on_edit_screen( $id );
+		update_post_meta( $id, '_wpcm_cricket_outcome', array( 'drawn', '', '' ) );
+		$this->assert_unchanged( $id );
+		$stats = get_wpcm_club_auto_stats( $this->home );
+		$this->assertSame( array( 0, 1 ), array( $stats['w'], $stats['d'] ) );
+	}
+
 	public function test_real_nil_nil_is_unchanged() {
 		$id = $this->imported_match( '0', '0' );
 		$this->save_on_edit_screen( $id );
@@ -497,6 +507,22 @@ class CricketRunsUpdateTest extends WPCMTestCase {
 		// Switching to cricket later must not turn the old goals into runs.
 		update_option( 'wpcm_sport', 'cricket' );
 		$this->assert_unchanged( $id );
+	}
+
+	/** A sport saved by mistake must not end the update part way through. */
+	public function test_changing_sport_part_way_through_does_not_mark_it_done() {
+		$ids = array( $this->imported_match(), $this->imported_match() );
+		$this->installer()->update_cricket_runs( 1 );
+
+		update_option( 'wpcm_sport', 'soccer' );
+		$this->installer()->update_cricket_runs( 1 );
+		$this->assertFalse( get_option( self::DONE ) );
+		$this->assertSame( '', get_post_meta( $ids[1], '_wpcm_match_runs', true ) );
+
+		update_option( 'wpcm_sport', 'cricket' );
+		$this->installer()->update_cricket_runs();
+		$this->assert_runs( '200', '150', $ids[1] );
+		$this->assertSame( 'yes', get_option( self::DONE ) );
 	}
 
 	public function test_second_run_changes_nothing() {
