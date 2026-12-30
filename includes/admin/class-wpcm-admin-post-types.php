@@ -1212,6 +1212,36 @@ if ( ! class_exists( 'WPCM_Admin_Post_Types' ) ) :
 		}
 
 		/**
+		 * Get the runs to store for a played cricket match that only has goals.
+		 *
+		 * Up to 2.4.2, quick edit and the importer stored a cricket score only as goals. Results and league
+		 * tables use the runs, so without them the match counts as a 0-0 draw.
+		 *
+		 * @param int $post_id
+		 * @return array|null Home and away runs, or null if the match has runs or no score to store.
+		 */
+		private function get_quick_edit_missing_runs( $post_id ) {
+			// Stored runs are never replaced, not even 0-0, which may be a correction.
+			if ( is_array( maybe_unserialize( get_post_meta( $post_id, '_wpcm_match_runs', true ) ) ) ) {
+				return null;
+			}
+
+			// League tables only compare the runs, so a recorded draw would count as a win if it had them.
+			$outcome = get_post_meta( $post_id, '_wpcm_cricket_outcome', true );
+			if ( is_array( $outcome ) && 'drawn' === wpcm_array_value( $outcome, 0 ) ) {
+				return null;
+			}
+
+			// 2.4.2 didn't trim the score, and before PHP 8 "200 " isn't numeric.
+			$runs = array_map( 'trim', $this->get_quick_edit_score( $post_id ) );
+			if ( ! is_numeric( $runs['home'] ) || ! is_numeric( $runs['away'] ) ) {
+				return null;
+			}
+
+			return (float) $runs['home'] || (float) $runs['away'] ? $runs : null;
+		}
+
+		/**
 		 * Quick edit.
 		 *
 		 * @param int     $post_id
@@ -1258,7 +1288,8 @@ if ( ! class_exists( 'WPCM_Admin_Post_Types' ) ) :
 				}
 
 				// The quick edit form always contains the "played" checkbox, so a missing value means it was unticked.
-				$played = WPCM_Admin_Settings::get_request_var( 'wpcm_played' );
+				$was_played = get_post_meta( $post_id, 'wpcm_played', true );
+				$played     = WPCM_Admin_Settings::get_request_var( 'wpcm_played' );
 				if ( $played ) {
 					update_post_meta( $post_id, 'wpcm_played', wpcm_clean( $played ) );
 				} else {
@@ -1312,6 +1343,13 @@ if ( ! class_exists( 'WPCM_Admin_Post_Types' ) ) :
 							if ( array_map( 'floatval', $runs ) !== array_map( 'floatval', $stored ) ) {
 								delete_post_meta( $post_id, '_wpcm_cricket_outcome' );
 							}
+						}
+					} elseif ( $played && ! $was_played ) {
+						// Only when played: match lists show an outcome for any match that has runs.
+						// Not if it already was: its goals may be from another sport, and the one-off update handles the rest.
+						$runs = $this->get_quick_edit_missing_runs( $post_id );
+						if ( $runs ) {
+							update_post_meta( $post_id, '_wpcm_match_runs', maybe_serialize( $runs ) );
 						}
 					}
 				}
