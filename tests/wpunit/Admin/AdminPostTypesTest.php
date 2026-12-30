@@ -369,6 +369,8 @@ class AdminPostTypesTest extends WPCMTestCase {
 		update_option( 'wpcm_sport', 'cricket' );
 		$this->login_as( 'administrator' );
 		$match = $this->match_with_scores( $stored );
+		// Runs are only filled in when quick edit ticks Played.
+		update_post_meta( $match, 'wpcm_played', '' );
 
 		$stored_scores = function () use ( $match ) {
 			$scores = array();
@@ -396,7 +398,7 @@ class AdminPostTypesTest extends WPCMTestCase {
 	}
 
 	/**
-	 * Goals stored the way 2.4.2's importer and quick edit stored a cricket score, without runs.
+	 * An unplayed match with goals stored the way 2.4.2 stored a cricket score, without runs.
 	 *
 	 * @param string $home Home score.
 	 * @param string $away Away score.
@@ -412,6 +414,7 @@ class AdminPostTypesTest extends WPCMTestCase {
 			),
 			'wpcm_home_goals' => $home,
 			'wpcm_away_goals' => $away,
+			'wpcm_played'     => '',
 		);
 	}
 
@@ -432,16 +435,15 @@ class AdminPostTypesTest extends WPCMTestCase {
 	}
 
 	/**
-	 * Older cricket matches with goals but no runs.
+	 * Older cricket matches with goals but no runs, not played yet.
 	 *
-	 * @return array[] The stored played value, the stored home goals, and whether the hidden fields are sent.
+	 * @return array[] The stored home goals, and whether the hidden fields are sent.
 	 */
 	public function older_cricket_matches() {
 		return array(
-			'2.4.2 quick edit, not played'           => array( '', '200', true ),
-			'2.4.2 quick edit, stray space'          => array( '', '200 ', true ),
-			'2.4.2 import, already played'           => array( '1', '200', true ),
-			'not played, form without hidden fields' => array( '', '200', false ),
+			'2.4.2 quick edit'              => array( '200', true ),
+			'2.4.2 quick edit, stray space' => array( '200 ', true ),
+			'form without hidden fields'    => array( '200', false ),
 		);
 	}
 
@@ -450,13 +452,12 @@ class AdminPostTypesTest extends WPCMTestCase {
 	 *
 	 * @dataProvider older_cricket_matches
 	 */
-	public function test_quick_edit_cricket_played_match_without_runs_gets_its_unchanged_score( $played, $home, $is_filled ) {
+	public function test_quick_edit_cricket_ticking_played_without_runs_stores_the_unchanged_score( $home, $is_filled ) {
 		update_option( 'wpcm_sport', 'cricket' );
 		$this->login_as( 'administrator' );
 		$stored = $this->goals_without_runs( $home, '150' );
 		$match  = $this->match_with_scores( $stored );
 		$club   = (int) get_post_meta( $match, 'wpcm_home_club', true );
-		update_post_meta( $match, 'wpcm_played', $played );
 		update_option( 'wpcm_default_club', $club );
 
 		$this->quick_edit_unchanged_score( $match, array( 'wpcm_played' => '1' ), $is_filled );
@@ -473,6 +474,33 @@ class AdminPostTypesTest extends WPCMTestCase {
 
 		$stats = get_wpcm_club_auto_stats( $club );
 		$this->assertSame( array( 1, 1, 0 ), array( (int) $stats['p'], (int) $stats['w'], (int) $stats['d'] ) );
+	}
+
+	/**
+	 * If a site switches to cricket, its old goals must not become runs. Cricket matches that were already
+	 * played get their runs from the one-off update, which also lists the league tables to check.
+	 */
+	public function test_quick_edit_cricket_already_played_match_without_runs_is_not_given_any() {
+		update_option( 'wpcm_sport', 'cricket' );
+		$this->login_as( 'administrator' );
+
+		foreach ( array( array( '3', '1' ), array( '200', '150' ) ) as $goals ) {
+			$this->set_post( array() );
+			$match = $this->match_with_scores( $this->goals_without_runs( $goals[0], $goals[1] ) );
+			update_post_meta( $match, 'wpcm_played', '1' );
+
+			$this->quick_edit_unchanged_score(
+				$match,
+				array(
+					'wpcm_played'     => '1',
+					'wpcm_attendance' => '99',
+				)
+			);
+
+			$this->assertSame( '99', get_post_meta( $match, 'wpcm_attendance', true ) );
+			$this->assertSame( '1', get_post_meta( $match, 'wpcm_played', true ) );
+			$this->assertFalse( metadata_exists( 'post', $match, '_wpcm_match_runs' ) );
+		}
 	}
 
 	/**

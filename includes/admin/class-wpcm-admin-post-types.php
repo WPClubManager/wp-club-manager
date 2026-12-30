@@ -1288,7 +1288,8 @@ if ( ! class_exists( 'WPCM_Admin_Post_Types' ) ) :
 				}
 
 				// The quick edit form always contains the "played" checkbox, so a missing value means it was unticked.
-				$played = WPCM_Admin_Settings::get_request_var( 'wpcm_played' );
+				$was_played = get_post_meta( $post_id, 'wpcm_played', true );
+				$played     = WPCM_Admin_Settings::get_request_var( 'wpcm_played' );
 				if ( $played ) {
 					update_post_meta( $post_id, 'wpcm_played', wpcm_clean( $played ) );
 				} else {
@@ -1343,8 +1344,9 @@ if ( ! class_exists( 'WPCM_Admin_Post_Types' ) ) :
 								delete_post_meta( $post_id, '_wpcm_cricket_outcome' );
 							}
 						}
-					} elseif ( $played ) {
+					} elseif ( $played && ! $was_played ) {
 						// Only when played: match lists show an outcome for any match that has runs.
+						// Not if it already was: its goals may be from another sport, and the one-off update handles the rest.
 						$runs = $this->get_quick_edit_missing_runs( $post_id );
 						if ( $runs ) {
 							update_post_meta( $post_id, '_wpcm_match_runs', maybe_serialize( $runs ) );
